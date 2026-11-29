@@ -9,8 +9,8 @@ import type { RoleName } from "@/lib/auth/permissions";
 
 const isProd = process.env.NODE_ENV === "production";
 // The __Host- prefix forces Secure + Path=/ + no Domain, so the cookie cannot be overwritten by subdomains.
-const SESSION_COOKIE = isProd ? "__Host-saqr_session" : "saqr_session";
-const PENDING_COOKIE = isProd ? "__Host-saqr_pending" : "saqr_pending";
+const SESSION_COOKIE = isProd ? "__Host-rocket_session" : "rocket_session";
+const PENDING_COOKIE = isProd ? "__Host-rocket_pending" : "rocket_pending";
 const PENDING_MAX_AGE_SECONDS = 15 * 60;
 
 const baseCookie = { httpOnly: true, secure: isProd, sameSite: "lax" as const, path: "/" };

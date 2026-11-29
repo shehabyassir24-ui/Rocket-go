@@ -5,7 +5,7 @@
  */
 export const MAX_LINE_QUANTITY = 20;
 export const MAX_CART_LINES = 60;
-export const CART_STORAGE_KEY = "saqr.cart.v1";
+export const CART_STORAGE_KEY = "rocket.cart.v1";
 
 export interface CartLine {
   productId: string;

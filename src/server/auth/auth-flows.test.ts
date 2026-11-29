@@ -430,7 +430,7 @@ describe("administrator login (password + authenticator code)", () => {
 });
 
 describe("sessions", () => {
-  const cookieName = "saqr_session";
+  const cookieName = "rocket_session";
   const token = () => h.jar.get(cookieName)?.value ?? "";
 
   it("stores only a hash of the token and sets a hardened cookie", async () => {
@@ -450,8 +450,8 @@ describe("sessions", () => {
     const prod = await import("./session");
     await prod.createSession({ id: "u1", role: "CUSTOMER" }, "unknown");
     const names = [...h.jar.keys()];
-    expect(names).toEqual(["__Host-saqr_session"]);
-    expect(h.jar.get("__Host-saqr_session")?.options).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+    expect(names).toEqual(["__Host-rocket_session"]);
+    expect(h.jar.get("__Host-rocket_session")?.options).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax", path: "/" });
     vi.unstubAllEnvs();
     vi.resetModules();
   });
@@ -526,15 +526,15 @@ describe("pending sign-up cookie", () => {
   it("round-trips the phone and nonce in a short-lived httpOnly cookie", async () => {
     await setPendingSignup(PHONE, "n".repeat(43));
     expect(await getPendingSignup()).toEqual({ phone: PHONE, nonce: "n".repeat(43) });
-    expect(h.jar.get("saqr_pending")?.options).toMatchObject({ httpOnly: true, sameSite: "lax", maxAge: 900 });
+    expect(h.jar.get("rocket_pending")?.options).toMatchObject({ httpOnly: true, sameSite: "lax", maxAge: 900 });
   });
 
   it("ignores malformed or tampered cookie values", async () => {
     for (const bad of ["garbage", `${PHONE}|short`, `${PHONE}|${"n".repeat(43)}|extra`, `0101234567|${"n".repeat(43)}`, `${PHONE}|${"n".repeat(43)}!`, ""]) {
-      h.jar.set("saqr_pending", { value: bad, options: {} });
+      h.jar.set("rocket_pending", { value: bad, options: {} });
       expect(await getPendingSignup(), bad).toBeNull();
     }
-    h.jar.delete("saqr_pending");
+    h.jar.delete("rocket_pending");
     expect(await getPendingSignup()).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/wordmark";
 import { cn } from "@/lib/cn";
 import { getEnv } from "@/lib/env";
 import { RegisterForm } from "./register-form";
@@ -24,11 +25,11 @@ const ROLES: Record<Role, { tab: string; tag: string; title: string; text: strin
   MERCHANT: {
     tab: "تاجر",
     tag: "للتجار",
-    title: "افتح نشاطك على صقر",
+    title: "افتح نشاطك على Rocket",
     text: "سجّل حسابك، ثم أضف بيانات نشاطك ومنتجاتك. نراجع النشاط قبل ظهوره للعملاء.",
     need: ["إيميل شغّال (يصله رمز تفعيل الحساب)", "رقم موبايل مصري", "بيانات نشاطك: الاسم والنوع والعنوان (تضيفها بعد التفعيل)", "صور ووصف لمنتجاتك"],
-    steps: ["فعّل حسابك بالرمز المرسل إلى إيميلك", "أضف بيانات نشاطك، ويراجعها فريق صقر ويمكنك تعديلها حتى الاعتماد", "أضف منتجاتك، وبعد الاعتماد يظهر نشاطك للعملاء وتستقبل طلباتك"],
-    note: "عمولة صقر 8% على قيمة المنتجات بعد الخصم (5% لباقة Premium)، ولا تُحسب على رسوم التوصيل.",
+    steps: ["فعّل حسابك بالرمز المرسل إلى إيميلك", "أضف بيانات نشاطك، ويراجعها فريق Rocket ويمكنك تعديلها حتى الاعتماد", "أضف منتجاتك، وبعد الاعتماد يظهر نشاطك للعملاء وتستقبل طلباتك"],
+    note: "عمولة Rocket 8% على قيمة المنتجات بعد الخصم (5% لباقة Premium)، ولا تُحسب على رسوم التوصيل.",
   },
   DRIVER: {
     tab: "سائق",
@@ -53,11 +54,11 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const siteKey = env.CAPTCHA_PROVIDER === "turnstile" ? (env.TURNSTILE_SITE_KEY ?? null) : null;
   return (
     <div className="min-h-dvh bg-canvas">
-      <header className="bg-navy-900 text-white">
+      <header className="rocket-hero bg-navy-950 text-white">
         <div className="mx-auto flex w-full max-w-page items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold">
             <Logo size={36} priority />
-            <span className="text-xl">صقر</span>
+            <Wordmark className="text-xl" />
           </Link>
           <nav className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold">
             <Link href="/" className="rounded-full px-3 py-2 text-silver hover:text-white">

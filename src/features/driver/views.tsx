@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, Notice } from "@/components/ui/states";
 import { LinkButton } from "@/components/ui/link-button";
 import { StatCard } from "@/components/ui/stat-card";
-import { StatusBadge } from "@/components/saqr/status-badge";
+import { StatusBadge } from "@/components/rocket/status-badge";
 import type { FormState } from "@/lib/form-state";
 import { DELIVERY_STATUS } from "@/features/shared/status";
 import { formatDateTime, formatNumber } from "@/lib/format";

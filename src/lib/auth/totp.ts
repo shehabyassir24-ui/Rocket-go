@@ -80,7 +80,7 @@ export function verifyTotp(
   return accepted;
 }
 
-export function otpauthUri(account: string, secret: Buffer, issuer = "SAQR"): string {
+export function otpauthUri(account: string, secret: Buffer, issuer = "Rocket"): string {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
   return `otpauth://totp/${label}?secret=${base32Encode(secret)}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=${TOTP_PERIOD_SECONDS}`;
 }

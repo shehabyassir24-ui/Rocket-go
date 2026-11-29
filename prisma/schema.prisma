@@ -1,8 +1,7 @@
-// SAQR - Prisma schema (Phase 1-4 core)
+// Rocket - Prisma schema. Kept in step with prisma/migrations (CI checks `prisma migrate diff` against it).
 // Money rule: every amount is an Int in piasters (قروش). 100 = 1 EGP. Never Float.
 // Stars are an Int count. 1 star = 1 EGP for platform charges only, not cash.
-// Out of scope for this file (later phases): memberships, benefits engine,
-// monthly settlements, competition, ratings. They will be added by new migrations.
+// Partial unique indexes and CHECK constraints live only in the SQL migrations (Prisma does not model them).
 
 generator client {
   provider = "prisma-client-js"
@@ -97,6 +96,10 @@ enum StarReason {
   ORDER_CHARGE
   ORDER_REFUND
   ADMIN_CORRECTION
+  DAILY_CHARGE
+  MONTHLY_REWARD
+  PLAN_GRANT
+  OFFER_EXTENSION
 }
 
 // ───────────── Users, auth, permissions ─────────────
@@ -129,6 +132,9 @@ model User {
   driverProfile  Driver?
   starAccount    StarAccount?
   orders         Order[]           @relation("CustomerOrders")
+  emailCodes     EmailCode[]
+  recoveryCodes  AdminRecoveryCode[]
+  avatar         UserAvatar?
 }
 
 model OtpCode {
@@ -190,6 +196,9 @@ model Merchant {
   rejectionReason String?
   reviewedById    String?
   reviewedAt      DateTime?
+  imageKey        String? // shop picture in private storage
+  contactPhones   String[]       @default([])
+  socialLinks     Json? // see src/lib/catalog/shop-contact.ts
   address         String?
   lat             Float?
   lng             Float?
@@ -202,6 +211,10 @@ model Merchant {
   products        Product[]
   drivers         Driver[]
   orders          Order[]
+  membership      Membership?
+  membershipPurchases MembershipPurchase[]
+  offers          Offer[]
+  settlements     CommissionSettlement[]
 
   @@index([status])
 }
@@ -221,12 +234,12 @@ model BusinessType {
 model Driver {
   id         String   @id @default(cuid())
   userId     String   @unique
-  merchantId String
+  merchantId String?
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
 
   user      User             @relation(fields: [userId], references: [id])
-  merchant  Merchant         @relation(fields: [merchantId], references: [id])
+  merchant  Merchant?        @relation(fields: [merchantId], references: [id])
   deliveries DeliveryRecord[]
 }
 
@@ -267,6 +280,7 @@ model Product {
   merchant Merchant    @relation(fields: [merchantId], references: [id])
   category Category    @relation(fields: [categoryId], references: [id])
   items    OrderItem[]
+  offerProducts OfferProduct[]
 
   @@index([merchantId, isAvailable])
   @@index([categoryId])
@@ -339,6 +353,7 @@ model PaymentMethodConfig {
   code      String   @id // "vodafone_cash" | "instapay"
   nameAr    String
   isEnabled Boolean  @default(false)
+  receiverNumber String? // the number customers pay to; set by an admin
   sortOrder Int      @default(0)
   updatedAt DateTime @updatedAt
 }
@@ -403,6 +418,7 @@ model Order {
   number       Int    @unique @default(autoincrement())
   customerId   String
   merchantId   String
+  parentOrderId String?
 
   orderStatus    OrderStatus    @default(AWAITING_PAYMENT)
   paymentStatus  PaymentStatus  @default(NOT_REQUIRED_YET)
@@ -434,6 +450,7 @@ model Order {
 
   customer User     @relation("CustomerOrders", fields: [customerId], references: [id])
   merchant Merchant @relation(fields: [merchantId], references: [id])
+  parentOrder ParentOrder? @relation(fields: [parentOrderId], references: [id], onDelete: SetNull)
 
   items    OrderItem[]
   events   OrderEvent[]
@@ -442,6 +459,7 @@ model Order {
   delivery DeliveryRecord?
   stars    StarLedgerEntry[]
 
+  @@index([parentOrderId])
   @@index([customerId, createdAt])
   @@index([merchantId, orderStatus])
   @@index([orderStatus, paymentStatus])
@@ -454,6 +472,8 @@ model OrderItem {
   nameSnapshot   String
   unitPriceCents Int
   quantity       Int
+  offerId        String? // offer that discounted this line, if any (informational; no FK)
+  unitDiscountCents Int    @default(0)
   discountCents  Int     @default(0)
   lineTotalCents Int
   order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -557,3 +577,418 @@ model AuditLog {
 // (SELECT ... FOR UPDATE, fixed order to avoid deadlock), recheck balance >= required,
 // insert both ledger entries, update balances, set order.starsChargedAt and orderStatus.
 // The unique (accountId, orderId, reason) constraint makes a double charge impossible.
+
+// ───────────── Later phases: plans, memberships, offers, contest, settlements, support ─────────────
+
+enum PlanAudience {
+  CUSTOMER
+  DRIVER
+  MERCHANT
+}
+
+enum PurchaseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SettlementStatus {
+  ISSUED
+  PAID
+}
+
+enum SettlementLineKind {
+  ORDER
+  ADJUSTMENT
+}
+
+enum OfferStatus {
+  ACTIVE
+  STOPPED
+}
+
+enum OfferDiscountType {
+  PERCENT
+  FIXED
+}
+
+enum ContestAwardStatus {
+  PROPOSED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum EmailCodePurpose {
+  VERIFY_EMAIL
+  PASSWORD_RESET
+}
+
+model ParentOrder {
+  id               String   @id @default(cuid())
+  number           Int      @unique @default(autoincrement())
+  customerId       String
+  idempotencyKey   String
+  subtotalCents    Int
+  deliveryFeeCents Int
+  totalCents       Int
+  addressSnap      Json
+  createdAt        DateTime @default(now())
+
+  suborders Order[]
+
+  @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt])
+}
+
+model ReceiptUpload {
+  id          String    @id @default(cuid())
+  orderId     String?
+  uploaderId  String
+  storageKey  String    @unique
+  contentType String
+  sizeBytes   Int
+  sha256      String
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([orderId, uploaderId])
+  @@index([sha256])
+}
+
+model Plan {
+  id         String       @id @default(cuid())
+  code       String       @unique
+  audience   PlanAudience
+  nameAr     String
+  priceCents Int
+  baseStars  Int
+  bonusStars Int          @default(0)
+  offerQuota Int?
+  isActive   Boolean      @default(true)
+  sortOrder  Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  subscriptions Subscription[]
+  purchases     PlanPurchase[]
+}
+
+model Subscription {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  planId            String
+  startsAt          DateTime
+  expiresAt         DateTime
+  reminderSentAt    DateTime?
+  expiredNotifiedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([expiresAt])
+}
+
+model PlanPurchase {
+  id               String         @id @default(cuid())
+  userId           String
+  planId           String
+  priceCentsSnap   Int
+  baseStarsSnap    Int
+  bonusStarsSnap   Int
+  method           String
+  referenceNo      String
+  receiptUploadId  String         @unique
+  status           PurchaseStatus @default(PENDING)
+  decidedById      String?
+  decidedAt        DateTime?
+  rejectReason     String?
+  flagged          Boolean        @default(false)
+  flagReason       String?
+  createdAt        DateTime       @default(now())
+
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([method, referenceNo])
+}
+
+model MembershipPlan {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  nameAr       String
+  priceCents   Int
+  tier         MerchantTier
+  durationDays Int          @default(30)
+  isActive     Boolean      @default(true)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  memberships Membership[]
+  purchases   MembershipPurchase[]
+}
+
+model Membership {
+  id                String       @id @default(cuid())
+  merchantId        String       @unique
+  planId            String
+  grantedTier       MerchantTier
+  startsAt          DateTime
+  expiresAt         DateTime
+  tierRevertedAt    DateTime?
+  reminderSentAt    DateTime?
+  expiredNotifiedAt DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  merchant Merchant       @relation(fields: [merchantId], references: [id])
+  plan     MembershipPlan @relation(fields: [planId], references: [id])
+
+  @@index([expiresAt])
+}
+
+model MembershipPurchase {
+  id               String         @id @default(cuid())
+  merchantId       String
+  planId           String
+  priceCentsSnap   Int
+  tierSnap         MerchantTier
+  durationDaysSnap Int
+  method           String
+  referenceNo      String
+  receiptUploadId  String         @unique
+  status           PurchaseStatus @default(PENDING)
+  decidedById      String?
+  decidedAt        DateTime?
+  rejectReason     String?
+  flagged          Boolean        @default(false)
+  flagReason       String?
+  createdAt        DateTime       @default(now())
+
+  merchant Merchant       @relation(fields: [merchantId], references: [id])
+  plan     MembershipPlan @relation(fields: [planId], references: [id])
+
+  @@index([merchantId, createdAt])
+  @@index([status, createdAt])
+  @@index([method, referenceNo])
+}
+
+model CommissionSettlement {
+  id               String           @id @default(cuid())
+  merchantId       String
+  monthKey         String
+  periodStart      DateTime
+  periodEnd        DateTime
+  orderCount       Int
+  baseCents        Int
+  commissionCents  Int
+  adjustmentCents  Int
+  netDueCents      Int
+  status           SettlementStatus @default(ISSUED)
+  issuedAt         DateTime         @default(now())
+  issuedById       String?
+  paidAt           DateTime?
+  paidById         String?
+  paymentReference String?
+  createdAt        DateTime         @default(now())
+
+  merchant Merchant                 @relation(fields: [merchantId], references: [id])
+  lines    CommissionSettlementLine[]
+
+  @@unique([merchantId, monthKey])
+  @@index([monthKey, status])
+}
+
+model CommissionSettlementLine {
+  id              String             @id @default(cuid())
+  settlementId    String
+  orderId         String
+  kind            SettlementLineKind
+  baseCents       Int
+  commissionBp    Int
+  commissionCents Int
+  createdAt       DateTime           @default(now())
+
+  settlement CommissionSettlement @relation(fields: [settlementId], references: [id])
+
+  @@unique([orderId, kind])
+  @@index([settlementId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  data      Json?
+  dedupeKey String    @unique
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Offer {
+  id            String             @id @default(cuid())
+  merchantId    String
+  title         String
+  description   String?
+  startsAt      DateTime
+  endsAt        DateTime
+  status        OfferStatus        @default(ACTIVE)
+  stoppedAt     DateTime?
+  stoppedById   String?
+  stopReason    String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  discountType  OfferDiscountType?
+  discountValue Int?
+
+  merchant   Merchant         @relation(fields: [merchantId], references: [id])
+  extensions OfferExtension[]
+  products   OfferProduct[]
+
+  @@index([merchantId, status, endsAt])
+  @@index([status, endsAt])
+}
+
+model OfferExtension {
+  id             String   @id @default(cuid())
+  offerId        String
+  hours          Int
+  starsCharged   Int
+  actorId        String
+  idempotencyKey String
+  createdAt      DateTime @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@unique([offerId, idempotencyKey])
+}
+
+model OfferProduct {
+  offerId   String
+  productId String
+
+  offer   Offer   @relation(fields: [offerId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@id([offerId, productId])
+  @@index([productId])
+}
+
+model ContestAward {
+  id               String             @id @default(cuid())
+  monthKey         String
+  rank             Int
+  userId           String
+  prizeCents       Int
+  basisNote        String
+  status           ContestAwardStatus @default(PROPOSED)
+  proposedById     String
+  decidedById      String?
+  decidedAt        DateTime?
+  decisionNote     String?
+  paidById         String?
+  paidAt           DateTime?
+  paymentReference String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([monthKey, status])
+  @@index([userId])
+}
+
+model ContestExclusion {
+  id           String   @id @default(cuid())
+  monthKey     String
+  userId       String
+  reason       String
+  excludedById String
+  createdAt    DateTime @default(now())
+
+  @@unique([monthKey, userId])
+}
+
+model Complaint {
+  id            String          @id @default(cuid())
+  orderId       String
+  customerId    String
+  merchantId    String
+  subject       String
+  details       String
+  status        ComplaintStatus @default(OPEN)
+  adminResponse String?
+  handledById   String?
+  handledAt     DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@index([orderId])
+}
+
+model EmailCode {
+  id         String           @id @default(cuid())
+  userId     String
+  email      String
+  purpose    EmailCodePurpose
+  codeHash   String
+  attempts   Int              @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+}
+
+model AdminRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+model LegalPage {
+  slug         String    @id
+  title        String
+  body         String
+  version      Int       @default(1)
+  approvedAt   DateTime?
+  approvedById String?
+  updatedAt    DateTime  @updatedAt
+  updatedById  String?
+}
+
+model UserAvatar {
+  userId    String   @id
+  bytes     Bytes
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StoredFile {
+  key       String   @id
+  bytes     Bytes
+  createdAt DateTime @default(now())
+}

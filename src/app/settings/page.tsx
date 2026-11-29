@@ -74,7 +74,7 @@ export default async function SettingsPage() {
         ) : (
           <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
             <div>
-              <p className="text-lg font-bold">مرحباً بك في صقر</p>
+              <p className="text-lg font-bold">مرحباً بك في Rocket</p>
               <p className="text-sm text-ink-muted">سجّل دخولك لمتابعة طلباتك، أو أنشئ حساباً كعميل أو تاجر أو سائق.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -132,7 +132,7 @@ export default async function SettingsPage() {
           </SettingsGroup>
         ) : null}
 
-        <p className="text-center text-xs text-ink-muted">صقر | SAQR · الإصدار 0.1</p>
+        <p className="text-center text-xs text-ink-muted">Rocket · الإصدار 0.1</p>
       </div>
     </SiteShell>
   );

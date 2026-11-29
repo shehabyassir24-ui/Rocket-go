@@ -6,7 +6,7 @@ const PUBLIC_PAGES = ["/", "/explore", "/offers", "/tasbeeh", "/settings", "/sea
 
 test("opening screen shows once and can be skipped", async ({ page }) => {
   await page.goto("/");
-  const intro = page.getByRole("dialog", { name: "مرحباً بك في صقر" });
+  const intro = page.getByRole("dialog", { name: "مرحباً بك في Rocket" });
   await expect(intro).toBeVisible();
   await page.getByRole("button", { name: "تخطي" }).click();
   await expect(intro).toBeHidden();

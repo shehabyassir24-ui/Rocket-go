@@ -1,4 +1,4 @@
-# SAQR — Final test report
+# Rocket — Final test report
 
 Commit tested: see `git log -1` on `main` (CI results below are for the merge of PR #41, `78b94b5`). Date: 2026-11-04.
 Honest scope: everything below ran in GitHub Actions with a real PostgreSQL 16 and **fake** email/storage/robot-check services. Nothing was run against real Resend, R2, Turnstile, or a real authenticator app.

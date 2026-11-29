@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { FileUpload } from "@/components/ui/file-upload";
 import { Notice } from "@/components/ui/states";
-import { PackageCard } from "@/components/saqr/package-card";
+import { PackageCard } from "@/components/rocket/package-card";
 import { formatEgp } from "@/lib/money";
 import type { FormState } from "@/lib/form-state";
 import type { CurrentPackage, PackageOption, PaymentInstruction } from "./types";

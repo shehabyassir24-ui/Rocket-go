@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/brand/logo";
-import { playFalcon } from "./falcon-sound";
+import { Wordmark } from "@/components/brand/wordmark";
+import { playLaunch } from "./launch-sound";
 
-const SEEN = "saqr_intro_seen";
+const SEEN = "rocket_intro_seen";
 const AUTO_CLOSE_MS = 4200;
 
 /**
- * Opening screen shown once per browser session, on the home page: the falcon swoops in with an animation and a cry.
+ * Opening screen shown once per browser session, on the home page: the rocket launches in with an animation and a whoosh.
  * Touch anywhere (or "تخطي") to enter. Skipped for people who asked their device for reduced motion.
  */
 export function IntroSplash() {
@@ -45,7 +46,7 @@ export function IntroSplash() {
   function enter() {
     if (!played.current) {
       played.current = true;
-      playFalcon(); // allowed now: the person touched the page
+      playLaunch(); // allowed now: the person touched the page
     }
     window.setTimeout(() => setLeaving(true), 900);
   }
@@ -55,16 +56,17 @@ export function IntroSplash() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="مرحباً بك في صقر"
+      aria-label="مرحباً بك في Rocket"
       onPointerDown={enter}
-      className={`fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center gap-6 bg-navy-900 text-white transition-opacity duration-500 ${leaving ? "opacity-0" : "opacity-100"}`}
+      className={`fixed inset-0 z-[100] rocket-hero flex cursor-pointer flex-col items-center justify-center gap-6 bg-navy-950 text-white transition-opacity duration-500 ${leaving ? "opacity-0" : "opacity-100"}`}
     >
       <div className="relative flex size-56 items-center justify-center">
-        <span className="absolute inset-0 animate-[ring-expand_2.4s_ease-out_infinite] rounded-full border border-white/25" />
-        <span className="absolute inset-6 animate-[ring-expand_2.4s_ease-out_0.8s_infinite] rounded-full border border-white/20" />
-        <Logo size={160} priority className="relative animate-[falcon-in_1.4s_cubic-bezier(0.2,0.8,0.2,1)_both]" />
+        <span className="absolute inset-0 animate-[ring-expand_2.4s_ease-out_infinite] rounded-full border border-accent/40" />
+        <span className="absolute inset-6 animate-[ring-expand_2.4s_ease-out_0.8s_infinite] rounded-full border border-accent/30" />
+        <Logo size={160} priority className="relative animate-[rocket-in_1.4s_cubic-bezier(0.2,0.8,0.2,1)_both]" />
       </div>
-      <p className="animate-[text-in_1s_ease-out_0.9s_both] text-4xl font-bold tracking-wide">صقر</p>
+      <p className="animate-[text-in_1s_ease-out_0.9s_both] text-5xl"><Wordmark /></p>
+      <p dir="ltr" className="animate-[text-in_1s_ease-out_1.1s_both] text-xs font-semibold uppercase tracking-[0.4em] text-accent">Deliver Everything</p>
       <p className="animate-[text-in_1s_ease-out_1.3s_both] text-silver">اطلب من منطقتك بسهولة</p>
       <p className="animate-[text-in_1s_ease-out_2s_both] text-sm text-silver-dim">المس الشاشة للدخول</p>
       <button

@@ -9,7 +9,7 @@ function recorder(ok = true, status = 200) {
   };
   return { calls, fetchFn };
 }
-const config = { apiKey: "re_test_key_123", from: "SAQR <no-reply@example.com>" };
+const config = { apiKey: "re_test_key_123", from: "Rocket <no-reply@example.com>" };
 
 describe("Resend sender", () => {
   it("sends the plain Arabic message with a bearer key when no template is configured", async () => {
@@ -25,7 +25,7 @@ describe("Resend sender", () => {
   it("uses the published template with variables when one is configured for the purpose", async () => {
     const { calls, fetchFn } = recorder();
     await sendCodeEmail({ ...config, templateIds: { VERIFY_EMAIL: "tpl_verify" } }, "user@example.com", "VERIFY_EMAIL", "654321", fetchFn);
-    expect(calls[0]!.body.template).toEqual({ id: "tpl_verify", variables: { code: "654321", minutes: 10, app_name: "صقر" } });
+    expect(calls[0]!.body.template).toEqual({ id: "tpl_verify", variables: { code: "654321", minutes: 10, app_name: "Rocket" } });
     expect(calls[0]!.body.html).toBeUndefined();
     await sendCodeEmail({ ...config, templateIds: { VERIFY_EMAIL: "tpl_verify" } }, "user@example.com", "PASSWORD_RESET", "654321", fetchFn);
     expect(calls[1]!.body.template).toBeUndefined(); // no template for that purpose: falls back to plain

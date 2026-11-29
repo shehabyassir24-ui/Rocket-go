@@ -24,9 +24,9 @@ async function main(): Promise<void> {
         create: { phone, email, name, role, status: "ACTIVE", passwordHash, phoneVerifiedAt: new Date(), emailVerifiedAt: new Date() },
         update: { passwordHash, email, emailVerifiedAt: new Date(), status: "ACTIVE", failedLoginCount: 0, lockedUntil: null },
       });
-    const customer = await upsertUser(PHONES.customer, "customer@demo.saqr.example", "عميل تجريبي", "CUSTOMER");
-    const merchantUser = await upsertUser(PHONES.merchant, "merchant@demo.saqr.example", "تاجر تجريبي", "MERCHANT");
-    const driverUser = await upsertUser(PHONES.driver, "driver@demo.saqr.example", "سائق تجريبي", "DRIVER");
+    const customer = await upsertUser(PHONES.customer, "customer@demo.rocket.example", "عميل تجريبي", "CUSTOMER");
+    const merchantUser = await upsertUser(PHONES.merchant, "merchant@demo.rocket.example", "تاجر تجريبي", "MERCHANT");
+    const driverUser = await upsertUser(PHONES.driver, "driver@demo.rocket.example", "سائق تجريبي", "DRIVER");
 
     // A delivery zone and the merchant response window, only when the admin has not set any yet.
     let zone = await db.deliveryZone.findFirst();
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     // The shop: approved, with a few products.
     let shop = await db.merchant.findFirst({ where: { ownerId: merchantUser.id } });
     if (!shop) {
-      shop = await db.merchant.create({ data: { ownerId: merchantUser.id, name: "مطعم صقر التجريبي", businessType: "restaurant", status: "APPROVED", description: "مشويات وأكل بيتي (حساب تجريبي)", address: "المعادي" } });
+      shop = await db.merchant.create({ data: { ownerId: merchantUser.id, name: "مطعم روكت التجريبي", businessType: "restaurant", status: "APPROVED", description: "مشويات وأكل بيتي (حساب تجريبي)", address: "المعادي" } });
       const category = (await db.category.findFirst({ where: { nameAr: "مشويات" } })) ?? (await db.category.create({ data: { nameAr: "مشويات" } }));
       await db.product.createMany({
         data: [

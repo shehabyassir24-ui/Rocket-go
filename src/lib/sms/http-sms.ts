@@ -11,13 +11,13 @@ export interface HttpSmsConfig {
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
 const PURPOSE_TEXT: Record<string, string> = {
-  SIGNUP: "رمز تفعيل حسابك في صقر",
-  LOGIN: "رمز دخولك إلى صقر",
-  PASSWORD_RESET: "رمز استعادة كلمة المرور في صقر",
+  SIGNUP: "رمز تفعيل حسابك في Rocket",
+  LOGIN: "رمز دخولك إلى Rocket",
+  PASSWORD_RESET: "رمز استعادة كلمة المرور في Rocket",
 };
 
 export function otpMessage(purpose: string, code: string): string {
-  return `${PURPOSE_TEXT[purpose] ?? "رمز التحقق في صقر"}: ${code}. لا تشاركه مع أحد.`;
+  return `${PURPOSE_TEXT[purpose] ?? "رمز التحقق في Rocket"}: ${code}. لا تشاركه مع أحد.`;
 }
 
 export async function sendOtpViaHttp(config: HttpSmsConfig, phone: string, purpose: string, code: string, fetchFn: FetchLike): Promise<void> {

@@ -21,14 +21,14 @@ const STEPS = [
 ] as const;
 
 const FAQ: { q: string; a: string }[] = [
-  { q: "كيف أطلب من صقر؟", a: "اختر النشاط، أضف المنتجات إلى السلة، أكّد العنوان، ثم حوّل المبلغ وأرفق الإيصال ليراجعه النشاط." },
+  { q: "كيف أطلب من Rocket؟", a: "اختر النشاط، أضف المنتجات إلى السلة، أكّد العنوان، ثم حوّل المبلغ وأرفق الإيصال ليراجعه النشاط." },
   { q: "كيف أدفع؟", a: "الدفع حالياً بالتحويل اليدوي عبر فودافون كاش أو إنستا باي. لا يوجد دفع بالبطاقة." },
   { q: "هل أقدر ألغي طلبي؟", a: "نعم قبل أن يبدأ التجهيز. وبعده يُرسل طلب إلغاء ويراجعه النشاط. التفاصيل في سياسة الإلغاء." },
   { q: "ما هي النجوم؟", a: "رصيد بسيط يُستخدم لبدء الطلبات والحفاظ على جودة الخدمة. تُشترى الباقات بالتحويل وتعتمدها الإدارة." },
   { q: "كيف أنضم كتاجر أو سائق؟", a: "أنشئ حساباً واختر نوع حسابك. تراجع الإدارة بياناتك ثم يُفعَّل حسابك." },
 ];
 
-/** Marketing sections under the home page: audiences, why SAQR, tasbeeh teaser, FAQ. Content only from real platform behaviour; no invented numbers. */
+/** Marketing sections under the home page: audiences, why Rocket, tasbeeh teaser, FAQ. Content only from real platform behaviour; no invented numbers. */
 const TICKER = ["سلة واحدة من أكثر من نشاط", "تتبع كل طلب خطوة بخطوة", "دفع بفودافون كاش وإنستا باي", "مطاعم ومحلات وعطارات", "سبّح واقرأ أذكارك"];
 
 /** One highlight at a time, fading in and out. Decorative: hidden from assistive tech. */
@@ -49,7 +49,7 @@ export function LandingSections() {
           cta="ابدأ التسوق"
           href="/explore"
           image="/images/customer.webp"
-          alt="هاتف يعرض واجهة صقر بجوار سلة تسوق وكيس مشتريات"
+          alt="هاتف يعرض واجهة Rocket بجوار سلة تسوق وكيس مشتريات"
           width={700}
           height={896}
         />
@@ -57,7 +57,7 @@ export function LandingSections() {
 
       <Reveal>
       <section className="flex flex-col gap-4" aria-labelledby="why-title">
-        <SectionTitle><span id="why-title">ليه صقر؟</span></SectionTitle>
+        <SectionTitle><span id="why-title">ليه Rocket؟</span></SectionTitle>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {WHY.map((w) => (
             <li key={w.title} className="flex gap-3 rounded-card border border-line bg-surface p-4">
@@ -74,7 +74,7 @@ export function LandingSections() {
 
       <Reveal>
       <section className="flex flex-col gap-4" aria-labelledby="steps-title">
-        <SectionTitle><span id="steps-title">كيف تطلب من صقر؟</span></SectionTitle>
+        <SectionTitle><span id="steps-title">كيف تطلب من Rocket؟</span></SectionTitle>
         <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((st) => (
             <li key={st.n} className="relative flex flex-col gap-2 rounded-card border border-line bg-surface p-5 pt-9 shadow-card">
@@ -92,12 +92,12 @@ export function LandingSections() {
           id="delivery-title"
           tag="التوصيل"
           title="طلبك يوصلك"
-          accent="مع سائق صقر"
-          text="يوصّل سائق صقر طلبك إلى عنوانك، وتتابع حالته خطوة بخطوة داخل حسابك."
+          accent="مع سائق Rocket"
+          text="يوصّل سائق Rocket طلبك إلى عنوانك، وتتابع حالته خطوة بخطوة داخل حسابك."
           cta="تتبّع طلباتك"
           href="/account/orders"
           image="/images/delivery.webp"
-          alt="صندوق توصيل بشعار صقر وحقيبة سائق وسيارة ودراجات"
+          alt="صندوق توصيل بشعار Rocket وحقيبة سائق وسيارة ودراجات"
           flip
           width={640}
           height={896}
@@ -111,7 +111,7 @@ export function LandingSections() {
           tag="كل احتياجاتك"
           title="تصفّح الأنشطة"
           accent="في مكان واحد"
-          text="بدل ما تتنقل بين مواقع كتير، تصفّح الأنشطة المتاحة في صقر واجمع طلبك في سلة واحدة."
+          text="بدل ما تتنقل بين مواقع كتير، تصفّح الأنشطة المتاحة في Rocket واجمع طلبك في سلة واحدة."
           cta="استكشف الأنشطة"
           href="/explore"
           image="/images/categories.webp"
@@ -132,7 +132,7 @@ export function LandingSections() {
           cta="سجّل نشاطك"
           href="/register?role=merchant"
           image="/images/merchant.webp"
-          alt="واجهة محل بشعار صقر وأمامه شاشة لوحة تحكم"
+          alt="واجهة محل بشعار Rocket وأمامه شاشة لوحة تحكم"
           flip
           width={700}
           height={896}
@@ -150,7 +150,7 @@ export function LandingSections() {
           cta="سجّل كسائق"
           href="/register?role=driver"
           image="/images/driver.webp"
-          alt="سائق توصيل بزي صقر يحمل هاتفه بجوار دراجته"
+          alt="سائق توصيل بزي Rocket يحمل هاتفه بجوار دراجته"
           width={640}
           height={896}
           note="صورة توضيحية"
@@ -167,7 +167,7 @@ export function LandingSections() {
           cta="جرّب الآن"
           href="/explore"
           image="/images/screens.webp"
-          alt="تصوّر توضيحي لشاشات موقع صقر على الهاتف"
+          alt="تصوّر توضيحي لشاشات موقع Rocket على الهاتف"
           flip
           width={660}
           height={896}
@@ -208,7 +208,7 @@ export function LandingSections() {
       <Reveal>
         <section aria-labelledby="join-title" className="flex flex-col gap-5">
           <div className="text-center">
-            <h2 id="join-title" className="text-2xl font-bold sm:text-3xl">جاهز تجرب صقر؟</h2>
+            <h2 id="join-title" className="text-2xl font-bold sm:text-3xl">جاهز تجرب Rocket؟</h2>
             <p className="text-ink-muted">اختر أنت مين في المنظومة</p>
           </div>
           <ul className="grid gap-3 md:grid-cols-3">
@@ -224,14 +224,14 @@ export function LandingSections() {
               <Link href="/register?role=merchant" className="flex h-full flex-col gap-2 rounded-card bg-navy-900 p-6 text-white shadow-card transition-transform hover:-translate-y-0.5">
                 <span className="text-xs font-bold text-accent">للتاجر</span>
                 <span className="text-2xl font-bold">سجّل نشاطك</span>
-                <span className="text-sm text-silver">افتح متجرك على صقر واستقبل طلباتك.</span>
+                <span className="text-sm text-silver">افتح متجرك على Rocket واستقبل طلباتك.</span>
                 <span className="mt-auto pt-3 text-sm font-bold text-accent">ابدأ التسجيل ←</span>
               </Link>
             </li>
             <li>
               <Link href="/register?role=driver" className="flex h-full flex-col gap-2 rounded-card bg-emerald-800 p-6 text-white shadow-card transition-transform hover:-translate-y-0.5">
                 <span className="text-xs font-bold text-emerald-200">للسائق</span>
-                <span className="text-2xl font-bold">انضم إلى صقر</span>
+                <span className="text-2xl font-bold">انضم إلى Rocket</span>
                 <span className="text-sm text-emerald-50">وصّل الطلبات القريبة منك.</span>
                 <span className="mt-auto pt-3 text-sm font-bold text-emerald-200">قدّم كسائق ←</span>
               </Link>

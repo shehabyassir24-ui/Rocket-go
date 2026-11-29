@@ -9,16 +9,16 @@ const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo", di
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "صقر", template: "%s | صقر" },
-  description: "منصة صقر للتجارة المحلية والتوصيل",
-  applicationName: "صقر",
-  appleWebApp: { capable: true, title: "صقر", statusBarStyle: "black-translucent" },
+  title: { default: "Rocket", template: "%s | Rocket" },
+  description: "منصة Rocket للتجارة المحلية والتوصيل",
+  applicationName: "Rocket",
+  appleWebApp: { capable: true, title: "Rocket", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1530",
+  themeColor: "#0A1530",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

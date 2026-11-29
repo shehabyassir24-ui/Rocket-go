@@ -12,11 +12,11 @@ export interface ResendConfig {
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
 export const EMAIL_CODE_MINUTES = 10;
-const APP_NAME = "صقر";
+const APP_NAME = "Rocket";
 
 const SUBJECT: Record<EmailPurpose, string> = {
-  VERIFY_EMAIL: "رمز تأكيد بريدك الإلكتروني في صقر",
-  PASSWORD_RESET: "رمز استعادة كلمة المرور في صقر",
+  VERIFY_EMAIL: "رمز تأكيد بريدك الإلكتروني في Rocket",
+  PASSWORD_RESET: "رمز استعادة كلمة المرور في Rocket",
 };
 const LEAD: Record<EmailPurpose, string> = {
   VERIFY_EMAIL: "استخدم الرمز التالي لتأكيد بريدك الإلكتروني",

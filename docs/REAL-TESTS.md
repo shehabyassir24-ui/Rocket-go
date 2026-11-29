@@ -40,7 +40,7 @@ Nothing below has been run against real services by the build process. CI proves
 
 ## 1. Email with Resend
 
-Where to add (deployment environment variables): `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` (an address on a domain you verified in Resend, for example `صقر <no-reply@your-domain>`). Optional: `RESEND_TEMPLATE_VERIFY_ID`, `RESEND_TEMPLATE_RESET_ID` (the published templates must define the variables `code`, `minutes`, `app_name`).
+Where to add (deployment environment variables): `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` (an address on a domain you verified in Resend, for example `Rocket <no-reply@your-domain>`). Optional: `RESEND_TEMPLATE_VERIFY_ID`, `RESEND_TEMPLATE_RESET_ID` (the published templates must define the variables `code`, `minutes`, `app_name`).
 
 Before testing: in the Resend dashboard the sending domain shows **Verified** (SPF and DKIM records added at your DNS provider).
 

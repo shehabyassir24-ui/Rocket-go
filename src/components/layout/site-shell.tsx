@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/wordmark";
 import { SiteFooter } from "./site-footer";
 import { getCurrentSession } from "@/server/auth/session";
 import { SiteHeaderControls } from "./site-header-controls";
@@ -30,7 +31,7 @@ export function SiteFrame({ children, accountHref, ordersHref = "/login", signed
         <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-bold">
             <Logo size={36} priority />
-            <span className="text-xl text-navy-900">صقر</span>
+            <Wordmark className="text-xl text-navy-900" />
           </Link>
           <SiteHeaderControls signedIn={signedIn} accountHref={accountHref} ordersHref={ordersHref} />
         </div>

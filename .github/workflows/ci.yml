@@ -57,5 +57,5 @@ jobs:
           SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret-0000
           DATA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
           OTP_PROVIDER: disabled
-          STORAGE_DIR: /tmp/saqr-ci-storage
+          STORAGE_DIR: /tmp/rocket-ci-storage
       - run: npm run audit

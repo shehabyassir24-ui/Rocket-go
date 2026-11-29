@@ -5,7 +5,7 @@
  *  - one accepted tap adds exactly one (taps closer than MIN_TAP_GAP_MS are treated as duplicate events);
  *  - the count never goes below zero;
  *  - the count is never reset by anything except an explicit reset / new-cycle / "new session" action;
- *  - nothing here knows about SAQR stars, packages, orders or money. It is a personal counter.
+ *  - nothing here knows about Rocket stars, packages, orders or money. It is a personal counter.
  */
 
 export const DHIKR_OPTIONS = [
@@ -29,7 +29,7 @@ export const MAX_CUSTOM_LENGTH = 60;
 export const MAX_HISTORY = 100;
 /** Touch screens can deliver several events for one physical tap; a human cannot tap faster than this. */
 export const MIN_TAP_GAP_MS = 80;
-export const TASBEEH_STORAGE_KEY = "saqr.tasbeeh.v1";
+export const TASBEEH_STORAGE_KEY = "rocket.tasbeeh.v1";
 
 export interface SessionRecord {
   id: string;

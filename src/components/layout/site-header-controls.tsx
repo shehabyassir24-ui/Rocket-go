@@ -59,7 +59,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
         {hydrated && count > 0 ? (
           <Link href="/cart" aria-label={`السلة، ${formatNumber(count)} عناصر`} className="relative rounded-control p-2 text-ink hover:bg-canvas">
             <Icon name="cart" />
-            <span className="num absolute -end-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{formatNumber(count)}</span>
+            <span className="num absolute -end-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-navy-900">{formatNumber(count)}</span>
           </Link>
         ) : null}
         {signedIn ? (
@@ -76,7 +76,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
         ) : (
           <>
             <Link href="/login" className="shrink-0 rounded-full px-3 py-2 text-sm font-bold text-ink hover:bg-canvas">تسجيل دخول</Link>
-            <Link href="/register" className="shrink-0 rounded-full bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand-hover sm:px-4">إنشاء حساب</Link>
+            <Link href="/register" className="shrink-0 rounded-full bg-accent px-3 py-2 text-sm font-bold text-navy-900 hover:bg-accent-hover sm:px-4">إنشاء حساب</Link>
           </>
         )}
       </div>

@@ -1,4 +1,4 @@
-# FRONTEND_HANDOFF — واجهة صقر (SAQR)
+# FRONTEND_HANDOFF — واجهة Rocket
 
 ## 1. ملخص ما تم
 واجهة كاملة RTL (كايرو/إنتر، ألوان كحلي/أبيض/فضي، tokens مركزية في `tailwind.config.ts`) فوق الباكند الموجود (المراحل 0–3) **بدون أي تعديل في الباكند أو قاعدة البيانات أو Prisma أو الـ auth أو قواعد النجوم/الباقات/العمولات/الدفع/الطلبات/التوصيل**.
@@ -11,7 +11,7 @@
 - التاجر `/merchant/*`: الملخص، profile، products (+new، [id])، orders، offers، packages، reports، notifications.
 - السائق `/driver/*`: الرئيسية، tasks، trip، history، package، profile.
 - الأدمن `/admin/*`: الملخص + (الموجود سابقاً: users، merchants، catalog، settings) + orders، payments، packages، complaints، audit، offers، notifications، businesses.
-- مكوّنات مشتركة في `src/components/ui|saqr|layout`: Button/LinkButton، Input/Textarea/Checkbox، Modal/ConfirmDialog، Drawer، Toast، Skeleton، Empty/Error/Unavailable/Notice، StatCard، Progress، SafeImage، FileUpload، DataTable (جدول→بطاقات على الجوال)، Pagination، TabLinks، BarChart، OrderTimeline، StarBalance، PackageCard، SlideToConfirm، StatusBadge، DashboardShell (سايدبار كحلي + شريط علوي + تبويبات سفلية على الجوال)، SiteShell/SiteFrame.
+- مكوّنات مشتركة في `src/components/ui|rocket|layout`: Button/LinkButton، Input/Textarea/Checkbox، Modal/ConfirmDialog، Drawer، Toast، Skeleton، Empty/Error/Unavailable/Notice، StatCard، Progress، SafeImage، FileUpload، DataTable (جدول→بطاقات على الجوال)، Pagination، TabLinks، BarChart، OrderTimeline، StarBalance، PackageCard، SlideToConfirm، StatusBadge، DashboardShell (سايدبار كحلي + شريط علوي + تبويبات سفلية على الجوال)، SiteShell/SiteFrame.
 
 ## 3. الملفات
 ### معدّلة (17)
@@ -55,11 +55,11 @@
 - `src/components/ui/bar-chart.tsx`
 - `src/components/ui/skeleton.tsx`
 - `src/components/ui/data-table.tsx`
-- `src/components/saqr/order-timeline.tsx`
-- `src/components/saqr/slide-to-confirm.tsx`
-- `src/components/saqr/status-badge.tsx`
-- `src/components/saqr/package-card.tsx`
-- `src/components/saqr/star-balance.tsx`
+- `src/components/rocket/order-timeline.tsx`
+- `src/components/rocket/slide-to-confirm.tsx`
+- `src/components/rocket/status-badge.tsx`
+- `src/components/rocket/package-card.tsx`
+- `src/components/rocket/star-balance.tsx`
 - `src/components/layout/dashboard-shell.tsx`
 - `src/components/layout/site-shell.tsx`
 - `src/components/layout/public-bottom-nav.tsx`

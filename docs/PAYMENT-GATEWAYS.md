@@ -14,6 +14,6 @@ Collected from the providers' own pages and one 2026 comparison article; **rates
 
 Onboarding generally asks for a commercial register, tax card and bank account details plus a compliance review (one article; confirm whether an individual can open an account).
 
-What the integration needs (same for any provider): hosted checkout so card/wallet/OTP details never touch SAQR; a server-verified webhook or status API; idempotent crediting (stars are added once per paid order); no crediting on browser return or on a receipt image alone.
+What the integration needs (same for any provider): hosted checkout so card/wallet/OTP details never touch Rocket; a server-verified webhook or status API; idempotent crediting (stars are added once per paid order); no crediting on browser return or on a receipt image alone.
 
 Sources: https://www.kashier.io/pricing · https://www.paymob.com/en/pricing · https://www.kerolosxgad.com/writing/payment-gateways-egypt-comparison

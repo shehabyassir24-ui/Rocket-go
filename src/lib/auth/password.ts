@@ -47,7 +47,7 @@ export type PasswordProblem = "TOO_SHORT" | "TOO_LONG" | "ALL_DIGITS" | "COMMON"
 
 const COMMON = new Set([
   "password", "password1", "12345678", "123456789", "1234567890", "qwertyui", "qwerty123",
-  "11111111", "iloveyou", "abc12345", "saqr1234", "00000000", "admin123",
+  "11111111", "iloveyou", "abc12345", "saqr1234", "rocket1234", "00000000", "admin123",
 ]);
 
 export function checkPasswordStrength(password: string, phone?: string): PasswordProblem | null {

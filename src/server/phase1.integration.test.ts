@@ -43,7 +43,7 @@ describe("a suspended owner hides the shop from customers", () => {
       data: { phone: "+201011111111", name: "Owner", passwordHash: "x", role: "MERCHANT", status: "ACTIVE", phoneVerifiedAt: new Date() },
     });
     const actor: Actor = { id: owner.id, role: "MERCHANT", isSuperAdmin: false, permissions: [] };
-    expect((await saveOwnMerchant(actor, { name: "مطعم الصقر", businessType: "restaurant", description: "وجبات" }, alwaysOpen())).ok).toBe(true);
+    expect((await saveOwnMerchant(actor, { name: "مطعم روكت", businessType: "restaurant", description: "وجبات" }, alwaysOpen())).ok).toBe(true);
     const shop = await db.merchant.findFirstOrThrow({ where: { ownerId: owner.id } });
     expect((await reviewMerchant(admin, shop.id, "APPROVE")).ok).toBe(true);
 

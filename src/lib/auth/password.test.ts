@@ -32,7 +32,7 @@ describe("checkPasswordStrength", () => {
   });
 
   it("accepts a reasonable password", () => {
-    expect(checkPasswordStrength("falcon-Nile-2026")).toBeNull();
-    expect(checkPasswordStrength("صقر1234مصر")).toBeNull();
+    expect(checkPasswordStrength("rocket-Nile-2026")).toBeNull();
+    expect(checkPasswordStrength("روكت1234مصر")).toBeNull();
   });
 });

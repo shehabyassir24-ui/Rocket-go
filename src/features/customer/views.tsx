@@ -7,7 +7,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { Progress } from "@/components/ui/progress";
 import { SectionTitle } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
-import { StarBalance } from "@/components/saqr/star-balance";
+import { StarBalance } from "@/components/rocket/star-balance";
 import { NameForm } from "@/features/shared/name-panel";
 import { SectionGate } from "@/features/shared/section-gate";
 import type { Loaded } from "@/features/shared/loaded";

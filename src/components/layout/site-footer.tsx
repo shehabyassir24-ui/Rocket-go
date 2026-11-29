@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/wordmark";
 
 type FooterLink = { href: string; label: string };
 
 const COLUMNS: { title: string; links: (signedIn: boolean) => FooterLink[] }[] = [
   {
-    title: "صقر",
+    title: "Rocket",
     links: () => [
       { href: "/explore", label: "الأنشطة والمنتجات" },
       { href: "/offers", label: "العروض" },
@@ -47,7 +48,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
         <div className="flex flex-col gap-4">
           <span className="flex items-center gap-3">
             <Logo size={44} />
-            <span className="text-2xl font-bold">صقر</span>
+            <Wordmark className="text-2xl" />
           </span>
           <p className="max-w-sm text-sm leading-relaxed text-silver">
             منصة واحدة تجمع العميل والتاجر والسائق: اطلب من أكثر من نشاط في سلة واحدة، وتابع كل طلب حتى يصلك.
@@ -69,7 +70,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto w-full max-w-page px-4 py-4 text-xs text-silver/80 sm:px-6">© 2026 صقر | SAQR. جميع الحقوق محفوظة.</p>
+        <p className="mx-auto w-full max-w-page px-4 py-4 text-xs text-silver/80 sm:px-6">© 2026 Rocket · Deliver Everything. جميع الحقوق محفوظة.</p>
       </div>
     </footer>
   );

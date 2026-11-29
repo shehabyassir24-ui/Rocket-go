@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { R2Storage } from "./r2-storage";
 
 const KEY = "receipts/abcdefgh12/123e4567-e89b-12d3-a456-426614174000.jpg";
-const config = { accountId: "acc123", bucket: "saqr-private", accessKeyId: "AKID", secretAccessKey: "SECRET" };
+const config = { accountId: "acc123", bucket: "rocket-private", accessKeyId: "AKID", secretAccessKey: "SECRET" };
 
 describe("R2Storage", () => {
   it("signs PUT/GET to the private bucket endpoint and maps 404 to null", async () => {
@@ -17,7 +17,7 @@ describe("R2Storage", () => {
     );
     await store.put(KEY, Uint8Array.from([1, 2, 3]));
     expect(await store.get(KEY)).toBeNull();
-    expect(calls[0]!.url).toBe(`https://acc123.r2.cloudflarestorage.com/saqr-private/${KEY}`);
+    expect(calls[0]!.url).toBe(`https://acc123.r2.cloudflarestorage.com/rocket-private/${KEY}`);
     expect(calls[0]!.headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKID\/20261031\/auto\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/);
     expect(calls[0]!.headers["x-amz-date"]).toBe("20261031T120000Z");
     expect(JSON.stringify(calls)).not.toContain("SECRET");

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/states";
-import { StarBalance } from "@/components/saqr/star-balance";
+import { StarBalance } from "@/components/rocket/star-balance";
 import { formatDateTime, formatNumber, starsLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { markAllReadAction } from "./notification-actions";

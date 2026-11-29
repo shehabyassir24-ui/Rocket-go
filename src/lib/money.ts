@@ -1,5 +1,5 @@
 /**
- * Money helpers. ALL amounts in SAQR are integers in piasters (100 = 1 EGP).
+ * Money helpers. ALL amounts in Rocket are integers in piasters (100 = 1 EGP).
  * Floats are never used for stored or calculated money; they only appear
  * inside formatEgp() for display.
  */

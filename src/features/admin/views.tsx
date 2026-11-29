@@ -2,7 +2,7 @@
 
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/states";
-import { StatusBadge } from "@/components/saqr/status-badge";
+import { StatusBadge } from "@/components/rocket/status-badge";
 import { DELIVERY_STATUS, ORDER_STATUS, PAYMENT_STATUS } from "@/features/shared/status";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { formatEgp } from "@/lib/money";

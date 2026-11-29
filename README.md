@@ -1,4 +1,4 @@
-# صقر (SAQR)
+# Rocket
 
 منصة تجارة محلية وتوصيل، عربية أولاً (RTL)، تعمل كتطبيق PWA على أندرويد.
 
@@ -35,7 +35,7 @@ npm run db:seed        # نسب العمولة 8% / 5% وطريقتا الدفع
 اختبارات قاعدة البيانات تحتاج قاعدة اختبار منفصلة (تُمسح جداولها):
 
 ```bash
-DATABASE_URL=postgresql://saqr:saqr_dev_password@localhost:5432/saqr_test npx prisma db push
+DATABASE_URL=postgresql://rocket:rocket_dev_password@localhost:5432/rocket_test npx prisma db push
 DB_TRIGGERS_APPLIED=1 DATABASE_URL=... npm run test:integration   # بعد تطبيق ملفي SQL على قاعدة الاختبار
 ```
 

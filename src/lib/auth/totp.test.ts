@@ -39,6 +39,6 @@ describe("totp", () => {
   });
 
   it("builds an otpauth URI", () => {
-    expect(otpauthUri("admin", RFC_SECRET)).toContain("otpauth://totp/SAQR:admin?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    expect(otpauthUri("admin", RFC_SECRET)).toContain("otpauth://totp/Rocket:admin?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
   });
 });

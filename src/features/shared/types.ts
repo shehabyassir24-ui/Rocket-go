@@ -1,5 +1,5 @@
 /**
- * View-model contracts used by the SAQR screens whose server side does not exist yet.
+ * View-model contracts used by the Rocket screens whose server side does not exist yet.
  *
  * IMPORTANT: these are the shapes the UI expects, written by the frontend. They are NOT existing API
  * contracts. When the backend exposes the matching data, map it to these shapes inside the loader in

@@ -1,4 +1,4 @@
-# SAQR — Production launch checklist
+# Rocket — Production launch checklist
 
 Do the steps in order. A green CI is **not** a launch approval: section 5 must be ticked by you on the real deployment.
 Every secret goes ONLY in the host's environment settings. Never in GitHub, a committed file, logs or chat.

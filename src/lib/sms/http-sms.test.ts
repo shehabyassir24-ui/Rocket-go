@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { otpMessage, sendOtpViaHttp, type FetchLike } from "./http-sms";
 
-const cfg = { url: "https://sms.example.test/send", token: "secret-token", sender: "SAQR" };
+const cfg = { url: "https://sms.example.test/send", token: "secret-token", sender: "Rocket" };
 
 describe("sendOtpViaHttp", () => {
   it("posts JSON with a bearer token and the code in the message", async () => {
@@ -14,7 +14,7 @@ describe("sendOtpViaHttp", () => {
     expect(seen?.url).toBe(cfg.url);
     expect(seen?.headers["authorization"]).toBe("Bearer secret-token");
     const body = JSON.parse(seen!.body) as { to: string; message: string; sender: string };
-    expect(body).toMatchObject({ to: "+201012345678", sender: "SAQR" });
+    expect(body).toMatchObject({ to: "+201012345678", sender: "Rocket" });
     expect(body.message).toContain("123456");
   });
 

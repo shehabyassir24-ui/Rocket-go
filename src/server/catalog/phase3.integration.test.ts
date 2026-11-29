@@ -36,7 +36,7 @@ function alwaysOpen(): OpeningHours {
   return week;
 }
 
-const profile = (name = "مطعم الصقر") => ({ name, businessType: "restaurant", description: "وجبات" });
+const profile = (name = "مطعم روكت") => ({ name, businessType: "restaurant", description: "وجبات" });
 
 /** A merchant already approved by the admin. */
 async function approvedMerchant(name?: string): Promise<Actor> {

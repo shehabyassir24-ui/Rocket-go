@@ -21,22 +21,22 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
   return (
     <>
       <section className="mx-auto w-full max-w-page px-4 pt-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-sheet bg-gradient-to-l from-navy-900 via-navy-800 to-navy-700 text-white shadow-pop">
-          <span aria-hidden="true" className="absolute -start-16 -top-16 size-64 rounded-full bg-brand/30 blur-2xl" />
+        <div className="rocket-hero relative overflow-hidden rounded-sheet bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 text-white shadow-pop">
+          <span aria-hidden="true" className="absolute -start-16 -top-16 size-64 rounded-full bg-accent/20 blur-2xl" />
           <span aria-hidden="true" className="absolute -bottom-20 end-10 size-72 rounded-full bg-white/10 blur-2xl" />
           <div className="relative grid items-center gap-6 p-6 sm:p-10 lg:grid-cols-[1.3fr_1fr]">
             <div className="flex animate-rise-in flex-col gap-4">
-              <span className="w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-bold">توصيل من أكثر من نشاط</span>
+              <span className="w-fit rounded-full bg-accent/20 px-3 py-1 text-xs font-bold text-accent">توصيل من أكثر من نشاط</span>
               <h1 className="text-3xl font-bold leading-snug sm:text-4xl">اطلب من أكثر من نشاط في سلة واحدة</h1>
               <p className="max-w-xl text-base text-silver sm:text-lg">مطاعم ومحلات وعطارات من منطقتك، تتابع كل طلب على حدة وسائق يوصله لك.</p>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <LinkButton href="/explore" size="lg" className="w-full whitespace-nowrap rounded-full bg-white text-navy-900 hover:bg-silver sm:w-auto">ابدأ التسوق</LinkButton>
+                <LinkButton href="/explore" size="lg" className="w-full whitespace-nowrap rounded-full bg-accent text-navy-900 shadow-gold hover:bg-accent-hover sm:w-auto">ابدأ التسوق</LinkButton>
                 <LinkButton href="/offers" size="lg" variant="outline" className="w-full whitespace-nowrap rounded-full border-white/60 bg-transparent text-white hover:bg-white/10 sm:w-auto">العروض النشطة</LinkButton>
               </div>
             </div>
             <div aria-hidden="true" className="relative mx-auto hidden aspect-square w-full max-w-[14rem] items-center justify-center lg:flex">
               <span className="absolute inset-0 rounded-full bg-white/5" />
-              <span className="animate-float"><Logo size={150} priority className="relative animate-[falcon-in_900ms_ease-out_both]" /></span>
+              <span className="animate-float"><Logo size={150} priority className="relative animate-[rocket-in_900ms_ease-out_both]" /></span>
             </div>
           </div>
         </div>

@@ -19,7 +19,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   return (
     <SiteShell>
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 sm:px-6">
-        <PageHeader title="استكشف الأنشطة" description="كل الأنشطة المعتمدة في صقر. اختر تصنيفاً أو ابحث بالاسم من الأعلى." />
+        <PageHeader title="استكشف الأنشطة" description="كل الأنشطة المعتمدة في Rocket. اختر تصنيفاً أو ابحث بالاسم من الأعلى." />
         {!activeType && types.length > 0 ? (
           <nav aria-label="الأقسام">
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

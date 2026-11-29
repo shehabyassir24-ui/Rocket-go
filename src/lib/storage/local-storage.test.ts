@@ -9,7 +9,7 @@ let dir: string;
 let storage: LocalDiskStorage;
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "saqr-storage-"));
+  dir = await mkdtemp(path.join(tmpdir(), "rocket-storage-"));
   storage = new LocalDiskStorage(dir);
 });
 afterEach(async () => {

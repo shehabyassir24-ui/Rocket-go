@@ -4,7 +4,7 @@ import { E2E_USER_PW } from "./accounts";
 
 /** The intro screen blocks clicks on the first visit of a session; tests that are not about it mark it as seen. */
 export async function skipIntro(page: Page): Promise<void> {
-  await page.addInitScript(() => window.sessionStorage.setItem("saqr_intro_seen", "1"));
+  await page.addInitScript(() => window.sessionStorage.setItem("rocket_intro_seen", "1"));
 }
 
 /** Collects page errors and console errors; `assertClean` fails with what was seen. */

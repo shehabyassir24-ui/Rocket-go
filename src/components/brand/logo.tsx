@@ -7,15 +7,16 @@ interface LogoProps {
   priority?: boolean;
 }
 
-/** SAQR falcon mark. Decorative when next to the wordmark, so alt is empty by default. */
+/** Rocket mark (vector). Decorative when next to the wordmark, so alt is empty by default. */
 export function Logo({ size = 96, className, priority = false }: LogoProps) {
   return (
     <Image
-      src="/brand/saqr-mark.png"
+      src="/brand/rocket-mark.svg"
       alt=""
       width={size}
       height={size}
       priority={priority}
+      unoptimized
       className={cn("rounded-card", className)}
     />
   );

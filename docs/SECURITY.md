@@ -1,4 +1,4 @@
-# SAQR security baseline (Phase 0–1)
+# Rocket security baseline (Phase 0–1)
 
 ## Authentication
 - Phone number is the identity. Egyptian mobiles only (010/011/012/015), normalized to E.164.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/wordmark";
 import { AutoRefresh } from "@/components/layout/auto-refresh";
 import { Drawer } from "@/components/ui/drawer";
 import { Icon } from "@/components/ui/icon";
@@ -99,11 +100,11 @@ export function DashboardShell({ areaLabel, groups, mobileItems, user, logoutAct
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 flex-col gap-6 bg-navy-900 p-4 lg:flex">
+      <aside className="rocket-hero fixed inset-y-0 start-0 z-30 hidden w-64 flex-col gap-6 bg-navy-950 p-4 lg:flex">
         <Link href={rootHref} className="flex items-center gap-3 px-2 pt-1 text-white">
           <Logo size={40} />
           <span className="flex flex-col leading-tight">
-            <span className="text-lg font-bold">صقر</span>
+            <Wordmark className="text-lg" />
             <span className="text-xs text-silver-dim">{areaLabel}</span>
           </span>
         </Link>

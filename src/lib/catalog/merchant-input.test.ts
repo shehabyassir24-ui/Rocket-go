@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateBusinessTypeInput, validateCategoryInput, validateMerchantInput } from "./merchant-input";
 
-const ok = { name: "مطعم الصقر", businessType: "restaurant" };
+const ok = { name: "مطعم روكت", businessType: "restaurant" };
 
 describe("validateMerchantInput", () => {
   it("accepts a minimal profile and an optional phone/location", () => {

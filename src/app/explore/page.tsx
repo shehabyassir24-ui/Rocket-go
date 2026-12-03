@@ -9,7 +9,7 @@ import { TabLinks } from "@/components/ui/tab-links";
 import { loadBusinessTypes, loadShops } from "@/features/public/data";
 import { ShopCard } from "@/features/public/shop-card";
 
-export const metadata: Metadata = { title: "استكشف الأنشطة" };
+export const metadata: Metadata = { title: "استكشف الأنشطة", description: "كل مطاعم ومحلات وصيدليات منطقتك في مكان واحد: اختار النشاط واطلب منه على Rocket." };
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const { type } = await searchParams;

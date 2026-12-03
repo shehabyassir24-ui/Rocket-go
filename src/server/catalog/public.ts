@@ -63,3 +63,13 @@ export async function getPublicShopContact(merchantId: string): Promise<{ phones
   const phones = [...new Set([...(shop.phone ? [shop.phone] : []), ...shop.contactPhones])];
   return { phones, social: parseSocialLinks(shop.socialLinks) };
 }
+
+/** Title, description and picture flag of an approved shop, for its search-result and link-preview metadata. */
+export async function getPublicShopMeta(merchantId: string): Promise<{ name: string; description: string | null; hasImage: boolean } | null> {
+  if (typeof merchantId !== "string" || merchantId.length > 64) return null;
+  const shop = await db.merchant.findFirst({
+    where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" } },
+    select: { name: true, description: true, imageKey: true },
+  });
+  return shop ? { name: shop.name, description: shop.description, hasImage: shop.imageKey !== null } : null;
+}

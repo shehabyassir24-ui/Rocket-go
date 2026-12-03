@@ -5,7 +5,7 @@ import { OffersList } from "@/features/public/offers-list";
 import { ResultState } from "@/features/shared/result-state";
 import { loadOffers } from "@/features/public/data";
 
-export const metadata: Metadata = { title: "العروض النشطة" };
+export const metadata: Metadata = { title: "العروض النشطة", description: "أحدث عروض وخصومات المحلات والمطاعم في منطقتك على Rocket." };
 
 export default async function OffersPage() {
   const result = await loadOffers();

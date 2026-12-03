@@ -86,7 +86,7 @@ export default async function MerchantOverviewPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             {SHORTCUTS.map((s) => (
               <Link key={s.href} href={s.href} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 font-semibold shadow-card hover:border-brand">
-                <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-navy-700"><Icon name={s.icon} /></span>
+                <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-ink"><Icon name={s.icon} /></span>
                 {s.label}
               </Link>
             ))}

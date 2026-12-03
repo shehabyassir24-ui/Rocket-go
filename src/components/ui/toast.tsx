@@ -20,7 +20,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 const toneStyles: Record<ToastTone, string> = {
   success: "bg-success-soft text-success-ink",
   error: "bg-danger-soft text-danger-ink",
-  info: "bg-brand-soft text-navy-700",
+  info: "bg-brand-soft text-ink",
 };
 
 /** Mount once near the root. Messages are announced politely to screen readers and disappear on their own. */

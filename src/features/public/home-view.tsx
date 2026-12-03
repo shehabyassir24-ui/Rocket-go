@@ -36,7 +36,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
         <SkylineArt className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full" />
         <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full sm:h-20">
           <path d="M0 90V70C380 18 900 6 1440 40v8C900 20 420 40 0 90z" fill="#FF7A1A" />
-          <path d="M0 90C420 46 900 30 1440 58v32z" fill="#F6F7FB" />
+          <path d="M0 90C420 46 900 30 1440 58v32z" className="fill-background" />
         </svg>
         <div className="relative mx-auto grid w-full max-w-page items-center gap-6 px-4 pb-20 pt-8 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pb-24 lg:pt-14">
           <div className="flex min-w-0 animate-rise-in flex-col gap-6">
@@ -52,7 +52,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
               </span>
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-silver sm:text-lg">اطلب من أكثر من نشاط في طلب واحد، تابع كل خطوة لحظة بلحظة، وسائق يوصّل لحد باب بيتك.</p>
-            <form action="/search" role="search" className="flex max-w-xl items-center gap-2 rounded-full bg-white p-1.5 shadow-pop">
+            <form action="/search" role="search" className="flex max-w-xl items-center gap-2 rounded-full bg-surface p-1.5 shadow-pop">
               <label htmlFor="hero-q" className="sr-only">ابحث عن نشاط</label>
               <Icon name="search" className="ms-3 size-5 text-ink-faint" />
               <input id="hero-q" name="q" type="search" maxLength={60} placeholder="ابحث عن مطعم أو صيدلية أو سوبر ماركت" className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none" />

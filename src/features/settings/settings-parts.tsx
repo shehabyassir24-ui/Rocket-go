@@ -17,7 +17,7 @@ const rowClass = "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-start h
 
 function RowIcon({ name, danger }: { name: IconName; danger?: boolean }) {
   return (
-    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-control", danger ? "bg-danger-soft text-danger-ink" : "bg-brand-soft text-navy-700")}>
+    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-control", danger ? "bg-danger-soft text-danger-ink" : "bg-brand-soft text-ink")}>
       <Icon name={name} className="size-5" />
     </span>
   );

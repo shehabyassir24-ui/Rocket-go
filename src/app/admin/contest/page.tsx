@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           الشهر
           <input type="month" name="month" defaultValue={monthKey} required className="rounded-control border border-line bg-surface px-3 py-2 font-normal" />
         </label>
-        <button type="submit" className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white">عرض</button>
+        <button type="submit" className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-surface">عرض</button>
       </form>
       {result.status !== "ready" ? <ResultState result={result} /> : result.data ? <ContestPanel data={result.data} /> : <EmptyState icon="star" title="شهر غير صالح" />}
     </>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Icon } from "@/components/ui/icon";
 import { useCart } from "@/features/cart/cart-provider";
 import { formatNumber } from "@/lib/format";
@@ -57,6 +58,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
       </form>
 
       <div className="ms-auto flex items-center gap-1.5 lg:ms-0">
+        <ThemeToggle className="text-ink hover:bg-canvas" />
         {hydrated && count > 0 ? (
           <Link href="/cart" aria-label={`السلة، ${formatNumber(count)} عناصر`} className="relative rounded-control p-2 text-ink hover:bg-canvas">
             <Icon name="cart" />
@@ -70,7 +72,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
           </Link>
         ) : null}
         {signedIn ? (
-          <Link href={accountHref} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-navy-900 px-3 py-2 text-sm font-bold text-white hover:bg-navy-800 sm:px-4">
+          <Link href={accountHref} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-navy-900 px-3 py-2 text-sm font-bold text-white hover:bg-navy-800 dark:bg-white dark:text-navy-950 dark:hover:bg-silver sm:px-4">
             <Icon name="user" className="size-4" />
             حسابي
           </Link>

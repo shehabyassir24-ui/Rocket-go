@@ -7,9 +7,9 @@ import { cn } from "@/lib/cn";
  * Colours are the brand palette (tailwind.config.ts) written out, because SVG gradients need literal values.
  */
 
-const NAVY = "#0E1A3A";
-const NAVY_2 = "#16264F";
-const NAVY_3 = "#213668";
+const NAVY = "#0B0B0C";
+const NAVY_2 = "#18181B";
+const NAVY_3 = "#27272A";
 const ORANGE = "#FF7A1A";
 const ORANGE_DEEP = "#D9600A";
 
@@ -38,7 +38,7 @@ function Streaks({ x, y, scale = 1, opacity = 1 }: { x: number; y: number; scale
 
 /** City skyline with a minaret, as a flat silhouette. */
 export function SkylineArt({ className, tone = "light" }: ArtProps & { tone?: "light" | "dark" }) {
-  const fill = tone === "light" ? "rgba(255,255,255,0.07)" : "rgba(14,26,58,0.08)";
+  const fill = tone === "light" ? "rgba(255,255,255,0.07)" : "rgba(11,11,12,0.08)";
   return (
     <svg viewBox="0 0 800 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true" className={className} fill={fill}>
       <path d="M0 160V110h40V80h30v30h20V60h36v50h24V95h30v65zM190 160V70h18V40h8v30h18v90zM252 160V88h44v-20h28v92zM330 160V100h36V58h40v102zM420 160V84h22V30l10-22 10 22v54h22v76zM500 160V96h30V66h44v94zM584 160V76h50v84zM644 160v-56h40V82h34v78zM728 160V92h30V70h42v90z" />
@@ -58,7 +58,7 @@ export function ScooterArt({ className }: ArtProps) {
           <stop offset="1" stopColor={NAVY} />
         </linearGradient>
         <linearGradient id={`${id}body`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2A3F7A" />
+          <stop offset="0" stopColor="#34343A" />
           <stop offset="1" stopColor={NAVY_2} />
         </linearGradient>
         <radialGradient id={`${id}shadow`}>
@@ -72,18 +72,18 @@ export function ScooterArt({ className }: ArtProps) {
       {/* wheels */}
       {[100, 300].map((cx) => (
         <g key={cx}>
-          <circle cx={cx} cy="244" r="32" fill="#0A1228" />
-          <circle cx={cx} cy="244" r="20" fill="#24345F" />
-          <circle cx={cx} cy="244" r="7" fill="#8A97B8" />
+          <circle cx={cx} cy="244" r="32" fill="#09090B" />
+          <circle cx={cx} cy="244" r="20" fill="#2A2A2E" />
+          <circle cx={cx} cy="244" r="7" fill="#A1A1AA" />
         </g>
       ))}
 
       {/* scooter body, seat, front stem and handlebar */}
       <path d="M86 236c2-30 30-46 64-42l96 6c22-30 74-36 102-12l6 40c-22-4-40 6-48 22H162c-8-22-44-30-76-14z" fill={`url(#${id}body)`} />
       <path d="M164 232h132" stroke={ORANGE} strokeWidth="6" strokeLinecap="round" />
-      <path d="M236 178h96c8 0 10 12 2 14h-96z" fill="#0A1228" />
-      <path d="M134 206l-22-86 14-4 26 88z" fill="#24345F" />
-      <rect x="98" y="108" width="50" height="10" rx="5" fill="#0A1228" />
+      <path d="M236 178h96c8 0 10 12 2 14h-96z" fill="#09090B" />
+      <path d="M134 206l-22-86 14-4 26 88z" fill="#2A2A2E" />
+      <rect x="98" y="108" width="50" height="10" rx="5" fill="#09090B" />
       <circle cx="116" cy="134" r="8" fill={ORANGE} />
       <circle cx="116" cy="134" r="4" fill="#FFE2C8" />
 
@@ -96,11 +96,11 @@ export function ScooterArt({ className }: ArtProps) {
       <path d="M262 184c-6-30-26-58-52-66l-20 6c8 30 26 54 48 66z" fill={NAVY_3} />
       <path d="M210 118c-14 8-42 4-66-2l-4 12c26 10 56 14 74 6z" fill={NAVY_2} />
       <path d="M240 186l-34 6-6 44h16l8-32 30-6z" fill={NAVY_2} />
-      <rect x="196" y="232" width="30" height="10" rx="5" fill="#0A1228" />
+      <rect x="196" y="232" width="30" height="10" rx="5" fill="#09090B" />
       <circle cx="136" cy="118" r="7" fill="#E8B48C" />
-      <circle cx="196" cy="92" r="26" fill="#0A1228" />
-      <path d="M172 88c2-14 14-22 26-22 6 0 10 2 14 4-12 2-22 10-26 22z" fill="#2A3F7A" />
-      <path d="M170 92c4 10 14 14 24 12l-2-14c-8 0-16-2-22 2z" fill="#3B5596" opacity="0.8" />
+      <circle cx="196" cy="92" r="26" fill="#09090B" />
+      <path d="M172 88c2-14 14-22 26-22 6 0 10 2 14 4-12 2-22 10-26 22z" fill="#34343A" />
+      <path d="M170 92c4 10 14 14 24 12l-2-14c-8 0-16-2-22 2z" fill="#52525B" opacity="0.8" />
       <path d="M208 84c4 2 6 8 4 14" stroke={ORANGE} strokeWidth="4" strokeLinecap="round" fill="none" />
     </svg>
   );
@@ -134,8 +134,8 @@ export function PinArt({ className }: ArtProps) {
           <stop offset="1" stopColor={ORANGE_DEEP} />
         </linearGradient>
       </defs>
-      <path d="M20 150l60-22 60 18 60-22v40l-60 22-60-18-60 22z" fill="#E7ECF6" />
-      <path d="M80 128v40l60 18v-40z" fill="#CBD4E8" />
+      <path d="M20 150l60-22 60 18 60-22v40l-60 22-60-18-60 22z" fill="#EEEEF0" />
+      <path d="M80 128v40l60 18v-40z" fill="#D4D4D8" />
       <path d="M44 156c30-6 50 6 76 0s44-14 66-10" stroke={ORANGE} strokeWidth="3" strokeDasharray="2 7" strokeLinecap="round" fill="none" />
       <ellipse cx="110" cy="150" rx="22" ry="6" fill="#000" opacity="0.2" />
       <path d="M110 148c-26-34-44-56-44-80a44 44 0 0 1 88 0c0 24-18 46-44 80z" fill={`url(#${id}pin)`} />
@@ -154,7 +154,7 @@ export function StopwatchArt({ className }: ArtProps) {
       <rect x="185" y="38" width="18" height="12" rx="3" transform="rotate(40 194 44)" fill={NAVY_3} />
       <circle cx="142" cy="110" r="74" fill={ORANGE} />
       <circle cx="142" cy="110" r="62" fill={NAVY} />
-      <circle cx="142" cy="110" r="54" fill="#16264F" />
+      <circle cx="142" cy="110" r="54" fill="#18181B" />
       {Array.from({ length: 12 }, (_, i) => (
         <rect key={i} x="140" y="60" width="4" height={i % 3 === 0 ? 12 : 7} rx="2" fill="#fff" opacity={i % 3 === 0 ? 1 : 0.5} transform={`rotate(${i * 30} 142 110)`} />
       ))}
@@ -188,12 +188,12 @@ export function PhoneArt({ className }: ArtProps) {
   return (
     <svg viewBox="0 0 200 240" aria-hidden="true" className={className}>
       <g transform="rotate(-12 100 120)">
-        <rect x="46" y="14" width="112" height="216" rx="20" fill="#0A1228" />
+        <rect x="46" y="14" width="112" height="216" rx="20" fill="#09090B" />
         <rect x="53" y="22" width="98" height="200" rx="14" fill={NAVY_2} />
-        <rect x="84" y="28" width="36" height="7" rx="3.5" fill="#0A1228" />
+        <rect x="84" y="28" width="36" height="7" rx="3.5" fill="#09090B" />
         <RMark x={70} y={90} s={0.62} />
         <text x="102" y="150" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontStyle="italic" fontSize="22" fill="#fff">Rocket</text>
-        <text x="102" y="164" textAnchor="middle" fontFamily="Inter, sans-serif" fontStyle="italic" fontSize="7.5" fill="#C5CEE3">Deliver Everything</text>
+        <text x="102" y="164" textAnchor="middle" fontFamily="Inter, sans-serif" fontStyle="italic" fontSize="7.5" fill="#D4D4D8">Deliver Everything</text>
       </g>
       <path d="M168 34l10-14M176 52l16-6M156 22l2-16" stroke={ORANGE} strokeWidth="5" strokeLinecap="round" />
     </svg>

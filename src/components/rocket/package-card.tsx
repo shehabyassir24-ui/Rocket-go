@@ -26,7 +26,7 @@ export function PackageCard({ option, selected, action, featured }: PackageCardP
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-bold">{option.name}</h3>
-        {selected ? <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-navy-700">مختارة</span> : null}
+        {selected ? <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-ink">مختارة</span> : null}
       </div>
       <p className="num text-3xl font-bold text-ink">{formatEgp(option.priceCents)}</p>
       <dl className="grid grid-cols-3 gap-2 text-center text-sm">

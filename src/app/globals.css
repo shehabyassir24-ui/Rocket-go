@@ -3,9 +3,100 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme tokens as RGB channels (Tailwind adds the alpha). Light is the default; .dark on <html> switches. */
+  :root {
+    --background: 247 247 248;
+    --canvas: 239 239 241;
+    --surface: 255 255 255;
+    --surface-muted: 250 250 250;
+    --ink: 11 11 12;
+    --ink-muted: 82 82 91;
+    --ink-faint: 113 113 122;
+    --line: 228 228 231;
+    --line-strong: 212 212 216;
+    --brand: 11 11 12;
+    --brand-hover: 5 5 5;
+    --brand-soft: 255 240 227;
+    --accent-deep: 217 96 10;
+    --success-soft: 220 245 234;
+    --success-ink: 5 96 63;
+    --warning-soft: 254 243 199;
+    --warning-ink: 146 64 14;
+    --danger-soft: 254 226 226;
+    --danger-ink: 153 27 27;
+    --shadow: 11 11 12;
+    --dot: 11 11 12;
+    --navy-900: 11 11 12;
+    --navy-800: 24 24 27;
+    --navy-700: 39 39 42;
+    --navy-600: 63 63 70;
+  }
+  .dark {
+    --background: 9 9 10;
+    --canvas: 20 20 22;
+    --surface: 24 24 27;
+    --surface-muted: 30 30 33;
+    --ink: 244 244 245;
+    --ink-muted: 177 177 186;
+    --ink-faint: 140 140 150;
+    --line: 39 39 42;
+    --line-strong: 63 63 70;
+    --brand: 244 244 245;
+    --brand-hover: 255 255 255;
+    --brand-soft: 58 32 12;
+    --accent-deep: 255 148 67;
+    --success-soft: 6 52 36;
+    --success-ink: 110 231 183;
+    --warning-soft: 66 40 6;
+    --warning-ink: 252 211 77;
+    --danger-soft: 69 14 14;
+    --danger-ink: 252 165 165;
+    --shadow: 0 0 0;
+    --dot: 255 255 255;
+    --navy-900: 28 28 32;
+    --navy-800: 39 39 44;
+    --navy-700: 52 52 58;
+    --navy-600: 70 70 78;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+      --background: 9 9 10;
+      --canvas: 20 20 22;
+      --surface: 24 24 27;
+      --surface-muted: 30 30 33;
+      --ink: 244 244 245;
+      --ink-muted: 177 177 186;
+      --ink-faint: 140 140 150;
+      --line: 39 39 42;
+      --line-strong: 63 63 70;
+      --brand: 244 244 245;
+      --brand-hover: 255 255 255;
+      --brand-soft: 58 32 12;
+      --accent-deep: 255 148 67;
+      --success-soft: 6 52 36;
+      --success-ink: 110 231 183;
+      --warning-soft: 66 40 6;
+      --warning-ink: 252 211 77;
+      --danger-soft: 69 14 14;
+      --danger-ink: 252 165 165;
+      --shadow: 0 0 0;
+      --dot: 255 255 255;
+      --navy-900: 28 28 32;
+      --navy-800: 39 39 44;
+      --navy-700: 52 52 58;
+      --navy-600: 70 70 78;
+    }
+    :root:not(.light) {
+      color-scheme: dark;
+    }
+  }
+
   html {
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -22,7 +113,7 @@
 
   /* Native <dialog> modals: dim the page behind them. */
   dialog::backdrop {
-    background: rgba(7, 13, 34, 0.55);
+    background: rgba(5,5,5, 0.55);
   }
   dialog:not([open]) {
     display: none;
@@ -39,10 +130,25 @@
   button,
   a {
     transition-property: color, background-color, border-color, transform, box-shadow, opacity;
-    transition-duration: 160ms;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Linked cards lift slightly on hover (desktop pointers only, so taps on phones stay still). */
+  @media (hover: hover) {
+    a.rounded-card:hover {
+      transform: translateY(-2px);
+    }
   }
   main {
     animation: rise-in 280ms ease-out both;
+  }
+
+  /* Theme switch: everything cross-fades together for a moment (class added by the toggle, then removed). */
+  html.theme-switching,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: background-color 350ms ease, border-color 350ms ease, color 350ms ease, fill 350ms ease, box-shadow 350ms ease !important;
   }
 
   /* Latin digits and codes stay left-to-right inside RTL text. */
@@ -74,14 +180,14 @@
 }
 
 @layer components {
-  /* Rocket brand surfaces: deep navy with a warm orange glow and a faint dot grid. */
+  /* Rocket brand surfaces: black with a warm orange glow and a faint dot grid. */
   .rocket-hero {
     background-image:
       radial-gradient(44rem 26rem at 88% -12%, rgba(255, 122, 26, 0.22), transparent 62%),
-      radial-gradient(36rem 22rem at -6% 112%, rgba(46, 71, 135, 0.6), transparent 60%);
+      radial-gradient(36rem 22rem at -6% 112%, rgba(82, 82, 91, 0.45), transparent 60%);
   }
   .dot-grid {
-    background-image: radial-gradient(rgba(14, 26, 58, 0.08) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(var(--dot) / 0.07) 1px, transparent 1px);
     background-size: 18px 18px;
   }
   .dot-grid-light {

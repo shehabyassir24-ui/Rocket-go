@@ -74,7 +74,7 @@ export default async function AdminHomePage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {links.map((l) => (
             <Link key={l.href} href={l.href} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 font-semibold shadow-card hover:border-brand">
-              <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-navy-700"><Icon name={l.icon} /></span>
+              <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-ink"><Icon name={l.icon} /></span>
               {l.label}
             </Link>
           ))}

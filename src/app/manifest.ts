@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#0E1A3A",
-    theme_color: "#0E1A3A",
+    background_color: "#0B0B0C",
+    theme_color: "#0B0B0C",
     icons: [
       { src: "/brand/rocket-mark.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

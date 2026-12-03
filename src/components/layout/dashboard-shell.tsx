@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
 import { AutoRefresh } from "@/components/layout/auto-refresh";
 import { Drawer } from "@/components/ui/drawer";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import type { NavGroup, NavItem } from "@/features/shared/nav";
@@ -95,19 +96,22 @@ export function DashboardShell({ areaLabel, groups, mobileItems, user, logoutAct
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-canvas lg:ps-64">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold">
         تخطي إلى المحتوى
       </a>
 
       {/* Desktop sidebar */}
       <aside className="rocket-hero fixed inset-y-0 start-0 z-30 hidden w-64 flex-col gap-6 bg-navy-950 p-4 lg:flex">
-        <Link href={rootHref} className="flex items-center gap-3 px-2 pt-1 text-white">
-          <Logo size={40} />
-          <span className="flex flex-col leading-tight">
-            <Wordmark className="text-lg" />
-            <span className="text-xs text-silver-dim">{areaLabel}</span>
-          </span>
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link href={rootHref} className="flex items-center gap-3 px-2 pt-1 text-white">
+            <Logo size={40} />
+            <span className="flex flex-col leading-tight">
+              <Wordmark className="text-lg" />
+              <span className="text-xs text-silver-dim">{areaLabel}</span>
+            </span>
+          </Link>
+          <ThemeToggle className="text-silver hover:bg-white/10 hover:text-white" />
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavLinks groups={groups} pathname={pathname} rootHref={rootHref} />
         </div>
@@ -123,9 +127,12 @@ export function DashboardShell({ areaLabel, groups, mobileItems, user, logoutAct
           <Logo size={28} />
           <span>{areaLabel}</span>
         </Link>
-        <Link href={storefrontHref} aria-label="العودة إلى المتجر" className="-m-2 rounded-control p-2 hover:bg-white/10">
-          <Icon name="store" />
-        </Link>
+        <span className="-m-2 flex items-center">
+          <ThemeToggle className="hover:bg-white/10" />
+          <Link href={storefrontHref} aria-label="العودة إلى المتجر" className="rounded-control p-2 hover:bg-white/10">
+            <Icon name="store" />
+          </Link>
+        </span>
       </header>
 
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title={areaLabel}>

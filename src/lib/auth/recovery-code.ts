@@ -18,7 +18,11 @@ export function normalizeRecoveryCode(input: unknown): string | null {
   return `${raw.slice(0, 5)}-${raw.slice(5)}`;
 }
 
-/** Stored only as a keyed hash; the user id is part of the input so one admin's code never matches another's row. */
+/**
+ * Stored only as a keyed hash; the user id is part of the input so one admin's code never matches another's row.
+ * The "saqr-recovery-v1" label is FROZEN: it is part of every stored hash, so changing it would silently invalidate
+ * every administrator's saved backup codes. It is never shown to anyone.
+ */
 export function hashRecoveryCode(secret: string, userId: string, code: string): string {
   return createHmac("sha256", secret).update(`saqr-recovery-v1|${userId}|${code}`).digest("hex");
 }

@@ -2,7 +2,7 @@
 ALTER TABLE "Complaint" ADD CONSTRAINT "Complaint_text_lengths" CHECK (char_length("subject") BETWEEN 3 AND 100 AND char_length("details") BETWEEN 10 AND 1000);
 
 -- A complaint is never deleted; its text and owner never change; closed ones are final.
-CREATE FUNCTION saqr_complaint_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION rocket_complaint_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Complaint cannot be deleted';
@@ -17,4 +17,4 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER complaint_guard BEFORE UPDATE OR DELETE ON "Complaint"
-  FOR EACH ROW EXECUTE FUNCTION saqr_complaint_guard();
+  FOR EACH ROW EXECUTE FUNCTION rocket_complaint_guard();

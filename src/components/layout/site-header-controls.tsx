@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useCart } from "@/features/cart/cart-provider";
@@ -14,7 +14,7 @@ interface Props {
   ordersHref: string;
 }
 
-const ghost = "rounded-control px-3 py-2 text-sm font-semibold text-ink-muted hover:bg-canvas hover:text-ink";
+const ghost = "rounded-full px-3 py-2 text-sm font-semibold text-ink-muted hover:bg-canvas hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-accent-deep";
 
 /**
  * Public header: search, primary links, "طلباتي" button, the basket (only while it holds items), and the account
@@ -22,6 +22,8 @@ const ghost = "rounded-control px-3 py-2 text-sm font-semibold text-ink-muted ho
  */
 export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props) {
   const router = useRouter();
+  const pathname = usePathname() ?? "/";
+  const current = (href: string) => ((href === "/" ? pathname === "/" : pathname.startsWith(href)) ? ("page" as const) : undefined);
   const { count, hydrated } = useCart();
   const [q, setQ] = useState("");
 
@@ -34,11 +36,10 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
   return (
     <>
       <nav aria-label="روابط الموقع" className="hidden items-center gap-1 lg:flex">
-        <Link href="/" className={ghost}>الرئيسية</Link>
-        <Link href="/explore" className={ghost}>المنتجات</Link>
-        <Link href="/offers" className={ghost}>العروض</Link>
-        <Link href="/tasbeeh" className={ghost}>التسبيح</Link>
-        <Link href="/settings" className={ghost}>الإعدادات</Link>
+        <Link href="/" aria-current={current("/")} className={ghost}>الرئيسية</Link>
+        <Link href="/explore" aria-current={current("/explore")} className={ghost}>المنتجات</Link>
+        <Link href="/offers" aria-current={current("/offers")} className={ghost}>العروض</Link>
+        <Link href="/settings" aria-current={current("/settings")} className={ghost}>الإعدادات</Link>
       </nav>
 
       <form onSubmit={onSubmit} role="search" className="relative order-last min-w-0 basis-full lg:order-none lg:basis-0 lg:flex-1">
@@ -51,7 +52,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
           onChange={(e) => setQ(e.target.value)}
           maxLength={60}
           placeholder="ابحث عن مطعم أو محل أو عطار"
-          className="h-11 w-full rounded-full border border-line-strong bg-canvas ps-10 pe-4 text-sm text-ink placeholder:text-ink-faint focus:border-brand focus:bg-surface"
+          className="h-11 w-full rounded-full border border-transparent bg-canvas ps-10 pe-4 text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:bg-surface"
         />
       </form>
 
@@ -59,7 +60,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
         {hydrated && count > 0 ? (
           <Link href="/cart" aria-label={`السلة، ${formatNumber(count)} عناصر`} className="relative rounded-control p-2 text-ink hover:bg-canvas">
             <Icon name="cart" />
-            <span className="num absolute -end-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-navy-900">{formatNumber(count)}</span>
+            <span className="num absolute -end-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-navy-950">{formatNumber(count)}</span>
           </Link>
         ) : null}
         {signedIn ? (
@@ -76,7 +77,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
         ) : (
           <>
             <Link href="/login" className="shrink-0 rounded-full px-3 py-2 text-sm font-bold text-ink hover:bg-canvas">تسجيل دخول</Link>
-            <Link href="/register" className="shrink-0 rounded-full bg-accent px-3 py-2 text-sm font-bold text-navy-900 hover:bg-accent-hover sm:px-4">إنشاء حساب</Link>
+            <Link href="/register" className="shrink-0 rounded-full bg-accent px-3 py-2 text-sm font-bold text-navy-950 shadow-gold hover:bg-accent-hover sm:px-4">إنشاء حساب</Link>
           </>
         )}
       </div>

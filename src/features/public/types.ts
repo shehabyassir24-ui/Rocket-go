@@ -7,6 +7,21 @@ export interface ShopSummary {
   address: string | null;
   hasImage: boolean;
   isOpen: boolean;
+  /** Average of visible customer reviews; null while the shop has none. */
+  rating?: { average: number; count: number } | null;
+}
+
+export interface ShopReviewView {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  author: string;
+}
+
+export interface ShopReviewsView {
+  summary: { average: number; count: number; breakdown: { stars: number; count: number }[] };
+  reviews: ShopReviewView[];
 }
 
 export interface MenuProduct {

@@ -4,8 +4,9 @@ import { listUsableCategories } from "@/server/catalog/products";
 import type { SocialLinks } from "@/lib/catalog/shop-contact";
 import { getPublicMenu, getPublicShopContact, listPublicMerchants } from "@/server/catalog/public";
 import { listPublicOffers } from "@/server/offers/service";
+import { getRatingSummaries, listPublicReviews } from "@/server/reviews/service";
 import { failed, ready, type Loaded } from "@/features/shared/loaded";
-import type { BusinessTypeOption, CategoryOption, MenuProduct, ShopSummary } from "./types";
+import type { BusinessTypeOption, CategoryOption, MenuProduct, ShopReviewsView, ShopSummary } from "./types";
 
 /**
  * Read-only adapters over the EXISTING public catalog services. Nothing here writes data or invents an endpoint.
@@ -17,7 +18,9 @@ export async function loadBusinessTypes(): Promise<BusinessTypeOption[]> {
 }
 
 export async function loadShops(filter: { q?: string; businessType?: string } = {}): Promise<ShopSummary[]> {
-  return listPublicMerchants(filter);
+  const shops = await listPublicMerchants(filter);
+  const ratings = await getRatingSummaries(shops.map((s) => s.id));
+  return shops.map((s) => ({ ...s, rating: ratings.get(s.id) ?? null }));
 }
 
 export async function loadCategories(): Promise<CategoryOption[]> {
@@ -28,6 +31,7 @@ export interface ShopPage {
   shop: ShopSummary;
   products: MenuProduct[];
   contact: { phones: string[]; social: SocialLinks };
+  reviews: ShopReviewsView;
 }
 
 /**
@@ -37,7 +41,7 @@ export interface ShopPage {
 export async function loadShopPage(merchantId: string, filter: { q?: string; categoryId?: string } = {}): Promise<ShopPage | null> {
   const menu = await getPublicMenu(merchantId, filter);
   if (!menu) return null;
-  const candidates = await listPublicMerchants({ q: menu.merchant.name });
+  const candidates = await loadShops({ q: menu.merchant.name });
   const summary = candidates.find((s) => s.id === merchantId);
   const shop: ShopSummary = summary ?? {
     id: menu.merchant.id,
@@ -49,7 +53,9 @@ export async function loadShopPage(merchantId: string, filter: { q?: string; cat
     isOpen: true,
   };
   const contact = (await getPublicShopContact(merchantId)) ?? { phones: [], social: {} };
-  return { shop, products: menu.products, contact };
+  const raw = await listPublicReviews(menu.merchant.id);
+  const reviews: ShopReviewsView = { summary: raw.summary, reviews: raw.reviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
+  return { shop, products: menu.products, contact, reviews };
 }
 
 export interface PublicOfferView {

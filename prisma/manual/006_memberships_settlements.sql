@@ -17,9 +17,9 @@ ALTER TABLE "CommissionSettlementLine" ADD CONSTRAINT settlement_line_sign
 
 -- Lines are append-only. Statements can never be deleted and their figures can never change; only the payment columns move.
 CREATE TRIGGER settlement_line_append_only BEFORE UPDATE OR DELETE ON "CommissionSettlementLine"
-  FOR EACH ROW EXECUTE FUNCTION saqr_forbid_mutation();
+  FOR EACH ROW EXECUTE FUNCTION rocket_forbid_mutation();
 
-CREATE OR REPLACE FUNCTION saqr_settlement_guard() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION rocket_settlement_guard() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Settlements cannot be deleted' USING ERRCODE = '55000';
@@ -39,4 +39,4 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER settlement_guard BEFORE UPDATE OR DELETE ON "CommissionSettlement"
-  FOR EACH ROW EXECUTE FUNCTION saqr_settlement_guard();
+  FOR EACH ROW EXECUTE FUNCTION rocket_settlement_guard();

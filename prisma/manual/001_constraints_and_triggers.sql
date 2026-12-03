@@ -9,17 +9,17 @@ ALTER TABLE "StarAccount" ADD CONSTRAINT star_balance_non_negative CHECK ("balan
 ALTER TABLE "StarLedgerEntry" ADD CONSTRAINT star_ledger_amount_non_zero CHECK ("amount" <> 0);
 
 -- Append-only tables: any UPDATE or DELETE is rejected.
-CREATE OR REPLACE FUNCTION saqr_forbid_mutation() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION rocket_forbid_mutation() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION 'Table "%" is append-only', TG_TABLE_NAME USING ERRCODE = '55000';
 END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER star_ledger_append_only BEFORE UPDATE OR DELETE ON "StarLedgerEntry"
-  FOR EACH ROW EXECUTE FUNCTION saqr_forbid_mutation();
+  FOR EACH ROW EXECUTE FUNCTION rocket_forbid_mutation();
 
 CREATE TRIGGER order_event_append_only BEFORE UPDATE OR DELETE ON "OrderEvent"
-  FOR EACH ROW EXECUTE FUNCTION saqr_forbid_mutation();
+  FOR EACH ROW EXECUTE FUNCTION rocket_forbid_mutation();
 
 CREATE TRIGGER audit_log_append_only BEFORE UPDATE OR DELETE ON "AuditLog"
-  FOR EACH ROW EXECUTE FUNCTION saqr_forbid_mutation();
+  FOR EACH ROW EXECUTE FUNCTION rocket_forbid_mutation();

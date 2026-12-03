@@ -16,13 +16,13 @@
 
   /* Visible keyboard focus everywhere. */
   :focus-visible {
-    outline: 3px solid #C77F1D;
+    outline: 3px solid #FF7A1A;
     outline-offset: 2px;
   }
 
   /* Native <dialog> modals: dim the page behind them. */
   dialog::backdrop {
-    background: rgba(7, 11, 26, 0.55);
+    background: rgba(7, 13, 34, 0.55);
   }
   dialog:not([open]) {
     display: none;
@@ -74,16 +74,31 @@
 }
 
 @layer components {
-  /* Rocket brand surfaces: deep navy with a soft gold glow, as in the logo background. */
+  /* Rocket brand surfaces: deep navy with a warm orange glow and a faint dot grid. */
   .rocket-hero {
     background-image:
-      radial-gradient(60rem 28rem at 85% -10%, rgba(235, 164, 58, 0.16), transparent 60%),
-      radial-gradient(48rem 24rem at -10% 110%, rgba(39, 67, 140, 0.55), transparent 60%);
+      radial-gradient(44rem 26rem at 88% -12%, rgba(255, 122, 26, 0.22), transparent 62%),
+      radial-gradient(36rem 22rem at -6% 112%, rgba(46, 71, 135, 0.6), transparent 60%);
+  }
+  .dot-grid {
+    background-image: radial-gradient(rgba(14, 26, 58, 0.08) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .dot-grid-light {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+    background-size: 18px 18px;
   }
   .gold-text {
-    background-image: linear-gradient(135deg, #ffd98a 0%, #eba43a 55%, #c77f1d 100%);
+    background-image: linear-gradient(120deg, #ffb066 0%, #ff7a1a 55%, #d9600a 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+  /* Thin scrollbars on horizontal rails (category and offer strips). */
+  .rail {
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
   }
 }

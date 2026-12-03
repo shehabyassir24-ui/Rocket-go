@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { fileComplaint } from "@/server/complaints/service";
+import { submitReview } from "@/server/reviews/service";
 import { createAddress, deleteAddress } from "@/server/addresses/service";
 import { requireRole } from "@/server/auth/guards";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -140,6 +141,28 @@ export async function fileComplaintAction(_prev: FormState, formData: FormData):
     if (!result.ok) return { error: COMPLAINT_MESSAGES[result.error] ?? GENERIC_ERROR };
     revalidatePath("/account/orders", "layout");
     return { message: "وصلت شكواك للنشاط وللإدارة وسنرد عليك هنا." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// ───────────── reviews ─────────────
+
+const REVIEW_MESSAGES: Record<string, string> = {
+  INVALID_REQUEST: "اختر عدد النجوم (من 1 إلى 5)، والتعليق حتى 500 حرف.",
+  NOT_DELIVERED: "التقييم متاح بعد استلام الطلب.",
+  RATE_LIMITED: "حاولت كثيراً اليوم. حاول لاحقاً.",
+};
+
+/** Rate the shop of one of the customer's own delivered sub-orders (saving again edits the review). */
+export async function submitReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole("CUSTOMER");
+  try {
+    const result = await submitReview(user, { orderId: text(formData, "orderId"), rating: Number(text(formData, "rating")), comment: text(formData, "comment") });
+    if (!result.ok) return { error: REVIEW_MESSAGES[result.error] ?? GENERIC_ERROR };
+    revalidatePath("/account/orders", "layout");
+    revalidatePath("/shops", "layout");
+    return { message: "شكراً! تم حفظ تقييمك." };
   } catch (error) {
     return failure(error);
   }

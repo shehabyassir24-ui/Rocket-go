@@ -108,7 +108,6 @@ export default async function SettingsPage() {
             <span className="font-semibold text-ink">اللغة</span>
             <span className="text-sm text-ink-muted">العربية</span>
           </li>
-          <SettingsLink href="/tasbeeh" icon="heart" label="التسبيح والأذكار" />
         </SettingsGroup>
 
         <SettingsGroup title="تصفّح">

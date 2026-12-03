@@ -63,11 +63,10 @@ export function IntroSplash() {
       <div className="relative flex size-56 items-center justify-center">
         <span className="absolute inset-0 animate-[ring-expand_2.4s_ease-out_infinite] rounded-full border border-accent/40" />
         <span className="absolute inset-6 animate-[ring-expand_2.4s_ease-out_0.8s_infinite] rounded-full border border-accent/30" />
-        <Logo size={160} priority className="relative animate-[rocket-in_1.4s_cubic-bezier(0.2,0.8,0.2,1)_both]" />
+        <Logo size={160} priority className="relative animate-[speed-in_1.1s_cubic-bezier(0.2,0.8,0.2,1)_both]" />
       </div>
-      <p className="animate-[text-in_1s_ease-out_0.9s_both] text-5xl"><Wordmark /></p>
-      <p dir="ltr" className="animate-[text-in_1s_ease-out_1.1s_both] text-xs font-semibold uppercase tracking-[0.4em] text-accent">Deliver Everything</p>
-      <p className="animate-[text-in_1s_ease-out_1.3s_both] text-silver">اطلب من منطقتك بسهولة</p>
+      <p className="animate-[text-in_1s_ease-out_0.9s_both] text-6xl"><Wordmark tagline /></p>
+      <p className="animate-[text-in_1s_ease-out_1.3s_both] text-lg font-bold">كل اللي تحتاجه.. <span className="text-accent">نوصّلهولك!</span></p>
       <p className="animate-[text-in_1s_ease-out_2s_both] text-sm text-silver-dim">المس الشاشة للدخول</p>
       <button
         type="button"

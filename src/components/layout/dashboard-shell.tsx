@@ -49,7 +49,7 @@ function NavLinks({ groups, pathname, rootHref, onNavigate }: { groups: NavGroup
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold transition-colors",
-                  active ? "bg-white text-navy-900" : "text-silver hover:bg-white/10 hover:text-white",
+                  active ? "bg-accent text-navy-950 shadow-gold" : "text-silver hover:bg-white/10 hover:text-white",
                 )}
               >
                 <Icon name={item.icon} className="size-[18px]" />
@@ -153,7 +153,7 @@ export function DashboardShell({ areaLabel, groups, mobileItems, user, logoutAct
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-brand" : "text-ink-muted")}
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent-deep" : "text-ink-muted")}
             >
               <Icon name={item.icon} className="size-5" />
               <span className="max-w-full truncate px-1">{item.label}</span>

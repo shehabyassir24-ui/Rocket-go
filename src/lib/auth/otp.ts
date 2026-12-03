@@ -7,7 +7,7 @@ export function generateOtp(): string {
 
 /** Codes are stored only as keyed hashes bound to the phone and purpose. */
 export function hashOtp(secret: string, phone: string, purpose: string, code: string): string {
-  return createHmac("sha256", secret).update(`saqr-otp-v1|${purpose}|${phone}|${code}`).digest("hex");
+  return createHmac("sha256", secret).update(`rocket-otp-v2|${purpose}|${phone}|${code}`).digest("hex");
 }
 
 export function otpMatches(expectedHex: string, actualHex: string): boolean {

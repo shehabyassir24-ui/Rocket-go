@@ -17,7 +17,7 @@ export function Logo({ size = 96, className, priority = false }: LogoProps) {
       height={size}
       priority={priority}
       unoptimized
-      className={cn("rounded-card", className)}
+      className={cn("rounded-[22%]", className)}
     />
   );
 }

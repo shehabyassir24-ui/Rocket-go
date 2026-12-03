@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_ACCOUNTS, type E2eProject } from "./accounts";
 import { expectNoHorizontalScroll, skipIntro, watchErrors } from "./helpers";
 
-const PUBLIC_PAGES = ["/", "/explore", "/offers", "/tasbeeh", "/settings", "/search", "/login", "/register", "/forgot-password", "/privacy", "/legal/terms", "/legal/cancellation", "/legal/refund", "/legal/support"];
+const PUBLIC_PAGES = ["/", "/explore", "/offers", "/settings", "/search", "/login", "/register", "/forgot-password", "/privacy", "/legal/terms", "/legal/cancellation", "/legal/refund", "/legal/support"];
 
 test("opening screen shows once and can be skipped", async ({ page }) => {
   await page.goto("/");
@@ -58,7 +58,7 @@ test("bottom bar: five sections on a phone, hidden on desktop", async ({ page },
   const bar = page.getByRole("navigation", { name: "التنقل السريع" });
   if (testInfo.project.name === "mobile") {
     await expect(bar).toBeVisible();
-    for (const label of ["الرئيسية", "المنتجات", "العروض", "التسبيح", "الإعدادات"]) await expect(bar.getByRole("link", { name: label })).toBeVisible();
+    for (const label of ["الرئيسية", "المنتجات", "العروض", "السلة", "الإعدادات"]) await expect(bar.getByRole("link", { name: label })).toBeVisible();
     await bar.getByRole("link", { name: "المنتجات" }).click();
     await expect(page).toHaveURL(/\/explore/);
   } else {

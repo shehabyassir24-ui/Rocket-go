@@ -7,7 +7,7 @@ ALTER TABLE "LegalPage" ADD CONSTRAINT "LegalPage_body_check" CHECK (length("bod
 
 -- Recovery codes: a used code can never be revived; hash and owner never change; rows are never deleted by accident
 -- (the owner's deletion cascades from "User", regenerating codes marks old ones used instead of deleting them).
-CREATE OR REPLACE FUNCTION saqr_recovery_code_guard() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION rocket_recovery_code_guard() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF NEW."codeHash" <> OLD."codeHash" OR NEW."userId" <> OLD."userId" THEN
@@ -20,14 +20,14 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-CREATE TRIGGER saqr_recovery_code_guard BEFORE UPDATE ON "AdminRecoveryCode" FOR EACH ROW EXECUTE FUNCTION saqr_recovery_code_guard();
+CREATE TRIGGER recovery_code_guard BEFORE UPDATE ON "AdminRecoveryCode" FOR EACH ROW EXECUTE FUNCTION rocket_recovery_code_guard();
 
 -- DRAFT texts. Not legally reviewed; every page says so. No phone number or email is invented: contact details
 -- are added by an administrator from the admin panel.
 INSERT INTO "LegalPage" ("slug","title","body","updatedAt") VALUES
 ('terms','الشروط والأحكام (مسودة)','مسودة غير معتمدة قانونيًا — تحتاج مراجعة قبل النشر.
 
-باستخدامك منصة صقر فإنك توافق على الشروط التالية:
+باستخدامك منصة Rocket فإنك توافق على الشروط التالية:
 1. المنصة وسيط بين العملاء والتجار؛ التاجر مسؤول عن منتجاته وأسعارها وجودتها.
 2. يجب أن تكون بياناتك صحيحة، وأنت مسؤول عن سرية حسابك.
 3. الدفع للتاجر يتم بالتحويل المتفق عليه مع إرفاق إثبات الدفع، ويخضع للمراجعة.

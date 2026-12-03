@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/ui/icon";
+import { categoryStyle } from "@/features/public/category-style";
 import Link from "next/link";
 import { SiteShell } from "@/components/layout/site-shell";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +27,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {types.map((t) => (
                 <li key={t.code}>
-                  <Link href={`/explore?type=${encodeURIComponent(t.code)}`} className="flex h-20 items-center justify-center rounded-card border border-line bg-surface p-3 text-center text-base font-bold shadow-card transition-shadow hover:shadow-pop">{t.nameAr}</Link>
+                  <Link href={`/explore?type=${encodeURIComponent(t.code)}`} className="group flex h-20 items-center gap-3 rounded-card border border-line bg-surface p-3 text-base font-bold transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card">
+                    <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl transition-transform group-hover:scale-110 ${categoryStyle(t.code).tint}`}><Icon name={categoryStyle(t.code).icon} className="size-6" /></span>
+                    {t.nameAr}
+                  </Link>
                 </li>
               ))}
             </ul>

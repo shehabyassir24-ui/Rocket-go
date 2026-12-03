@@ -64,6 +64,12 @@ async function main() {
     { code: "clothes", nameAr: "ملابس", sortOrder: 7 },
     { code: "electronics", nameAr: "أجهزة وإلكترونيات", sortOrder: 8 },
     { code: "home", nameAr: "أدوات منزلية", sortOrder: 9 },
+    { code: "herbalist", nameAr: "عطارة", sortOrder: 10 },
+    { code: "fish", nameAr: "أسماك", sortOrder: 11 },
+    { code: "bird", nameAr: "طيور ومستلزماتها", sortOrder: 12 },
+    { code: "cosmetics", nameAr: "مستحضرات تجميل", sortOrder: 13 },
+    { code: "eyewear", nameAr: "نظارات", sortOrder: 14 },
+    { code: "stationery", nameAr: "مكتبات دراسية", sortOrder: 15 },
   ];
   for (const type of businessTypes) {
     await db.businessType.upsert({ where: { code: type.code }, update: {}, create: type });

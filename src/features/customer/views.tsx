@@ -72,7 +72,7 @@ export function CustomerHomeView({ base, name, stars, pkg, orders, rewards, noti
           <Shortcut href="/explore" icon="search" label="ابحث عن نشاط" />
           <Shortcut href="/offers" icon="tag" label="العروض" />
           <Shortcut href={`${base}/packages`} icon="layers" label="شحن النجوم" />
-          <Shortcut href={`${base}/tasbeeh`} icon="sun" label="التسبيح" />
+          <Shortcut href={`${base}/orders`} icon="box" label="طلباتي" />
         </div>
       </section>
 

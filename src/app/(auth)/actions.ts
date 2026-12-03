@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getClientIp } from "@/lib/client-ip";
+import { normalizeEmail } from "@/lib/auth/email";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
+import { db } from "@/lib/db";
 import { checkPasswordStrength, type PasswordProblem } from "@/lib/auth/password";
 import { authenticate, completePhoneVerification, registerAccount, resendSignupCode } from "@/server/auth/auth-service";
 import {
@@ -114,18 +116,30 @@ export async function resendCodeAction(_prev: FormState, _formData: FormData): P
 // ───────────── Login / logout ─────────────
 
 const loginSchema = z.object({
-  phone: z.string().max(30),
+  // The form sends "identifier" (an email or a phone, depending on the chosen tab); "phone" is still accepted.
+  identifier: z.string().max(254).optional(),
+  phone: z.string().max(30).optional(),
   password: z.string().min(1, "اكتب كلمة المرور.").max(200),
   totp: z.string().max(10).optional(),
 });
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: "اكتب رقم الهاتف وكلمة المرور." };
+  const raw = (parsed.success ? (parsed.data.identifier ?? parsed.data.phone ?? "") : "").trim();
+  if (!parsed.success || !raw) return { error: "اكتب الإيميل أو رقم الموبايل وكلمة المرور." };
 
-  const phone = normalizeEgyptPhone(parsed.data.phone);
   const ip = await getClientIp();
-  const invalid: FormState = { error: "رقم الهاتف أو كلمة المرور غير صحيحة." };
+  const invalid: FormState = { error: "بيانات الدخول أو كلمة المرور غير صحيحة." };
+  let phone: string | null;
+  if (raw.includes("@")) {
+    // Email sign-in resolves to the account's phone, then follows the exact same checks (rate limits, lockout, password).
+    // An unknown email still runs the full check on a number no account can have, so it answers in the same time.
+    const email = normalizeEmail(raw);
+    const owner = email ? await db.user.findUnique({ where: { email }, select: { phone: true } }) : null;
+    phone = owner?.phone ?? "+200000000000";
+  } else {
+    phone = normalizeEgyptPhone(raw);
+  }
   if (!phone) return invalid;
 
   const result = await authenticate({ phone, password: parsed.data.password, totp: parsed.data.totp || undefined }, ip);

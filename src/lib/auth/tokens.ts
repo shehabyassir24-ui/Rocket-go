@@ -20,7 +20,7 @@ export function generateSignupNonce(): string {
 }
 
 export function hashSignupNonce(nonce: string): string {
-  return createHash("sha256").update(`saqr-signup-v1|${nonce}`).digest("hex");
+  return createHash("sha256").update(`rocket-signup-v2|${nonce}`).digest("hex");
 }
 
 export function signupNonceMatches(storedHashHex: string | null | undefined, nonce: string): boolean {

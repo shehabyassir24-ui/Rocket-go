@@ -9,15 +9,15 @@ CREATE UNIQUE INDEX "ContestAward_month_rank_live" ON "ContestAward" ("monthKey"
 CREATE UNIQUE INDEX "ContestAward_month_userId_live" ON "ContestAward" ("monthKey", "userId") WHERE "status" <> 'REJECTED';
 
 -- Extensions are an append-only record of paid time.
-CREATE FUNCTION saqr_offer_extension_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION rocket_offer_extension_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'OfferExtension is append-only';
 END $$;
 CREATE TRIGGER offer_extension_append_only BEFORE UPDATE OR DELETE ON "OfferExtension"
-  FOR EACH ROW EXECUTE FUNCTION saqr_offer_extension_guard();
+  FOR EACH ROW EXECUTE FUNCTION rocket_offer_extension_guard();
 
 -- Awards are never deleted; the facts of an award never change; PAID and REJECTED are final.
-CREATE FUNCTION saqr_contest_award_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION rocket_contest_award_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'ContestAward cannot be deleted';
@@ -32,4 +32,4 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER contest_award_guard BEFORE UPDATE OR DELETE ON "ContestAward"
-  FOR EACH ROW EXECUTE FUNCTION saqr_contest_award_guard();
+  FOR EACH ROW EXECUTE FUNCTION rocket_contest_award_guard();

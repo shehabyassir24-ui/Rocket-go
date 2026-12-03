@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 64" role="img" aria-label="Rocket">
+  <defs>
+    <linearGradient id="streak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF7A1A" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF7A1A"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 -18)">
+    <path fill="#FF7A1A" fill-rule="evenodd" d="M44 18H78C93 18 101 27 99 39C97 49 90 55 82 57L94 82H74L64 59H57L52 82H32ZM59 31H75C80 31 83 34 82 38C81 42 77 45 72 45H56Z"/>
+    <path fill="url(#streak)" d="M16 26L43 22L40.5 33L14 30Z M2 45L39 41L36.5 52L0 49Z M12 64L35 60L32.5 71L10 68Z"/>
+  </g>
+</svg>

@@ -10,7 +10,6 @@ const COLUMNS: { title: string; links: (signedIn: boolean) => FooterLink[] }[] =
     links: () => [
       { href: "/explore", label: "الأنشطة والمنتجات" },
       { href: "/offers", label: "العروض" },
-      { href: "/tasbeeh", label: "التسبيح والأذكار" },
       { href: "/settings", label: "الإعدادات" },
     ],
   },
@@ -43,25 +42,26 @@ const COLUMNS: { title: string; links: (signedIn: boolean) => FooterLink[] }[] =
 /** Site footer: brand, grouped links, copyright. Shown on every public page; on phones it leaves room for the bottom tab bar. */
 export function SiteFooter({ signedIn }: { signedIn: boolean }) {
   return (
-    <footer className="bg-navy-900 pb-20 text-white lg:pb-0">
+    <footer className="relative mt-10 overflow-hidden bg-navy-900 pb-20 text-white lg:pb-0">
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-accent via-accent-hover to-accent-deep" />
       <div className="mx-auto grid w-full max-w-page gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1.2fr_2fr]">
         <div className="flex flex-col gap-4">
           <span className="flex items-center gap-3">
-            <Logo size={44} />
-            <Wordmark className="text-2xl" />
+            <Logo size={48} />
+            <Wordmark tagline className="text-3xl" />
           </span>
           <p className="max-w-sm text-sm leading-relaxed text-silver">
-            منصة واحدة تجمع العميل والتاجر والسائق: اطلب من أكثر من نشاط في سلة واحدة، وتابع كل طلب حتى يصلك.
+            كل اللي تحتاجه.. نوصّلهولك. منصة واحدة تجمع العميل والتاجر والسائق: اطلب من أكثر من نشاط في سلة واحدة، وتابع كل طلب حتى يصلك.
           </p>
         </div>
         <nav aria-label="روابط التذييل" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
           {COLUMNS.filter((c) => c.links(signedIn).length > 0).map((c) => (
             <div key={c.title} className="flex flex-col gap-3">
-              <h2 className="text-sm font-bold text-accent">{c.title}</h2>
+              <h2 className="text-sm font-bold text-white">{c.title}</h2>
               <ul className="flex flex-col gap-2 text-sm text-silver">
                 {c.links(signedIn).map((l) => (
                   <li key={l.label}>
-                    <Link href={l.href} className="hover:text-white">{l.label}</Link>
+                    <Link href={l.href} className="transition-colors hover:text-accent">{l.label}</Link>
                   </li>
                 ))}
               </ul>

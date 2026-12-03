@@ -23,7 +23,7 @@ export function SoundSetting() {
       className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-start hover:bg-canvas"
     >
       <span className="min-w-0">
-        <span className="block font-semibold text-ink">صوت الإقلاع عند فتح الموقع</span>
+        <span className="block font-semibold text-ink">صوت الترحيب عند فتح الموقع</span>
         <span className="block text-sm text-ink-muted">{on ? "مفعّل على هذا الجهاز" : "مكتوم على هذا الجهاز"}</span>
       </span>
       <span aria-hidden="true" className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-accent" : "bg-line-strong")}>

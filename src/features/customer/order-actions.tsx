@@ -8,7 +8,9 @@ import { Notice } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/form-state";
 import { formatEgp } from "@/lib/money";
-import { cancelOrderAction, fileComplaintAction, payOrderAction } from "./actions";
+import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/cn";
+import { cancelOrderAction, fileComplaintAction, payOrderAction, submitReviewAction } from "./actions";
 
 export interface PayMethod {
   code: string;
@@ -85,5 +87,48 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
         <Button type="submit" variant="outline" loading={pending} className="w-fit">إرسال الشكوى</Button>
       </form>
     </details>
+  );
+}
+
+const STAR_WORDS = ["", "سيئ", "مقبول", "جيد", "جيد جداً", "ممتاز"];
+
+/** Rate the shop of a delivered sub-order: 1–5 stars and an optional comment. Saving again edits the same review. */
+export function ReviewForm({ orderId, merchantName, initial }: { orderId: string; merchantName: string; initial?: { rating: number; comment: string | null; hidden: boolean } }) {
+  const [state, action, pending] = useActionState(submitReviewAction, idle);
+  const [rating, setRating] = useState(initial?.rating ?? 0);
+  const [hover, setHover] = useState(0);
+  const shown = hover || rating;
+  return (
+    <form action={action} className="flex flex-col gap-3 rounded-card border border-accent/30 bg-brand-soft/60 p-4">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="rating" value={rating || ""} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-bold">{initial ? "تقييمك لـ" : "قيّم"} {merchantName}</p>
+        {initial?.hidden ? <span className="text-xs font-semibold text-ink-muted">أخفت الإدارة هذا التقييم من الصفحة العامة.</span> : null}
+      </div>
+      <fieldset className="flex items-center gap-3">
+        <legend className="sr-only">عدد النجوم</legend>
+        <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${n} من 5`}
+              aria-pressed={rating === n}
+              onClick={() => setRating(n)}
+              onMouseEnter={() => setHover(n)}
+              className="rounded-md p-0.5"
+            >
+              <Icon name="star" className={cn("size-8 transition-transform", n <= shown ? "scale-110 fill-accent text-accent" : "fill-surface text-line-strong")} />
+            </button>
+          ))}
+        </div>
+        <span className="text-sm font-bold text-accent-deep">{STAR_WORDS[shown]}</span>
+      </fieldset>
+      <Textarea label="تعليقك (اختياري)" name="comment" maxLength={500} rows={3} defaultValue={initial?.comment ?? ""} />
+      {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
+      {state.message ? <Notice tone="success">{state.message}</Notice> : null}
+      <Button type="submit" loading={pending} disabled={rating === 0} className="w-fit">{initial ? "تحديث التقييم" : "إرسال التقييم"}</Button>
+    </form>
   );
 }

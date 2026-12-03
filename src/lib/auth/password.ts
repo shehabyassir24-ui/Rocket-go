@@ -39,7 +39,7 @@ let dummyHash: Promise<string> | undefined;
 
 /** Spend the same time as a real check so login timing does not reveal whether an account exists. */
 export async function burnPasswordCheck(password: string): Promise<void> {
-  dummyHash ??= hashPassword("saqr-timing-equalizer");
+  dummyHash ??= hashPassword("rocket-timing-equalizer");
   await verifyPassword(password, await dummyHash);
 }
 
@@ -47,7 +47,7 @@ export type PasswordProblem = "TOO_SHORT" | "TOO_LONG" | "ALL_DIGITS" | "COMMON"
 
 const COMMON = new Set([
   "password", "password1", "12345678", "123456789", "1234567890", "qwertyui", "qwerty123",
-  "11111111", "iloveyou", "abc12345", "saqr1234", "rocket1234", "00000000", "admin123",
+  "11111111", "iloveyou", "abc12345", "saqr1234" /* the platform's former name: still an easy guess */, "rocket1234", "00000000", "admin123",
 ]);
 
 export function checkPasswordStrength(password: string, phone?: string): PasswordProblem | null {

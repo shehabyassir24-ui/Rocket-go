@@ -105,36 +105,37 @@ enum StarReason {
 // ───────────── Users, auth, permissions ─────────────
 
 model User {
-  id              String     @id @default(cuid())
-  phone           String     @unique
-  phoneVerifiedAt DateTime?
-  email           String?    @unique
-  emailVerifiedAt DateTime?
-  passwordHash    String
-  name            String
-  role            Role
-  status          UserStatus @default(PENDING)
-  totpSecretEnc   String? // AES-256-GCM encrypted TOTP seed, required for ADMIN accounts
-  lastTotpStep    Int? // last accepted TOTP time step (blocks replay)
-  isSuperAdmin    Boolean    @default(false)
-  failedLoginCount Int       @default(0)
-  lockedUntil     DateTime?
-  consentVersion  String?
+  id                String     @id @default(cuid())
+  phone             String     @unique
+  phoneVerifiedAt   DateTime?
+  email             String?    @unique
+  emailVerifiedAt   DateTime?
+  passwordHash      String
+  name              String
+  role              Role
+  status            UserStatus @default(PENDING)
+  totpSecretEnc     String? // AES-256-GCM encrypted TOTP seed, required for ADMIN accounts
+  lastTotpStep      Int? // last accepted TOTP time step (blocks replay)
+  isSuperAdmin      Boolean    @default(false)
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  consentVersion    String?
   consentAcceptedAt DateTime?
-  signupNonceHash String? // SHA-256 of the secret that binds phone verification to the browser that submitted the sign-up form
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  signupNonceHash   String? // SHA-256 of the secret that binds phone verification to the browser that submitted the sign-up form
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
-  sessions       Session[]
-  addresses      Address[]
-  admin          AdminPermission[]
-  merchant       Merchant?         @relation("MerchantOwner")
-  driverProfile  Driver?
-  starAccount    StarAccount?
-  orders         Order[]           @relation("CustomerOrders")
-  emailCodes     EmailCode[]
-  recoveryCodes  AdminRecoveryCode[]
-  avatar         UserAvatar?
+  sessions      Session[]
+  addresses     Address[]
+  admin         AdminPermission[]
+  merchant      Merchant?           @relation("MerchantOwner")
+  driverProfile Driver?
+  starAccount   StarAccount?
+  orders        Order[]             @relation("CustomerOrders")
+  emailCodes    EmailCode[]
+  recoveryCodes AdminRecoveryCode[]
+  avatar        UserAvatar?
+  reviews       ShopReview[]        @relation("CustomerReviews")
 }
 
 model OtpCode {
@@ -206,15 +207,16 @@ model Merchant {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  owner           User         @relation("MerchantOwner", fields: [ownerId], references: [id])
-  businessTypeRef BusinessType @relation(fields: [businessType], references: [code])
-  products        Product[]
-  drivers         Driver[]
-  orders          Order[]
-  membership      Membership?
+  owner               User                   @relation("MerchantOwner", fields: [ownerId], references: [id])
+  businessTypeRef     BusinessType           @relation(fields: [businessType], references: [code])
+  products            Product[]
+  drivers             Driver[]
+  orders              Order[]
+  membership          Membership?
   membershipPurchases MembershipPurchase[]
-  offers          Offer[]
-  settlements     CommissionSettlement[]
+  offers              Offer[]
+  settlements         CommissionSettlement[]
+  reviews             ShopReview[]
 
   @@index([status])
 }
@@ -238,8 +240,8 @@ model Driver {
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
 
-  user      User             @relation(fields: [userId], references: [id])
-  merchant  Merchant?        @relation(fields: [merchantId], references: [id])
+  user       User             @relation(fields: [userId], references: [id])
+  merchant   Merchant?        @relation(fields: [merchantId], references: [id])
   deliveries DeliveryRecord[]
 }
 
@@ -277,9 +279,9 @@ model Product {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  merchant Merchant    @relation(fields: [merchantId], references: [id])
-  category Category    @relation(fields: [categoryId], references: [id])
-  items    OrderItem[]
+  merchant      Merchant       @relation(fields: [merchantId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+  items         OrderItem[]
   offerProducts OfferProduct[]
 
   @@index([merchantId, isAvailable])
@@ -289,11 +291,11 @@ model Product {
 // ───────────── Addresses and delivery pricing ─────────────
 
 model DeliveryZone {
-  id        String    @id @default(cuid())
+  id        String               @id @default(cuid())
   name      String
   polygon   Json? // GeoJSON area (optional, later phase)
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
+  isActive  Boolean              @default(true)
+  createdAt DateTime             @default(now())
   addresses Address[]
   fees      DeliveryFeeVersion[]
 }
@@ -313,15 +315,15 @@ model DeliveryFeeVersion {
 }
 
 model Address {
-  id      String        @id @default(cuid())
-  userId  String
-  label   String?
-  line    String
-  lat     Float?
-  lng     Float?
-  zoneId  String?
-  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  zone    DeliveryZone? @relation(fields: [zoneId], references: [id])
+  id     String        @id @default(cuid())
+  userId String
+  label  String?
+  line   String
+  lat    Float?
+  lng    Float?
+  zoneId String?
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zone   DeliveryZone? @relation(fields: [zoneId], references: [id])
 
   @@index([userId])
 }
@@ -350,12 +352,12 @@ model PlatformSettingVersion {
 
 // Which payment methods customers can use. Disabled until an admin enables them.
 model PaymentMethodConfig {
-  code      String   @id // "vodafone_cash" | "instapay"
-  nameAr    String
-  isEnabled Boolean  @default(false)
+  code           String   @id // "vodafone_cash" | "instapay"
+  nameAr         String
+  isEnabled      Boolean  @default(false)
   receiverNumber String? // the number customers pay to; set by an admin
-  sortOrder Int      @default(0)
-  updatedAt DateTime @updatedAt
+  sortOrder      Int      @default(0)
+  updatedAt      DateTime @updatedAt
 }
 
 // Append-only platform commission history per merchant tier (REGULAR = Basic, BUSINESS = Premium).
@@ -392,7 +394,7 @@ model StarAccount {
 }
 
 model StarLedgerEntry {
-  id             String      @id @default(cuid())
+  id             String     @id @default(cuid())
   accountId      String
   amount         Int // signed: negative = deduction
   balanceAfter   Int
@@ -400,8 +402,8 @@ model StarLedgerEntry {
   orderId        String?
   actorId        String?
   note           String?
-  idempotencyKey String      @unique
-  createdAt      DateTime    @default(now())
+  idempotencyKey String     @unique
+  createdAt      DateTime   @default(now())
 
   account StarAccount @relation(fields: [accountId], references: [id])
   order   Order?      @relation(fields: [orderId], references: [id])
@@ -414,10 +416,10 @@ model StarLedgerEntry {
 // ───────────── Orders ─────────────
 
 model Order {
-  id           String @id @default(cuid())
-  number       Int    @unique @default(autoincrement())
-  customerId   String
-  merchantId   String
+  id            String  @id @default(cuid())
+  number        Int     @unique @default(autoincrement())
+  customerId    String
+  merchantId    String
   parentOrderId String?
 
   orderStatus    OrderStatus    @default(AWAITING_PAYMENT)
@@ -425,16 +427,16 @@ model Order {
   refundStatus   RefundStatus   @default(NONE)
   deliveryStatus DeliveryStatus @default(NOT_STARTED)
 
-  subtotalCents    Int
-  discountCents    Int  @default(0)
-  deliveryFeeCents Int
-  totalCents       Int
-  merchantTierSnap     MerchantTier // merchant membership at order time
-  commissionBp         Int // commission rate (basis points) copied at order time
-  commissionBaseCents  Int // amount the rate was applied to (see docs/PHASE2.md: base is an open decision)
-  commissionCents      Int // resulting commission, provisional until refunds/settlement (phases 7, 11)
-  deliveryRuleSnap Json // fee rule used, frozen at order time
-  addressSnap      Json // delivery address, frozen at order time
+  subtotalCents       Int
+  discountCents       Int          @default(0)
+  deliveryFeeCents    Int
+  totalCents          Int
+  merchantTierSnap    MerchantTier // merchant membership at order time
+  commissionBp        Int // commission rate (basis points) copied at order time
+  commissionBaseCents Int // amount the rate was applied to (see docs/PHASE2.md: base is an open decision)
+  commissionCents     Int // resulting commission, provisional until refunds/settlement (phases 7, 11)
+  deliveryRuleSnap    Json // fee rule used, frozen at order time
+  addressSnap         Json // delivery address, frozen at order time
 
   starsChargedAt  DateTime? // set once, when the merchant approves
   starsRefundedAt DateTime? // set once, on cancellation after charge
@@ -448,8 +450,8 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  customer User     @relation("CustomerOrders", fields: [customerId], references: [id])
-  merchant Merchant @relation(fields: [merchantId], references: [id])
+  customer    User         @relation("CustomerOrders", fields: [customerId], references: [id])
+  merchant    Merchant     @relation(fields: [merchantId], references: [id])
   parentOrder ParentOrder? @relation(fields: [parentOrderId], references: [id], onDelete: SetNull)
 
   items    OrderItem[]
@@ -458,6 +460,7 @@ model Order {
   refunds  Refund[]
   delivery DeliveryRecord?
   stars    StarLedgerEntry[]
+  review   ShopReview?
 
   @@index([parentOrderId])
   @@index([customerId, createdAt])
@@ -466,18 +469,18 @@ model Order {
 }
 
 model OrderItem {
-  id             String  @id @default(cuid())
-  orderId        String
-  productId      String?
-  nameSnapshot   String
-  unitPriceCents Int
-  quantity       Int
-  offerId        String? // offer that discounted this line, if any (informational; no FK)
-  unitDiscountCents Int    @default(0)
-  discountCents  Int     @default(0)
-  lineTotalCents Int
-  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  id                String   @id @default(cuid())
+  orderId           String
+  productId         String?
+  nameSnapshot      String
+  unitPriceCents    Int
+  quantity          Int
+  offerId           String? // offer that discounted this line, if any (informational; no FK)
+  unitDiscountCents Int      @default(0)
+  discountCents     Int      @default(0)
+  lineTotalCents    Int
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product           Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 }
 
 // Append-only history of every state change.
@@ -519,17 +522,17 @@ model Payment {
 // ───────────── Refunds (merchant sends money, admin verifies) ─────────────
 
 model Refund {
-  id             String       @id @default(cuid())
-  orderId        String
-  amountCents    Int
-  status         RefundStatus @default(PENDING)
-  dueAt          DateTime // server-recorded deadline (from settings, default 24h)
-  proofKey       String?
-  verifiedById   String?
-  verifiedAt     DateTime?
-  decisionNote   String?
-  createdAt      DateTime     @default(now())
-  order          Order        @relation(fields: [orderId], references: [id])
+  id           String       @id @default(cuid())
+  orderId      String
+  amountCents  Int
+  status       RefundStatus @default(PENDING)
+  dueAt        DateTime // server-recorded deadline (from settings, default 24h)
+  proofKey     String?
+  verifiedById String?
+  verifiedAt   DateTime?
+  decisionNote String?
+  createdAt    DateTime     @default(now())
+  order        Order        @relation(fields: [orderId], references: [id])
 
   @@index([status, dueAt])
 }
@@ -537,18 +540,18 @@ model Refund {
 // ───────────── Delivery ─────────────
 
 model DeliveryRecord {
-  id                String              @id @default(cuid())
-  orderId           String              @unique
-  driverId          String?
-  feeExpectedCents  Int
-  collectionStatus  FeeCollectionStatus @default(PENDING)
-  collectedAt       DateTime?
-  exceptionNote     String?
-  assignedAt        DateTime?
-  pickedUpAt        DateTime?
-  deliveredAt       DateTime?
-  order             Order               @relation(fields: [orderId], references: [id])
-  driver            Driver?             @relation(fields: [driverId], references: [id])
+  id               String              @id @default(cuid())
+  orderId          String              @unique
+  driverId         String?
+  feeExpectedCents Int
+  collectionStatus FeeCollectionStatus @default(PENDING)
+  collectedAt      DateTime?
+  exceptionNote    String?
+  assignedAt       DateTime?
+  pickedUpAt       DateTime?
+  deliveredAt      DateTime?
+  order            Order               @relation(fields: [orderId], references: [id])
+  driver           Driver?             @relation(fields: [driverId], references: [id])
 }
 
 // ───────────── Audit ─────────────
@@ -698,22 +701,22 @@ model Subscription {
 }
 
 model PlanPurchase {
-  id               String         @id @default(cuid())
-  userId           String
-  planId           String
-  priceCentsSnap   Int
-  baseStarsSnap    Int
-  bonusStarsSnap   Int
-  method           String
-  referenceNo      String
-  receiptUploadId  String         @unique
-  status           PurchaseStatus @default(PENDING)
-  decidedById      String?
-  decidedAt        DateTime?
-  rejectReason     String?
-  flagged          Boolean        @default(false)
-  flagReason       String?
-  createdAt        DateTime       @default(now())
+  id              String         @id @default(cuid())
+  userId          String
+  planId          String
+  priceCentsSnap  Int
+  baseStarsSnap   Int
+  bonusStarsSnap  Int
+  method          String
+  referenceNo     String
+  receiptUploadId String         @unique
+  status          PurchaseStatus @default(PENDING)
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectReason    String?
+  flagged         Boolean        @default(false)
+  flagReason      String?
+  createdAt       DateTime       @default(now())
 
   plan Plan @relation(fields: [planId], references: [id])
 
@@ -802,7 +805,7 @@ model CommissionSettlement {
   paymentReference String?
   createdAt        DateTime         @default(now())
 
-  merchant Merchant                 @relation(fields: [merchantId], references: [id])
+  merchant Merchant                   @relation(fields: [merchantId], references: [id])
   lines    CommissionSettlementLine[]
 
   @@unique([merchantId, monthKey])
@@ -991,4 +994,26 @@ model StoredFile {
   key       String   @id
   bytes     Bytes
   createdAt DateTime @default(now())
+}
+
+// A customer's rating of the shop that fulfilled one of THEIR delivered sub-orders: one per sub-order, editable by its
+// author, hidden (never deleted) by an administrator. Public pages show only visible reviews and the author's first name.
+model ShopReview {
+  id         String    @id @default(cuid())
+  orderId    String    @unique
+  merchantId String
+  customerId String
+  rating     Int // 1..5, enforced by a CHECK constraint (migration 20261203120000_reviews_and_brand)
+  comment    String?
+  hiddenAt   DateTime?
+  hiddenById String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  order    Order    @relation(fields: [orderId], references: [id])
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  customer User     @relation("CustomerReviews", fields: [customerId], references: [id])
+
+  @@index([merchantId, hiddenAt, createdAt])
+  @@index([customerId])
 }

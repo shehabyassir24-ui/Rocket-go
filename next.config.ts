@@ -15,6 +15,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The tasbeeh pages were removed; old links and installed shortcuts land on the home page instead of a 404.
+  async redirects() {
+    return [
+      { source: "/tasbeeh", destination: "/", permanent: true },
+      { source: "/account/tasbeeh", destination: "/account", permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -149,7 +149,7 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
         {!signedIn ? (
           <>
             <Notice tone="warning">سجّل الدخول بحساب عميل لتأكيد الطلب. سلتك محفوظة على هذا الجهاز.</Notice>
-            <LinkButton href="/login" size="lg">تسجيل الدخول</LinkButton>
+            <LinkButton href="/login?next=%2Fcheckout" size="lg">تسجيل الدخول</LinkButton>
             <p className="text-center text-sm text-ink-muted">
               ليس لديك حساب؟ <Link href="/register" className="font-semibold text-brand underline">إنشاء حساب</Link>
             </p>

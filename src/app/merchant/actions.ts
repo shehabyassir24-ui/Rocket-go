@@ -43,12 +43,21 @@ export async function saveMerchantAction(_prev: FormState, formData: FormData): 
         lng: text(formData, "lng"),
       },
       hours.ok ? hours.value : {}, // {} fails validation inside the service, so bad hours are reported there
+      {
+        phones: text(formData, "phones"),
+        whatsapp: text(formData, "whatsapp"),
+        facebook: text(formData, "facebook"),
+        instagram: text(formData, "instagram"),
+        tiktok: text(formData, "tiktok"),
+        website: text(formData, "website"),
+      },
     );
     if (!result.ok) {
       if (result.error === "LOCKED") return { error: "لا يمكن تعديل البيانات في حالتها الحالية." };
       return { fieldErrors: result.errors };
     }
     revalidatePath("/merchant");
+    revalidatePath("/shops", "layout");
     return { message: result.created ? "تم إرسال نشاطك للمراجعة. سنخبرك بالنتيجة." : "تم حفظ التعديلات." };
   } catch (error) {
     return failure(error);

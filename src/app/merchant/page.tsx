@@ -11,6 +11,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { loadMerchantOffers, loadMerchantOrders, loadMerchantPackages } from "@/features/merchant/data";
 import { SectionGate } from "@/features/shared/section-gate";
 import { MERCHANT_STATUS } from "@/features/shared/status";
+import { parseSocialLinks } from "@/lib/catalog/shop-contact";
 import { formatNumber } from "@/lib/format";
 import { requireRole } from "@/server/auth/guards";
 import { listOwnProducts } from "@/server/catalog/products";
@@ -29,7 +30,7 @@ const statusText = {
 const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
   { href: "/merchant/products/new", label: "إضافة منتج", icon: "plus" },
   { href: "/merchant/products", label: "إدارة المنتجات", icon: "store" },
-  { href: "/merchant/profile", label: "بيانات النشاط وساعات العمل", icon: "settings" },
+  { href: "/merchant/profile", label: "صورة النشاط وبياناته وساعات العمل", icon: "settings" },
 ];
 
 export default async function MerchantOverviewPage() {
@@ -53,6 +54,15 @@ export default async function MerchantOverviewPage() {
 
   const info = MERCHANT_STATUS[shop.status];
   const available = products.filter((p) => p.isAvailable).length;
+  // What makes a shop page convincing to customers; each item links to where it is set.
+  const checklist = [
+    { done: Boolean(shop.imageKey), label: "صورة أو لوجو للنشاط", href: "/merchant/profile" },
+    { done: (shop.description ?? "").length >= 30, label: "وصف يعرّف العملاء بنشاطك", href: "/merchant/profile" },
+    { done: Boolean(parseSocialLinks(shop.socialLinks).whatsapp || shop.phone), label: "رقم واتساب أو تليفون للتواصل", href: "/merchant/profile" },
+    { done: shop.openingHours !== null, label: "ساعات العمل", href: "/merchant/profile" },
+    ...(shop.status === "APPROVED" ? [{ done: available >= 3, label: "3 منتجات متاحة على الأقل", href: "/merchant/products/new" }] : []),
+  ];
+  const doneCount = checklist.filter((c) => c.done).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,6 +80,32 @@ export default async function MerchantOverviewPage() {
           <form action={resubmitMerchantAction}>
             <Button type="submit" size="sm">إعادة إرسال للمراجعة</Button>
           </form>
+        </Card>
+      ) : null}
+
+      {doneCount < checklist.length ? (
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold">كمّل صفحة نشاطك</h2>
+              <p className="text-sm text-ink-muted">الصفحة الكاملة بتجيب طلبات أكتر. فاضل {formatNumber(checklist.length - doneCount)} من {formatNumber(checklist.length)}.</p>
+            </div>
+            <span className="num text-2xl font-bold text-accent-deep">{Math.round((doneCount / checklist.length) * 100)}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+            <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {checklist.map((c) => (
+              <li key={c.label}>
+                <Link href={c.href} className={`flex items-center gap-2.5 rounded-control border p-3 text-sm font-semibold ${c.done ? "border-line text-ink-muted" : "border-accent/40 bg-brand-soft/40 hover:border-accent"}`}>
+                  <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${c.done ? "bg-success text-white" : "border-2 border-accent/60"}`}>{c.done ? <Icon name="check" className="size-3.5" /> : null}</span>
+                  <span className={c.done ? "line-through" : ""}>{c.label}</span>
+                  {c.done ? <span className="sr-only">(تم)</span> : <Icon name="chevronLeft" className="ms-auto size-4 text-accent-deep" />}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Card>
       ) : null}
 

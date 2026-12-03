@@ -7,11 +7,13 @@ import { EmailSection } from "@/features/shared/email-section";
 import { PhonePanel } from "@/features/shared/phone-panel";
 import { MERCHANT_STATUS } from "@/features/shared/status";
 import { canEditOwnProfile } from "@/lib/catalog/catalog-policy";
+import { parseSocialLinks } from "@/lib/catalog/shop-contact";
 import { emptyWeek, validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
 import { requireRole } from "@/server/auth/guards";
 import { listBusinessTypes } from "@/server/catalog/categories";
 import { getOwnMerchant } from "@/server/merchants/service";
 import { ProfileForm, type ProfileDefaults } from "../profile-form";
+import { ShopPicture } from "../shop-picture";
 
 export const metadata: Metadata = { title: "بيانات النشاط" };
 
@@ -34,6 +36,11 @@ export default async function MerchantProfilePage() {
     lat: shop?.lat?.toString() ?? "",
     lng: shop?.lng?.toString() ?? "",
     hours: weekFrom(shop?.openingHours),
+    phones: (shop?.contactPhones ?? []).join("\n"),
+    ...(() => {
+      const links = parseSocialLinks(shop?.socialLinks);
+      return { whatsapp: links.whatsapp ?? "", facebook: links.facebook ?? "", instagram: links.instagram ?? "", tiktok: links.tiktok ?? "", website: links.website ?? "" };
+    })(),
   };
   return (
     <>
@@ -42,6 +49,11 @@ export default async function MerchantProfilePage() {
         actions={shop ? <Badge tone={MERCHANT_STATUS[shop.status].tone}>{MERCHANT_STATUS[shop.status].label}</Badge> : undefined}
       />
       {!canEdit ? <Notice tone="warning">لا يمكن تعديل البيانات في حالتها الحالية.</Notice> : null}
+      {shop ? (
+        <Card className="max-w-3xl">
+          <ShopPicture hasImage={Boolean(shop.imageKey)} canEdit={canEdit} />
+        </Card>
+      ) : null}
       <Card className="max-w-3xl">
         <ProfileForm defaults={defaults} businessTypes={businessTypes.map((t) => ({ code: t.code, nameAr: t.nameAr }))} canEdit={canEdit} />
       </Card>

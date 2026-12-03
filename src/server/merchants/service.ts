@@ -1,5 +1,6 @@
 import "server-only";
-import type { MerchantStatus, MerchantTier, Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { Prisma, type MerchantStatus, type MerchantTier } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
@@ -7,13 +8,16 @@ import { canEditOwnProfile } from "@/lib/catalog/catalog-policy";
 import { validateMerchantInput, type MerchantField, type MerchantInput } from "@/lib/catalog/merchant-input";
 import { applyMerchantAction, type MerchantAction } from "@/lib/catalog/merchant-status";
 import { validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
+import { validateShopContact, type ShopContactField, type SocialKey } from "@/lib/catalog/shop-contact";
+import { detectImage, MAX_RECEIPT_BYTES } from "@/lib/uploads/image-sniff";
+import { getStorage } from "@/server/uploads/storage";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 
 type Client = Prisma.TransactionClient | typeof db;
 
 export type SaveMerchantResult =
   | { ok: true; created: boolean }
-  | { ok: false; error: "INVALID"; errors: Partial<Record<MerchantField | "hours" | "businessType", string>> }
+  | { ok: false; error: "INVALID"; errors: Partial<Record<MerchantField | "hours" | "businessType" | ShopContactField, string>> }
   | { ok: false; error: "LOCKED" };
 
 /** The signed-in merchant's own shop. The id always comes from the session, never from the request. */
@@ -31,10 +35,18 @@ async function assertActiveBusinessType(code: string, client: Client): Promise<b
  * Create the owner's shop (pending admin review) or update it. Editing is blocked while the shop is rejected or
  * suspended. Every update is audited with the fields that changed.
  */
-export async function saveOwnMerchant(actor: Actor, raw: Parameters<typeof validateMerchantInput>[0], hoursRaw: unknown | null): Promise<SaveMerchantResult> {
+export async function saveOwnMerchant(
+  actor: Actor,
+  raw: Parameters<typeof validateMerchantInput>[0],
+  hoursRaw: unknown | null,
+  contactRaw: ({ phones?: string } & Partial<Record<SocialKey, string>>) | null = null,
+): Promise<SaveMerchantResult> {
   if (actor.role !== "MERCHANT") throw new AuthorizationError();
   const parsed = validateMerchantInput(raw);
-  const errors: Partial<Record<MerchantField | "hours", string>> = parsed.ok ? {} : { ...parsed.errors };
+  const errors: Partial<Record<MerchantField | "hours" | ShopContactField, string>> = parsed.ok ? {} : { ...parsed.errors };
+  // Extra phones and social links are optional on this form; null keeps what is stored.
+  const contact = contactRaw ? validateShopContact(contactRaw) : null;
+  if (contact && !contact.ok) Object.assign(errors, contact.errors);
 
   let hours: OpeningHours | null = null;
   if (hoursRaw !== null) {
@@ -42,7 +54,7 @@ export async function saveOwnMerchant(actor: Actor, raw: Parameters<typeof valid
     if (h.ok) hours = h.value;
     else errors.hours = "ساعات العمل غير صحيحة. تأكد أن وقت الإغلاق بعد وقت الفتح.";
   }
-  if (!parsed.ok || errors.hours) return { ok: false, error: "INVALID", errors };
+  if (!parsed.ok || errors.hours || (contact && !contact.ok)) return { ok: false, error: "INVALID", errors };
 
   const input: MerchantInput = parsed.value;
   return db.$transaction(async (tx): Promise<SaveMerchantResult> => {
@@ -59,6 +71,9 @@ export async function saveOwnMerchant(actor: Actor, raw: Parameters<typeof valid
       lat: input.lat,
       lng: input.lng,
       ...(hoursRaw !== null ? { openingHours: hours as unknown as Prisma.InputJsonValue } : {}),
+      ...(contact?.ok
+        ? { contactPhones: contact.value.contactPhones, socialLinks: contact.value.socialLinks ? (contact.value.socialLinks as Prisma.InputJsonValue) : Prisma.DbNull }
+        : {}),
     };
 
     if (!existing) {
@@ -75,13 +90,48 @@ export async function saveOwnMerchant(actor: Actor, raw: Parameters<typeof valid
         action: "MERCHANT_PROFILE_UPDATED",
         entityType: "Merchant",
         entityId: existing.id,
-        before: { name: existing.name, businessType: existing.businessType },
-        after: { name: input.name, businessType: input.businessType },
+        before: { name: existing.name, businessType: existing.businessType, description: existing.description, contactPhones: existing.contactPhones, socialLinks: existing.socialLinks },
+        after: { name: input.name, businessType: input.businessType, description: input.description, ...(contact?.ok ? contact.value : {}) },
       },
       tx,
     );
     return { ok: true, created: false };
   });
+}
+
+export type OwnShopImageResult = { ok: true } | { ok: false; error: "INVALID_FILE" | "FILE_TOO_LARGE" | "NO_SHOP" | "LOCKED" };
+
+/**
+ * The owner sets their shop's picture (logo or storefront photo). Same rules as the admin upload: the type comes from
+ * the bytes, max 5 MB, a new key each time. Blocked while the shop is rejected or suspended, like the rest of the profile.
+ */
+export async function uploadOwnShopImage(actor: Actor, bytes: Uint8Array): Promise<OwnShopImageResult> {
+  if (actor.role !== "MERCHANT") throw new AuthorizationError();
+  const shop = await db.merchant.findUnique({ where: { ownerId: actor.id } });
+  if (!shop) return { ok: false, error: "NO_SHOP" };
+  if (!canEditOwnProfile(actor, shop)) return { ok: false, error: "LOCKED" };
+  if (bytes.length > MAX_RECEIPT_BYTES) return { ok: false, error: "FILE_TOO_LARGE" };
+  const kind = detectImage(bytes);
+  if (!kind) return { ok: false, error: "INVALID_FILE" };
+  const key = `shop-images/${shop.id}/${randomUUID()}.${kind.ext}`;
+  await getStorage().put(key, bytes);
+  await db.$transaction(async (tx) => {
+    await tx.merchant.update({ where: { id: shop.id }, data: { imageKey: key } });
+    await writeAudit({ actorId: actor.id, action: "MERCHANT_IMAGE_SET", entityType: "Merchant", entityId: shop.id, before: { imageKey: shop.imageKey }, after: { imageKey: key, sizeBytes: bytes.length } }, tx);
+  });
+  return { ok: true };
+}
+
+const IMAGE_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** The owner's own picture, whatever the shop's status (so a shop under review can see what it uploaded). */
+export async function readOwnShopImage(actor: Actor): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  if (actor.role !== "MERCHANT") throw new AuthorizationError();
+  const shop = await db.merchant.findUnique({ where: { ownerId: actor.id }, select: { imageKey: true } });
+  if (!shop?.imageKey) return null;
+  const bytes = await getStorage().get(shop.imageKey);
+  const contentType = IMAGE_TYPES[shop.imageKey.split(".").pop() ?? ""];
+  return bytes && contentType ? { bytes, contentType } : null;
 }
 
 /** A rejected shop sends itself back to review after fixing its details. */

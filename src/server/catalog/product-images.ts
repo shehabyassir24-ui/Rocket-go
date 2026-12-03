@@ -29,12 +29,18 @@ export async function uploadProductImage(actor: Actor, productId: string, bytes:
 
 const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-/** Public read: only for products a shopper can see (available, not archived, approved shop). */
-export async function readProductImage(productId: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+/**
+ * Public read: only for products a shopper can see (available, not archived, approved shop).
+ * The ETag is the stored key's file name (a new one per upload), so a browser that already has this picture gets
+ * "not modified" without the bytes being read from storage at all.
+ */
+export async function readProductImage(productId: string, ifNoneMatch?: string | null): Promise<{ etag: string; bytes: Uint8Array | null; contentType: string } | null> {
   const product = await db.product.findFirst({ where: { id: productId, isAvailable: true, archivedAt: null, merchant: { status: "APPROVED" } }, select: { imageKey: true } });
   if (!product?.imageKey) return null;
+  const contentType = TYPES[product.imageKey.split(".").pop() ?? ""];
+  if (!contentType) return null;
+  const etag = `"${product.imageKey.split("/").pop()}"`;
+  if (ifNoneMatch === etag) return { etag, bytes: null, contentType };
   const bytes = await getStorage().get(product.imageKey);
-  const ext = product.imageKey.split(".").pop() ?? "";
-  const contentType = TYPES[ext];
-  return bytes && contentType ? { bytes, contentType } : null;
+  return bytes ? { etag, bytes, contentType } : null;
 }

@@ -7,19 +7,21 @@ import { readProductImage, uploadProductImage } from "@/server/catalog/product-i
 const STATUS = { INVALID_FILE: 415, FILE_TOO_LARGE: 413 } as const;
 
 /** GET /api/v1/products/{id}/image — the picture of a product shoppers can see (public). 404 otherwise. */
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   try {
     const { id } = await context.params;
-    const image = await readProductImage(id);
+    const image = await readProductImage(id, request.headers.get("if-none-match"));
     if (!image) return apiError(404, "NOT_FOUND");
-    return new NextResponse(Buffer.from(image.bytes), {
-      headers: {
-        "Content-Type": image.contentType,
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-        "Cache-Control": "public, max-age=300",
-      },
-    });
+    // Browsers keep the picture and re-check it cheaply (ETag); a changed picture has a new ETag right away.
+    const headers = {
+      "Content-Type": image.contentType,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=86400",
+      ETag: image.etag,
+    };
+    if (!image.bytes) return new NextResponse(null, { status: 304, headers });
+    return new NextResponse(Buffer.from(image.bytes), { headers });
   } catch (error) {
     return mapThrown(error);
   }

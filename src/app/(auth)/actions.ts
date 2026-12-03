@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { safeNext } from "@/lib/safe-next";
 import { getClientIp } from "@/lib/client-ip";
 import { normalizeEmail } from "@/lib/auth/email";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
@@ -42,7 +43,7 @@ function homeFor(role: string): string {
     case "DRIVER":
       return "/driver";
     case "CUSTOMER":
-      return "/customer";
+      return "/account";
     default:
       return "/account";
   }
@@ -120,7 +121,8 @@ const loginSchema = z.object({
   identifier: z.string().max(254).optional(),
   phone: z.string().max(30).optional(),
   password: z.string().min(1, "اكتب كلمة المرور.").max(200),
-  totp: z.string().max(10).optional(),
+  totp: z.string().max(20).optional(), // authenticator code, or a recovery code (XXXXX-XXXXX)
+  next: z.string().max(300).optional(),
 });
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -158,7 +160,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   }
 
   await createSession(result.user, ip);
-  redirect(homeFor(result.user.role));
+  redirect(safeNext(parsed.data.next) ?? homeFor(result.user.role));
 }
 
 export async function logoutAction(): Promise<void> {

@@ -11,9 +11,11 @@ import { loginAction, type FormState } from "../actions";
 
 const initial: FormState = {};
 
-export function LoginForm() {
+/** `next`: where to go after signing in (checked again on the server). */
+export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState(loginAction, initial);
   const [mode, setMode] = useState<"email" | "phone">("email");
+  const [adminCode, setAdminCode] = useState(false);
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -36,7 +38,24 @@ export function LoginForm() {
       ) : (
         <Field key="phone" label="رقم الموبايل" name="identifier" type="tel" inputMode="tel" autoComplete="username" dir="ltr" placeholder="01xxxxxxxxx" required />
       )}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <PasswordField label="كلمة المرور" name="password" autoComplete="current-password" required />
+      {adminCode ? (
+        <Field
+          label="رمز المصادقة"
+          name="totp"
+          autoComplete="one-time-code"
+          maxLength={20}
+          dir="ltr"
+          placeholder="123456"
+          hint="الرمز المكوّن من 6 أرقام في تطبيق المصادقة، أو رمز استرداد (XXXXX-XXXXX) لو الموبايل مش معاك. لحسابات الإدارة فقط."
+          required
+        />
+      ) : (
+        <button type="button" onClick={() => setAdminCode(true)} className="w-fit text-xs font-semibold text-ink-faint underline hover:text-ink">
+          حساب إدارة؟ أضف رمز المصادقة
+        </button>
+      )}
       {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
       <Button type="submit" loading={pending}>دخول</Button>
       <Link href="/forgot-password" className="text-center text-sm font-semibold text-brand underline">نسيت كلمة المرور؟</Link>

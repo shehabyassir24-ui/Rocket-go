@@ -11,7 +11,7 @@ interface StateProps {
 }
 
 function StateShell({ icon, tone, title, children, action, className }: StateProps & { tone: "neutral" | "danger" | "info" }) {
-  const chip = { neutral: "bg-canvas text-ink-muted", danger: "bg-danger-soft text-danger-ink", info: "bg-brand-soft text-navy-700" }[tone];
+  const chip = { neutral: "bg-canvas text-ink-muted", danger: "bg-danger-soft text-danger-ink", info: "bg-brand-soft text-ink" }[tone];
   return (
     <div className={cn("flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong bg-surface px-6 py-10 text-center", className)}>
       {icon ? (
@@ -48,7 +48,7 @@ export function UnavailableState({ title = "هذه الخدمة غير متاح�
 /** Inline alert strip for page-level notices. */
 export function Notice({ tone = "info", children, className }: { tone?: "info" | "success" | "warning" | "danger"; children: ReactNode; className?: string }) {
   const styles = {
-    info: "bg-brand-soft text-navy-700",
+    info: "bg-brand-soft text-ink",
     success: "bg-success-soft text-success-ink",
     warning: "bg-warning-soft text-warning-ink",
     danger: "bg-danger-soft text-danger-ink",

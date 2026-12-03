@@ -22,7 +22,7 @@ const ACTIVE_STATES = new Set(["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL",
 function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
   return (
     <Link href={href} className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center text-sm font-semibold shadow-card hover:border-brand">
-      <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-navy-700">
+      <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-ink">
         <Icon name={icon} />
       </span>
       {label}

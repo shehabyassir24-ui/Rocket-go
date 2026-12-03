@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ScooterArt, SkylineArt, Swoosh } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Icon } from "@/components/ui/icon";
 
 const POINTS = ["اطلب من أكثر من نشاط في سلة واحدة", "تابع كل طلب لحظة بلحظة", "ادفع بفودافون كاش أو إنستا باي"];
@@ -29,11 +30,12 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <p className="relative text-sm text-silver-dim">© Rocket · Deliver Everything</p>
       </aside>
-      <main className="dot-grid mx-auto flex w-full flex-col justify-center gap-6 px-5 py-10">
+      <main className="dot-grid relative mx-auto flex w-full flex-col justify-center gap-6 px-5 py-10">
+        <ThemeToggle className="absolute end-4 top-4 text-ink hover:bg-canvas" />
         <div className="mx-auto flex w-full max-w-md flex-col gap-6">
           <Link href="/" className="flex flex-col items-center gap-3 lg:hidden">
             <Logo size={64} priority />
-            <Wordmark tagline className="text-3xl text-navy-900" />
+            <Wordmark tagline className="text-3xl text-ink" />
           </Link>
           {children}
           <Link href="/" className="inline-flex items-center justify-center gap-1.5 text-center text-sm font-semibold text-ink-muted hover:text-ink"><Icon name="chevronRight" className="size-4" />العودة إلى المتجر</Link>

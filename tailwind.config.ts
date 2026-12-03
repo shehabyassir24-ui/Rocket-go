@@ -1,26 +1,31 @@
 import type { Config } from "tailwindcss";
 
 // Single source of truth for design tokens (colors, type, radii, shadows, motion).
-// Brand = the speed-R mark: deep navy + delivery orange (+ white). Navy is the structural colour (text, dark surfaces);
-// orange (accent) is the single action/highlight colour, always with dark navy text on it for contrast. Green/red/amber are for status only.
+// Brand = the speed-R mark: black + delivery orange (+ white). The black scale (still named `navy`) is the structural colour (text, dark surfaces);
+// orange (accent) is the single action/highlight colour, always with black text on it for contrast. Green/red/amber are for status only.
 // Pages and components use these names only; never hard-code hex values in components.
 const config: Config = {
+  // Theme: the `dark` class on <html> (set from the `theme` cookie); with no choice saved, the system setting decides.
+  darkMode: ["variant", ["@media (prefers-color-scheme: dark) { &:not(.light *) }", "&:is(.dark *)"]],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        navy: { 950: "#070D22", 900: "#0E1A3A", 800: "#16264F", 700: "#213668", 600: "#2E4787" },
-        brand: { DEFAULT: "#0E1A3A", hover: "#070D22", soft: "#FFF0E3" },
-        accent: { DEFAULT: "#FF7A1A", hover: "#FF9443", deep: "#D9600A" }, // delivery orange: buttons and highlights
-        silver: { DEFAULT: "#C5CEE3", dim: "#8A97B8" },
-        background: "#F6F7FB",
-        canvas: "#EDF0F7",
-        surface: { DEFAULT: "#FFFFFF", muted: "#F8F9FC" },
-        ink: { DEFAULT: "#0E1A3A", muted: "#4A5573", faint: "#69738F" },
-        line: { DEFAULT: "#E3E7F0", strong: "#CDD4E3" },
-        success: { DEFAULT: "#0E9F6E", soft: "#DCF5EA", ink: "#05603F" },
-        warning: { DEFAULT: "#F59E0B", soft: "#FEF3C7", ink: "#92400E" },
-        danger: { DEFAULT: "#DC2626", soft: "#FEE2E2", ink: "#991B1B" },
+        // Black scale: dark surfaces (hero, sidebar, footer) and text on orange. In dark mode 600-900 lift to charcoal so
+        // these panels still stand out from the page; 950 stays near-black (text on orange).
+        navy: { 950: "#050505", 900: "rgb(var(--navy-900) / <alpha-value>)", 800: "rgb(var(--navy-800) / <alpha-value>)", 700: "rgb(var(--navy-700) / <alpha-value>)", 600: "rgb(var(--navy-600) / <alpha-value>)" },
+        // Theme-aware tokens: values live in globals.css (:root = light, .dark = dark).
+        brand: { DEFAULT: "rgb(var(--brand) / <alpha-value>)", hover: "rgb(var(--brand-hover) / <alpha-value>)", soft: "rgb(var(--brand-soft) / <alpha-value>)" },
+        accent: { DEFAULT: "#FF7A1A", hover: "#FF9443", deep: "rgb(var(--accent-deep) / <alpha-value>)" }, // delivery orange: buttons and highlights
+        silver: { DEFAULT: "#D4D4D8", dim: "#A1A1AA" },
+        background: "rgb(var(--background) / <alpha-value>)",
+        canvas: "rgb(var(--canvas) / <alpha-value>)",
+        surface: { DEFAULT: "rgb(var(--surface) / <alpha-value>)", muted: "rgb(var(--surface-muted) / <alpha-value>)" },
+        ink: { DEFAULT: "rgb(var(--ink) / <alpha-value>)", muted: "rgb(var(--ink-muted) / <alpha-value>)", faint: "rgb(var(--ink-faint) / <alpha-value>)" },
+        line: { DEFAULT: "rgb(var(--line) / <alpha-value>)", strong: "rgb(var(--line-strong) / <alpha-value>)" },
+        success: { DEFAULT: "#0E9F6E", soft: "rgb(var(--success-soft) / <alpha-value>)", ink: "rgb(var(--success-ink) / <alpha-value>)" },
+        warning: { DEFAULT: "#F59E0B", soft: "rgb(var(--warning-soft) / <alpha-value>)", ink: "rgb(var(--warning-ink) / <alpha-value>)" },
+        danger: { DEFAULT: "#DC2626", soft: "rgb(var(--danger-soft) / <alpha-value>)", ink: "rgb(var(--danger-ink) / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["var(--font-arabic)", "var(--font-inter)", "system-ui", "sans-serif"],
@@ -28,8 +33,8 @@ const config: Config = {
       },
       borderRadius: { control: "0.875rem", card: "1.25rem", sheet: "2rem" },
       boxShadow: {
-        card: "0 1px 2px rgba(14,26,58,0.05), 0 4px 16px rgba(14,26,58,0.06)",
-        pop: "0 18px 50px -12px rgba(7,13,34,0.35)",
+        card: "0 1px 2px rgb(var(--shadow) / 0.05), 0 4px 16px rgb(var(--shadow) / 0.06)",
+        pop: "0 18px 50px -12px rgb(var(--shadow) / 0.35)",
         gold: "0 10px 24px -8px rgba(255,122,26,0.55)",
       },
       maxWidth: { page: "76rem" },

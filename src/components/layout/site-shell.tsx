@@ -24,14 +24,14 @@ export async function SiteShell({ children }: { children: ReactNode }) {
 export function SiteFrame({ children, accountHref, ordersHref = "/login", signedIn, ribbon }: { children: ReactNode; accountHref: string; ordersHref?: string; signedIn: boolean; ribbon?: string }) {
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-background">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold">
         تخطي إلى المحتوى
       </a>
       <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/90 text-ink backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" aria-label="Rocket، الصفحة الرئيسية" className="flex shrink-0 items-center gap-2.5">
             <Logo size={34} priority />
-            <Wordmark tagline taglineClassName="hidden sm:flex" className="text-[1.35rem] text-navy-900" />
+            <Wordmark tagline taglineClassName="hidden sm:flex" className="text-[1.35rem] text-ink" />
           </Link>
           <SiteHeaderControls signedIn={signedIn} accountHref={accountHref} ordersHref={ordersHref} />
         </div>

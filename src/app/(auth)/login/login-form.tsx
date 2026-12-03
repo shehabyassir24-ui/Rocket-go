@@ -25,7 +25,7 @@ export function LoginForm() {
             role="tab"
             aria-selected={mode === key}
             onClick={() => setMode(key)}
-            className={cn("h-10 rounded-control text-sm font-bold transition-colors", mode === key ? "bg-surface text-navy-900 shadow-card" : "text-ink-muted hover:text-ink")}
+            className={cn("h-10 rounded-control text-sm font-bold transition-colors", mode === key ? "bg-surface text-ink shadow-card" : "text-ink-muted hover:text-ink")}
           >
             {label}
           </button>

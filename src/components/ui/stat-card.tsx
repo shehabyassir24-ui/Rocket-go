@@ -5,7 +5,7 @@ import { Icon, type IconName } from "./icon";
 type Tone = "brand" | "success" | "warning" | "danger" | "neutral";
 
 const chips: Record<Tone, string> = {
-  brand: "bg-brand-soft text-navy-700",
+  brand: "bg-brand-soft text-ink",
   success: "bg-success-soft text-success-ink",
   warning: "bg-warning-soft text-warning-ink",
   danger: "bg-danger-soft text-danger-ink",

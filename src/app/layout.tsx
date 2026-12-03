@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
+import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ToastProvider } from "@/components/ui/toast";
 import { CartProvider } from "@/features/cart/cart-provider";
@@ -18,19 +20,23 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0E1A3A",
+  themeColor: "#0B0B0C",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Saved light/dark choice (see ThemeToggle). No cookie: the system setting decides through CSS.
+  const saved = (await cookies()).get("theme")?.value;
+  const theme = saved === "dark" || saved === "light" ? saved : "";
   return (
-    <html lang="ar" dir="rtl" className={`${arabic.variable} ${inter.variable}`}>
+    <html lang="ar" dir="rtl" className={`${arabic.variable} ${inter.variable} ${theme}`}>
       <body>
         <ToastProvider>
           <CartProvider>{children}</CartProvider>
         </ToastProvider>
+        <ScrollReveal />
         <RegisterServiceWorker />
       </body>
     </html>

@@ -43,7 +43,7 @@ export function OrderInWords({ shopName, whatsapp, phone }: { shopName: string; 
               aria-disabled={!text.trim()}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-bold text-white hover:bg-success-ink aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-bold text-white hover:brightness-110 aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
               <Icon name="send" className="size-4" />
               ابعت على واتساب

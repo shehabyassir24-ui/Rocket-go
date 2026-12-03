@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 
 export const metadata: Metadata = {
   title: { default: "Rocket", template: "%s | Rocket" },
-  description: "Rocket: اطلب من مطاعم ومحلات منطقتك في سلة واحدة، وتابع كل طلب حتى يصل لباب بيتك.",
+  description: "اطلب من مطاعم ومحلات وصيدليات منطقتك في طلب واحد، وتابع طلبك لحظة بلحظة لحد باب بيتك. Rocket: كل اللي تحتاجه.. نوصّلهولك!",
   applicationName: "Rocket",
   // Absolute URLs for link previews (WhatsApp, Facebook, search results) come from the deployed address.
   metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,

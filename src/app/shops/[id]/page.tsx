@@ -5,6 +5,7 @@ import { Stars } from "@/components/rocket/stars";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { EmptyState, Notice } from "@/components/ui/states";
 import { TabLinks } from "@/components/ui/tab-links";
+import { getPublicShopMeta } from "@/server/catalog/public";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { categoryStyle } from "@/features/public/category-style";
 import { loadBusinessTypes, loadCategories, loadShopPage } from "@/features/public/data";
@@ -12,7 +13,19 @@ import { OrderInWords } from "@/features/public/order-in-words";
 import { ProductRow } from "@/features/public/product-row";
 import type { ShopReviewsView } from "@/features/public/types";
 
-export const metadata: Metadata = { title: "تفاصيل النشاط" };
+/** Each shop appears in search results and link previews under its own name, description and picture. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const shop = await getPublicShopMeta(id).catch(() => null);
+  if (!shop) return { title: "تفاصيل النشاط" };
+  const description = (shop.description?.replace(/\s+/g, " ").trim() || `اطلب من ${shop.name} على Rocket وتابع طلبك لحد باب بيتك.`).slice(0, 160);
+  return {
+    title: shop.name,
+    description,
+    alternates: { canonical: `/shops/${id}` },
+    openGraph: { title: `${shop.name} | Rocket`, description, url: `/shops/${id}`, ...(shop.hasImage ? { images: [{ url: `/api/v1/shops/${id}/image`, alt: shop.name }] } : {}) },
+  };
+}
 
 const pill = "inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold transition-colors hover:bg-white/15";
 

@@ -7,7 +7,7 @@ import { SetupForm } from "./setup-form";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "إنشاء المدير الأول", robots: { index: false, follow: false } };
 
-/** Exists only while SETUP_TOKEN is set and no administrator exists; otherwise it is a plain 404. */
+/** Exists only while SETUP_TOKEN is set and no administrator exists (or one still has no authenticator key); otherwise a plain 404. */
 export default async function SetupPage() {
   if (!(await isSetupOpen())) notFound();
   return (

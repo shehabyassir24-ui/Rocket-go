@@ -29,13 +29,17 @@ describe("first administrator setup", () => {
     expect(await createFirstAdmin({ ...good, password: "123456789012" }, "1.1.1.1")).toEqual({ ok: false, error: "WEAK_PASSWORD" });
     expect(await db.user.count()).toBe(0);
   });
-  it("creates an active super admin who signs in with email and password, and audits it", async () => {
+  it("creates an active super admin with an authenticator key shown once (stored encrypted), and audits it", async () => {
     const result = await createFirstAdmin(good, "1.1.1.1");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const admin = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
     expect(admin).toMatchObject({ phone: "+201055555555", email: "admin@example.com", status: "ACTIVE", isSuperAdmin: true });
-    expect(admin.totpSecretEnc).toBeNull();
+    expect(result.created).toBe(true);
+    expect(result.authenticator.key).toMatch(/^[A-Z2-7]{32}$/);
+    expect(result.authenticator.uri).toContain(`secret=${result.authenticator.key}`);
+    expect(admin.totpSecretEnc).toMatch(/^v1\./);
+    expect(admin.totpSecretEnc).not.toContain(result.authenticator.key);
     expect(admin.passwordHash).not.toContain(good.password);
     expect(await db.auditLog.count({ where: { action: "ADMIN_CREATED", entityId: admin.id } })).toBe(1);
   });
@@ -44,6 +48,18 @@ describe("first administrator setup", () => {
     expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
     expect(await db.user.count({ where: { role: "ADMIN" } })).toBe(1);
     expect(await createFirstAdmin(good, "3.3.3.3")).toEqual({ ok: false, error: "ALREADY_SETUP" });
+  });
+  it("issues a key to an existing administrator who has none, only with their own password, and only once", async () => {
+    await db.user.create({ data: { phone: "+201077777777", email: "old@example.com", name: "Old Admin", role: "ADMIN", status: "ACTIVE", isSuperAdmin: true, passwordHash: await (await import("@/lib/auth/password")).hashPassword("Old-admin-pass-77"), phoneVerifiedAt: new Date() } });
+    expect(await isSetupOpen()).toBe(true);
+    expect(await createFirstAdmin({ ...good, email: "old@example.com", password: "wrong-password-1" }, "1.1.1.1")).toEqual({ ok: false, error: "WRONG_PASSWORD" });
+    const issued = await createFirstAdmin({ ...good, email: "old@example.com", password: "Old-admin-pass-77" }, "1.1.1.1");
+    expect(issued.ok && !issued.created).toBe(true);
+    expect((await db.user.findFirstOrThrow({ where: { email: "old@example.com" } })).totpSecretEnc).not.toBeNull();
+    expect(await isSetupOpen()).toBe(false);
+    expect(await createFirstAdmin({ ...good, email: "old@example.com", password: "Old-admin-pass-77" }, "1.1.1.1")).toEqual({ ok: false, error: "ALREADY_SETUP" });
+    expect(await createFirstAdmin(good, "1.1.1.1")).toEqual({ ok: false, error: "ALREADY_SETUP" }); // no second admin through this page
+    expect(await db.user.count({ where: { role: "ADMIN" } })).toBe(1);
   });
   it("rate-limits guessing per address", async () => {
     for (let i = 0; i < 10; i++) await createFirstAdmin({ ...good, token: "x".repeat(40) }, "9.9.9.9");

@@ -126,11 +126,14 @@ export async function uploadShopImage(actor: Actor, merchantId: string, bytes: U
 
 const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-/** Public read: only for approved shops. */
-export async function readShopImage(merchantId: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+/** Public read: only for approved shops. Same ETag rule as product pictures (the stored file name, new per upload). */
+export async function readShopImage(merchantId: string, ifNoneMatch?: string | null): Promise<{ etag: string; bytes: Uint8Array | null; contentType: string } | null> {
   const shop = await db.merchant.findFirst({ where: { id: merchantId, status: "APPROVED" }, select: { imageKey: true } });
   if (!shop?.imageKey) return null;
-  const bytes = await getStorage().get(shop.imageKey);
   const contentType = TYPES[shop.imageKey.split(".").pop() ?? ""];
-  return bytes && contentType ? { bytes, contentType } : null;
+  if (!contentType) return null;
+  const etag = `"${shop.imageKey.split("/").pop()}"`;
+  if (ifNoneMatch === etag) return { etag, bytes: null, contentType };
+  const bytes = await getStorage().get(shop.imageKey);
+  return bytes ? { etag, bytes, contentType } : null;
 }

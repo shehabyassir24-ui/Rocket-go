@@ -9,6 +9,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from "@/lib/auth/pass
 import { decryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
 import { generateSignupNonce, hashSignupNonce, signupNonceMatches } from "@/lib/auth/tokens";
 import { verifyTotp } from "@/lib/auth/totp";
+import { redeemRecoveryCode } from "./admin-recovery";
 import { requestOtp, verifyOtp, type OtpRequestResult } from "./otp-service";
 
 export const CONSENT_VERSION = "2026-10-v1";
@@ -188,26 +189,34 @@ export async function authenticate(input: LoginInput, ip: string): Promise<Login
     return { ok: false, error: "NEEDS_VERIFICATION", nonce };
   }
 
-  // Administrators must also present a valid authenticator code (replay-protected).
+  // Administrators must also present a second factor: an authenticator code (replay-protected), or one of their
+  // single-use recovery codes when the phone with the authenticator is lost.
   if (user.role === "ADMIN") {
-    if (!user.totpSecretEnc || !input.totp) return { ok: false, error: "INVALID" };
-    let secret: Buffer;
-    try {
-      secret = decryptSecret(parseEncryptionKey(getEnv().DATA_ENCRYPTION_KEY), user.totpSecretEnc);
-    } catch {
-      return { ok: false, error: "INVALID" };
-    }
-    const step = verifyTotp(secret, input.totp.trim(), Date.now(), user.lastTotpStep);
-    if (step === null) {
+    const second = (input.totp ?? "").trim();
+    if (!second) return { ok: false, error: "INVALID" };
+    if (/^\d{6}$/.test(second)) {
+      if (!user.totpSecretEnc) return { ok: false, error: "INVALID" };
+      let secret: Buffer;
+      try {
+        secret = decryptSecret(parseEncryptionKey(getEnv().DATA_ENCRYPTION_KEY), user.totpSecretEnc);
+      } catch {
+        return { ok: false, error: "INVALID" };
+      }
+      const step = verifyTotp(secret, second, Date.now(), user.lastTotpStep);
+      if (step === null) {
+        await registerFailedLogin(user.id, ip);
+        return { ok: false, error: "INVALID" };
+      }
+      // Atomic: only one request can consume a given time step.
+      const claimed = await db.user.updateMany({
+        where: { id: user.id, OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }] },
+        data: { lastTotpStep: step },
+      });
+      if (claimed.count !== 1) return { ok: false, error: "INVALID" };
+    } else if (!(await redeemRecoveryCode(user.id, second, ip))) {
       await registerFailedLogin(user.id, ip);
       return { ok: false, error: "INVALID" };
     }
-    // Atomic: only one request can consume a given time step.
-    const claimed = await db.user.updateMany({
-      where: { id: user.id, OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }] },
-      data: { lastTotpStep: step },
-    });
-    if (claimed.count !== 1) return { ok: false, error: "INVALID" };
     await writeAudit({ actorId: user.id, action: "ADMIN_LOGIN", entityType: "User", entityId: user.id, ip });
   }
 

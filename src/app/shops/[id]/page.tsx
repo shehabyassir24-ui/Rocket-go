@@ -126,7 +126,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
               )}
               {shop.address ? <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="size-4" />{shop.address}</span> : null}
             </div>
-            {shop.description ? <p className="max-w-2xl text-silver">{shop.description}</p> : null}
+            {shop.description ? <p className="max-w-2xl whitespace-pre-line leading-relaxed text-silver">{shop.description}</p> : null}
             {contact.phones.length > 0 || Object.keys(contact.social).length > 0 ? (
               <ul className="flex flex-wrap gap-2" aria-label="التواصل مع النشاط">
                 {whatsapp ? <ContactLink href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`} icon="messageCircle" label="ابدأ محادثة مع النشاط" external /> : null}

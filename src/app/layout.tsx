@@ -14,9 +14,20 @@ export const metadata: Metadata = {
   title: { default: "Rocket", template: "%s | Rocket" },
   description: "Rocket: اطلب من مطاعم ومحلات منطقتك في سلة واحدة، وتابع كل طلب حتى يصل لباب بيتك.",
   applicationName: "Rocket",
+  // Absolute URLs for link previews (WhatsApp, Facebook, search results) come from the deployed address.
+  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
+  openGraph: { siteName: "Rocket", locale: "ar_EG", type: "website", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: "Rocket" }] },
   appleWebApp: { capable: true, title: "Rocket", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // favicon.ico and icon.svg in src/app are picked up automatically; the PNGs are for search engines (multiples of 48px).
+  icons: {
+    icon: [
+      { url: "/icons/favicon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icons/favicon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

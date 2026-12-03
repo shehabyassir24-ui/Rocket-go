@@ -45,10 +45,12 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
               مطاعم ومحلات منطقتك في سلة واحدة
             </span>
             <h1 className="text-4xl font-bold leading-[1.25] tracking-tight sm:text-5xl lg:text-6xl">
-              كل اللي تحتاجه..
+              <span className="hero-word" style={{ animationDelay: "80ms" }}>كل</span>{" "}
+              <span className="hero-word" style={{ animationDelay: "180ms" }}>اللي</span>{" "}
+              <span className="hero-word" style={{ animationDelay: "280ms" }}>تحتاجه..</span>
               <span className="relative mt-1 block w-fit text-accent">
-                نوصّلهولك!
-                <Swoosh className="absolute -bottom-5 inset-x-0" />
+                <span className="hero-word" style={{ animationDelay: "430ms" }}>نوصّلهولك!</span>
+                <Swoosh className="draw-in absolute -bottom-5 inset-x-0" />
               </span>
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-silver sm:text-lg">اطلب من أكثر من نشاط في طلب واحد، تابع كل خطوة لحظة بلحظة، وسائق يوصّل لحد باب بيتك.</p>
@@ -56,7 +58,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
               <label htmlFor="hero-q" className="sr-only">ابحث عن نشاط</label>
               <Icon name="search" className="ms-3 size-5 text-ink-faint" />
               <input id="hero-q" name="q" type="search" maxLength={60} placeholder="ابحث عن مطعم أو صيدلية أو سوبر ماركت" className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none" />
-              <button type="submit" className="h-11 shrink-0 rounded-full bg-accent px-4 text-sm font-bold text-navy-950 hover:bg-accent-hover sm:px-7">اطلب دلوقتي</button>
+              <button type="submit" className="btn-shine h-11 shrink-0 rounded-full bg-accent px-4 text-sm font-bold text-navy-950 hover:bg-accent-hover sm:px-7">اطلب دلوقتي</button>
             </form>
             <ul className="flex max-w-xl divide-x divide-white/15 divide-x-reverse">
               {HERO_POINTS.map((p) => (
@@ -69,8 +71,10 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
           </div>
           <div className="relative hidden lg:block">
             <span aria-hidden="true" className="absolute inset-x-10 inset-y-6 rounded-full bg-navy-600/50 blur-3xl" />
-            <span aria-hidden="true" className="absolute bottom-10 end-10 size-48 rounded-full bg-accent/20 blur-3xl" />
-            <ScooterArt className="relative w-full animate-[rise-in_700ms_ease-out_both] drop-shadow-2xl" />
+            <span aria-hidden="true" className="glow-pulse absolute bottom-10 end-10 size-48 rounded-full bg-accent/20 blur-3xl" />
+            <div className="relative animate-[ride-in_1.1s_cubic-bezier(0.2,0.8,0.2,1)_both]">
+              <ScooterArt moving className="w-full animate-float drop-shadow-2xl" />
+            </div>
           </div>
         </div>
       </section>
@@ -80,13 +84,13 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
       <div className="mx-auto flex w-full max-w-page flex-col gap-14 px-4 py-10 sm:px-6">
         <ul className="rail -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-4" aria-label="ليه Rocket">
           {PROMOS.map(({ title, accent, Art, dark }) => (
-            <li key={title} className={`relative flex min-h-36 w-72 shrink-0 snap-start items-center gap-2 overflow-hidden rounded-card p-5 sm:w-auto ${dark ? "bg-navy-900 text-white" : "border border-line bg-surface"}`}>
+            <li key={title} className={`group relative flex min-h-36 w-72 shrink-0 snap-start items-center gap-2 overflow-hidden rounded-card p-5 sm:w-auto ${dark ? "bg-navy-900 text-white" : "border border-line bg-surface"}`}>
               <p className="relative z-10 flex min-w-0 flex-col text-base font-bold leading-snug sm:text-lg">
                 {title}
                 <span className="text-accent">{accent}</span>
                 <Swoosh className="mt-1 h-2 w-16" />
               </p>
-              <Art className="ms-auto h-24 w-auto max-w-[45%] shrink-0" />
+              <Art className="float-on-hover ms-auto h-24 w-auto max-w-[45%] shrink-0" />
             </li>
           ))}
         </ul>
@@ -152,7 +156,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
             <p className="max-w-lg text-ink-muted">Rocket يشتغل كتطبيق على موبايلك: افتح الموقع من المتصفح واختر «إضافة إلى الشاشة الرئيسية»، وهتلاقيه جنب تطبيقاتك.</p>
             <Link href="/explore" className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-navy-900 px-6 py-3 text-sm font-bold text-white hover:bg-navy-800">ابدأ التسوق<Icon name="arrowLeft" className="size-4" /></Link>
           </div>
-          <PhoneArt className="mx-auto h-56 w-auto" />
+          <PhoneArt className="mx-auto h-56 w-auto animate-float" />
         </section>
 
         <LandingSections />

@@ -2,7 +2,7 @@ export type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 export type Size = "sm" | "md" | "lg";
 
 export const buttonVariants: Record<Variant, string> = {
-  primary: "bg-accent font-bold text-navy-950 hover:bg-accent-hover",
+  primary: "btn-shine bg-accent font-bold text-navy-950 hover:bg-accent-hover",
   secondary: "bg-navy-900 text-white hover:bg-navy-800",
   ghost: "bg-transparent text-ink hover:bg-line",
   danger: "bg-danger text-white hover:bg-danger-ink",

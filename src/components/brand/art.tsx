@@ -48,7 +48,8 @@ export function SkylineArt({ className, tone = "light" }: ArtProps & { tone?: "l
 }
 
 /** Courier on a scooter with the Rocket delivery case: the hero picture. */
-export function ScooterArt({ className }: ArtProps) {
+/** `moving`: wheels spin and the streaks flicker (opening screen and hero). */
+export function ScooterArt({ className, moving = false }: ArtProps & { moving?: boolean }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 420 300" aria-hidden="true" className={className}>
@@ -67,13 +68,18 @@ export function ScooterArt({ className }: ArtProps) {
         </radialGradient>
       </defs>
       <ellipse cx="210" cy="276" rx="170" ry="14" fill={`url(#${id}shadow)`} />
-      <Streaks x={340} y={150} scale={0.9} opacity={0.9} />
+      <g className={moving ? "art-streaks" : undefined}>
+        <Streaks x={340} y={150} scale={0.9} opacity={0.9} />
+      </g>
 
-      {/* wheels */}
+      {/* wheels (spokes turn when moving: the scooter travels left, so they spin anticlockwise) */}
       {[100, 300].map((cx) => (
         <g key={cx}>
           <circle cx={cx} cy="244" r="32" fill="#09090B" />
           <circle cx={cx} cy="244" r="20" fill="#2A2A2E" />
+          <g className={moving ? "art-wheel" : undefined} stroke="#52525B" strokeWidth="3" strokeLinecap="round">
+            <path d={`M${cx} ${244 - 18}V${244 + 18}M${cx - 18} 244H${cx + 18}M${cx - 12.7} ${244 - 12.7}L${cx + 12.7} ${244 + 12.7}M${cx - 12.7} ${244 + 12.7}L${cx + 12.7} ${244 - 12.7}`} />
+          </g>
           <circle cx={cx} cy="244" r="7" fill="#A1A1AA" />
         </g>
       ))}

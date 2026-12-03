@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
+import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ToastProvider } from "@/components/ui/toast";
 import { CartProvider } from "@/features/cart/cart-provider";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ToastProvider>
           <CartProvider>{children}</CartProvider>
         </ToastProvider>
+        <ScrollReveal />
         <RegisterServiceWorker />
       </body>
     </html>

@@ -144,6 +144,7 @@ model User {
   reviews       ShopReview[]        @relation("CustomerReviews")
   pushSubscriptions PushSubscription[]
   orderMessages OrderMessage[]      @relation("OrderMessageSender")
+  suggestions   Suggestion[]        @relation("SuggestionAuthor")
 }
 
 model OtpCode {
@@ -1089,4 +1090,58 @@ model OrderMessage {
   sender     User      @relation("OrderMessageSender", fields: [senderId], references: [id])
 
   @@index([orderId, createdAt])
+}
+
+// ───────────── Suggestions from customers and shops ─────────────
+
+enum SuggestionKind {
+  ADD_SHOP // "add this shop to Rocket"
+  FEATURE // a new feature
+  IMPROVEMENT // make something easier
+  OTHER
+}
+
+enum SuggestionStatus {
+  NEW
+  REVIEWING
+  PLANNED
+  DONE
+  DECLINED
+}
+
+model Suggestion {
+  id          String           @id @default(cuid())
+  authorId    String
+  authorRole  Role
+  kind        SuggestionKind
+  title       String
+  details     String
+  shopName    String? // ADD_SHOP only
+  shopArea    String?
+  shopPhone   String?
+  status      SuggestionStatus @default(NEW)
+  adminReply  String?
+  isPublic    Boolean          @default(false) // shown on the public board (the admin decides)
+  voteCount   Int              @default(0)
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  author User             @relation("SuggestionAuthor", fields: [authorId], references: [id])
+  votes  SuggestionVote[]
+
+  @@index([status, createdAt])
+  @@index([authorId, createdAt])
+  @@index([isPublic, voteCount])
+}
+
+model SuggestionVote {
+  suggestionId String
+  userId       String
+  createdAt    DateTime @default(now())
+
+  suggestion Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  @@id([suggestionId, userId])
 }

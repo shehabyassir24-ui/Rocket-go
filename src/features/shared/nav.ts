@@ -31,6 +31,7 @@ export function customerNav(base = "/account"): { groups: NavGroup[]; mobile: Na
         items: [
           { href: `${base}/addresses`, label: "العناوين", icon: "pin" },
           notifications,
+          { href: `${base}/suggestions`, label: "الاقتراحات", icon: "messageCircle" },
           { href: `${base}/profile`, label: "الملف الشخصي والدعم", icon: "user" },
         ],
       },
@@ -62,6 +63,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
           { href: `${base}/profile`, label: "بيانات النشاط وساعات العمل", icon: "settings" },
           { href: `${base}/reviews`, label: "تقييمات العملاء", icon: "star" },
           { href: `${base}/notifications`, label: "الإشعارات والدعم", icon: "bell" },
+          { href: `${base}/suggestions`, label: "الاقتراحات", icon: "messageCircle" },
         ],
       },
     ],
@@ -124,6 +126,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
           { href: `${base}/catalog`, label: "التصنيفات وأنواع النشاط", icon: "grid", permission: "catalog.manage" },
           { href: `${base}/offers`, label: "العروض", icon: "tag", permission: "offers.manage" },
           { href: `${base}/reviews`, label: "تقييمات العملاء", icon: "star", permission: "complaints.manage" },
+          { href: `${base}/suggestions`, label: "الاقتراحات", icon: "messageCircle", permission: "complaints.manage" },
           { href: `${base}/contest`, label: "المسابقة الشهرية", icon: "gift", permission: "contest.manage" },
           { href: `${base}/settings`, label: "الإعدادات العامة", icon: "settings", permission: "settings.view" },
           { href: `${base}/notifications`, label: "الإشعارات", icon: "bell", permission: "settings.view" },

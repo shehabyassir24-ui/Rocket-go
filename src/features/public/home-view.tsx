@@ -9,6 +9,7 @@ import { LandingSections, Ticker } from "./landing-sections";
 import { categoryStyle } from "./category-style";
 import { ShopCard } from "./shop-card";
 import type { BusinessTypeOption, ShopSummary } from "./types";
+import { staggerDelay } from "@/lib/style-classes";
 
 const HERO_POINTS: { icon: IconName; label: string }[] = [
   { icon: "cart", label: "تسوّق أونلاين" },
@@ -45,11 +46,11 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
               مطاعم ومحلات منطقتك في سلة واحدة
             </span>
             <h1 className="text-4xl font-bold leading-[1.25] tracking-tight sm:text-5xl lg:text-6xl">
-              <span className="hero-word" style={{ animationDelay: "80ms" }}>كل</span>{" "}
-              <span className="hero-word" style={{ animationDelay: "180ms" }}>اللي</span>{" "}
-              <span className="hero-word" style={{ animationDelay: "280ms" }}>تحتاجه..</span>
+              <span className="hero-word [animation-delay:80ms]">كل</span>{" "}
+              <span className="hero-word [animation-delay:180ms]">اللي</span>{" "}
+              <span className="hero-word [animation-delay:280ms]">تحتاجه..</span>
               <span className="relative mt-1 block w-fit text-accent">
-                <span className="hero-word" style={{ animationDelay: "430ms" }}>نوصّلهولك!</span>
+                <span className="hero-word [animation-delay:430ms]">نوصّلهولك!</span>
                 <Swoosh className="draw-in absolute -bottom-5 inset-x-0" />
               </span>
             </h1>
@@ -103,7 +104,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
                 const style = categoryStyle(t.code);
                 const n = perType.get(t.code);
                 return (
-                  <li key={t.code} style={{ animationDelay: `${i * 40}ms` }} className="w-24 shrink-0 animate-rise-in sm:w-auto">
+                  <li key={t.code} className={`w-24 shrink-0 animate-rise-in sm:w-auto ${staggerDelay(i)}`}>
                     <Link href={`/explore?type=${encodeURIComponent(t.code)}`} className="group flex h-full flex-col items-center gap-2 rounded-card border border-line bg-surface px-2 py-4 text-center transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card">
                       <span className={`flex size-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${style.tint}`}><Icon name={style.icon} className="size-6" /></span>
                       <span className="text-sm font-bold leading-tight">{t.nameAr}</span>

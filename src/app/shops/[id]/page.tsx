@@ -12,6 +12,7 @@ import { loadBusinessTypes, loadCategories, loadShopPage } from "@/features/publ
 import { OrderInWords } from "@/features/public/order-in-words";
 import { ProductRow } from "@/features/public/product-row";
 import type { ShopReviewsView } from "@/features/public/types";
+import { widthPct } from "@/lib/style-classes";
 
 /** Each shop appears in search results and link previews under its own name, description and picture. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -58,7 +59,7 @@ function ReviewsSection({ data }: { data: ShopReviewsView }) {
                 <li key={b.stars} className="flex items-center gap-2 text-xs">
                   <span className="num w-3 text-ink-muted">{formatNumber(b.stars)}</span>
                   <Icon name="star" className="size-3 fill-accent text-accent" />
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-accent" style={{ width: `${summary.count ? (b.count / summary.count) * 100 : 0}%` }} /></span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas"><span className={`block h-full rounded-full bg-accent ${widthPct(summary.count ? (b.count / summary.count) * 100 : 0)}`} /></span>
                   <span className="num w-6 text-end text-ink-faint">{formatNumber(b.count)}</span>
                 </li>
               ))}

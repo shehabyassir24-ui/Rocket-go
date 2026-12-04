@@ -17,6 +17,7 @@ import { requireRole } from "@/server/auth/guards";
 import { listOwnProducts } from "@/server/catalog/products";
 import { getOwnMerchant } from "@/server/merchants/service";
 import { resubmitMerchantAction } from "./actions";
+import { widthPct } from "@/lib/style-classes";
 
 export const metadata: Metadata = { title: "ملخص النشاط" };
 
@@ -93,7 +94,7 @@ export default async function MerchantOverviewPage() {
             <span className="num text-2xl font-bold text-accent-deep">{Math.round((doneCount / checklist.length) * 100)}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
-            <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
+            <div className={`h-full rounded-full bg-accent transition-all duration-700 ${widthPct((doneCount / checklist.length) * 100)}`} />
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">
             {checklist.map((c) => (

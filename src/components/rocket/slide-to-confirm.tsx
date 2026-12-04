@@ -62,7 +62,8 @@ export function SlideToConfirm({ label, onConfirm, disabled }: SlideToConfirmPro
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onKeyDown={onKey}
-        style={{ transform: `translateX(${offset * dir.current}px)` }}
+        // only while dragging: React then sets it through the DOM (allowed by the CSP), never as a server-rendered style="" attribute
+        style={offset ? { transform: `translateX(${offset * dir.current}px)` } : undefined}
         className={cn(
           "relative z-10 flex size-12 touch-none items-center justify-center rounded-control bg-navy-900 text-white",
           !dragging && "transition-transform duration-200",

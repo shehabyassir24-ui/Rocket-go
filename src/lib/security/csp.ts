@@ -1,5 +1,13 @@
 const CAPTCHA_ORIGIN = "https://challenges.cloudflare.com";
 
+/**
+ * The only inline style attribute allowed in production: sha256 of `display:none`. React's streaming server renderer
+ * writes `<svg aria-hidden="true" style="display:none" id="S:…">` for a chunk of the page that arrives late inside an
+ * <svg> (an icon, say); we cannot change that markup. 'unsafe-hashes' lets this one exact value through and nothing
+ * else. Our own components never use style="" (see src/lib/style-classes.ts).
+ */
+export const REACT_HIDDEN_SEGMENT_STYLE_HASH = "sha256-aqNNdDLnnrDOnTNdkJpYlAxKVJtLt9CtFLklmInuUAE=";
+
 export interface CspOptions {
   nonce: string;
   isDev: boolean;
@@ -15,7 +23,9 @@ export function buildCsp({ nonce, isDev }: CspOptions): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],
-    "style-src": isDev ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`],
+    "style-src": isDev
+      ? ["'self'", "'unsafe-inline'"]
+      : ["'self'", `'nonce-${nonce}'`, "'unsafe-hashes'", `'${REACT_HIDDEN_SEGMENT_STYLE_HASH}'`],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],
     "connect-src": ["'self'", CAPTCHA_ORIGIN, ...(isDev ? ["ws:", "wss:"] : [])],

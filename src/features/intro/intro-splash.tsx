@@ -100,9 +100,9 @@ export function IntroSplash() {
           <span className="absolute inset-6 animate-[ring-expand_2.4s_ease-out_3.2s_infinite] rounded-full border border-accent/30" />
           <Logo size={128} priority className="relative shadow-gold" />
         </div>
-        <p className="intro-text text-5xl sm:text-6xl" style={{ animationDelay: "2.7s" }}><Wordmark tagline /></p>
-        <p className="intro-text text-lg font-bold" style={{ animationDelay: "3.05s" }}>كل اللي تحتاجه.. <span className="text-accent">نوصّلهولك!</span></p>
-        <p className="intro-text text-sm text-silver-dim" style={{ animationDelay: "3.5s" }}>المس الشاشة للدخول</p>
+        <p className="intro-text text-5xl [animation-delay:2.7s] sm:text-6xl"><Wordmark tagline /></p>
+        <p className="intro-text text-lg font-bold [animation-delay:3.05s]">كل اللي تحتاجه.. <span className="text-accent">نوصّلهولك!</span></p>
+        <p className="intro-text text-sm text-silver-dim [animation-delay:3.5s]">المس الشاشة للدخول</p>
       </div>
 
       <button

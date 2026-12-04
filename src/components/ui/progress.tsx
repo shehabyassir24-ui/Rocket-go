@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { widthPct } from "@/lib/style-classes";
 
 interface ProgressProps {
   value: number;
@@ -22,8 +23,7 @@ export function Progress({ value, max, label, className, tone = "brand" }: Progr
       className={cn("h-2.5 w-full overflow-hidden rounded-full bg-line", className)}
     >
       <div
-        className={cn("h-full rounded-full transition-[width] duration-300", tone === "success" ? "bg-success" : "bg-accent")}
-        style={{ width: `${(clamped / safeMax) * 100}%` }}
+        className={cn("h-full rounded-full transition-[width] duration-300", widthPct((clamped / safeMax) * 100), tone === "success" ? "bg-success" : "bg-accent")}
       />
     </div>
   );

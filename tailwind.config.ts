@@ -1,4 +1,15 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+// The Content-Security-Policy forbids inline style="" attributes in production, so values computed at render time
+// (bar lengths, stagger delays) use these fixed utility classes instead. See src/lib/style-classes.ts.
+const PERCENTS = Array.from({ length: 101 }, (_, n) => n);
+const STAGGER_STEPS = Array.from({ length: 16 }, (_, n) => n * 40); // 0..600ms in 40ms steps
+const cspSafeUtilities = plugin(({ addUtilities }) => {
+  addUtilities(Object.fromEntries(PERCENTS.map((n) => [`.w-pct-${n}`, { width: `${n}%` }])));
+  addUtilities(Object.fromEntries(PERCENTS.map((n) => [`.h-pct-${n}`, { height: `${n}%` }])));
+  addUtilities(Object.fromEntries(STAGGER_STEPS.map((ms) => [`.anim-delay-${ms}`, { "animation-delay": `${ms}ms` }])));
+});
 
 // Single source of truth for design tokens (colors, type, radii, shadows, motion).
 // Brand = the speed-R mark: black + delivery orange (+ white). The black scale (still named `navy`) is the structural colour (text, dark surfaces);
@@ -8,6 +19,8 @@ const config: Config = {
   // Theme: the `dark` class on <html> (set from the `theme` cookie); with no choice saved, the system setting decides.
   darkMode: ["variant", ["@media (prefers-color-scheme: dark) { &:not(.light *) }", "&:is(.dark *)"]],
   content: ["./src/**/*.{ts,tsx}"],
+  // built from runtime numbers, so the class scanner cannot see them
+  safelist: [{ pattern: /^(w|h)-pct-\d+$/ }, { pattern: /^anim-delay-\d+$/ }],
   theme: {
     extend: {
       colors: {
@@ -58,7 +71,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [cspSafeUtilities],
 };
 
 export default config;

@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/format";
+import { heightPct } from "@/lib/style-classes";
 
 export interface BarDatum {
   label: string;
@@ -26,7 +27,7 @@ export function BarChart({ data, title, format = formatNumber }: BarChartProps) 
         {data.map((d) => (
           <div key={d.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
             <span className="num text-[11px] font-semibold text-ink-muted">{format(d.value)}</span>
-            <div className="w-full max-w-10 rounded-t-md bg-navy-800" style={{ height: `${Math.max(2, (d.value / max) * 100)}%` }} />
+            <div className={`w-full max-w-10 rounded-t-md bg-navy-800 ${heightPct(Math.max(2, (d.value / max) * 100))}`} />
             <span className="w-full truncate text-center text-[11px] text-ink-faint">{d.label}</span>
           </div>
         ))}

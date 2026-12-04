@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
  * Fades and lifts its children in when they scroll into view. Content is visible on the server and without JavaScript;
  * only blocks that start below the fold are hidden after hydration, then revealed once. Skipped for reduced motion.
  */
-export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
+export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(false);
 
@@ -33,7 +33,6 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   return (
     <div
       ref={ref}
-      style={{ transitionDelay: hidden ? "0ms" : `${delay}ms` }}
       className={cn("transition-all duration-700 ease-out", hidden ? "translate-y-6 opacity-0" : "translate-y-0 opacity-100", className)}
     >
       {children}

@@ -1,5 +1,6 @@
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import { heightPct } from "@/lib/style-classes";
 
 /*
  * Illustrations for the home page, drawn with the site's own components instead of pictures: they stay sharp, load
@@ -95,7 +96,7 @@ export function MerchantVisual() {
       </div>
       <div className="flex h-28 items-end gap-2 rounded-2xl bg-surface p-4 shadow-pop">
         {bars.map((h, i) => (
-          <span key={i} style={{ height: `${h}%` }} className={cn("flex-1 rounded-t-md", i === 5 ? "bg-accent" : "bg-navy-700/15")} />
+          <span key={i} className={cn("flex-1 rounded-t-md", heightPct(h), i === 5 ? "bg-accent" : "bg-navy-700/15")} />
         ))}
       </div>
       <div className="flex items-center gap-3 rounded-2xl bg-surface p-3 text-ink shadow-pop">

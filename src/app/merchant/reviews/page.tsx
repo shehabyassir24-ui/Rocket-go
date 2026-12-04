@@ -8,6 +8,7 @@ import { EmptyState, Notice } from "@/components/ui/states";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { requireRole } from "@/server/auth/guards";
 import { listMerchantReviews } from "@/server/reviews/service";
+import { widthPct } from "@/lib/style-classes";
 
 export const metadata: Metadata = { title: "تقييمات العملاء" };
 
@@ -32,7 +33,7 @@ export default async function MerchantReviewsPage() {
                 <li key={b.stars} className="flex items-center gap-2 text-xs">
                   <span className="num w-3">{formatNumber(b.stars)}</span>
                   <Icon name="star" className="size-3 fill-accent text-accent" />
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-accent" style={{ width: `${(b.count / data.summary.count) * 100}%` }} /></span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas"><span className={`block h-full rounded-full bg-accent ${widthPct((b.count / data.summary.count) * 100)}`} /></span>
                   <span className="num w-6 text-end text-ink-faint">{formatNumber(b.count)}</span>
                 </li>
               ))}

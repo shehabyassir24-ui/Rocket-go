@@ -30,6 +30,11 @@ export const SETTING_DEFINITIONS = {
     label: "الحد الأدنى لرصيد التاجر لاستقبال الطلبات",
     group: "orders", unit: "نجمة", min: 0, max: 50, default: 5,
   },
+  "stars.driver_multi_stop_bonus": {
+    label: "مكافأة السائق عن كل محل إضافي في نفس الرحلة",
+    help: "لما السائق يوصّل طلب فيه أكتر من محل في رحلة واحدة ياخد النجوم دي عن كل محل زيادة بعد تسليم الكل. 0 = من غير مكافأة.",
+    group: "orders", unit: "نجمة", min: 0, max: 20, default: 1,
+  },
   "refunds.deadline_hours": {
     label: "مهلة تنفيذ الاسترجاع للتاجر",
     help: "الحد الأقصى المتفق عليه 24 ساعة، ويمكن تقصيرها فقط.",

@@ -100,6 +100,7 @@ enum StarReason {
   MONTHLY_REWARD
   PLAN_GRANT
   OFFER_EXTENSION
+  DELIVERY_BONUS
 }
 
 // ───────────── Users, auth, permissions ─────────────
@@ -136,6 +137,7 @@ model User {
   recoveryCodes AdminRecoveryCode[]
   avatar        UserAvatar?
   reviews       ShopReview[]        @relation("CustomerReviews")
+  pushSubscriptions PushSubscription[]
   orderMessages OrderMessage[]      @relation("OrderMessageSender")
 }
 
@@ -852,9 +854,31 @@ model Notification {
   data      Json?
   dedupeKey String    @unique
   readAt    DateTime?
+  pushedAt  DateTime?
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+// A browser/phone that agreed to receive push notifications for one user.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// One row ("vapid"): the server's push signing keys, created on first use. The private key is encrypted.
+model PushKeys {
+  id            String   @id
+  publicKey     String
+  privateKeyEnc String
+  createdAt     DateTime @default(now())
 }
 
 model Offer {

@@ -5,6 +5,7 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { LinkButton } from "@/components/ui/link-button";
 import { SoundSetting } from "@/features/intro/sound-setting";
 import { InstallAppRow } from "@/features/pwa/install-app";
+import { PushSettingRow } from "@/features/pwa/push-toggle";
 import type { IconName } from "@/components/ui/icon";
 import { SettingsAction, SettingsGroup, SettingsLink } from "@/features/settings/settings-parts";
 import { avatarVersion } from "@/server/auth/avatar";
@@ -105,6 +106,7 @@ export default async function SettingsPage() {
 
         <SettingsGroup title="التفضيلات">
           <InstallAppRow />
+          {session ? <PushSettingRow /> : null}
           <li><SoundSetting /></li>
           <li className="flex min-h-14 items-center justify-between gap-3 px-4 py-3">
             <span className="font-semibold text-ink">اللغة</span>

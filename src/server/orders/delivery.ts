@@ -5,6 +5,7 @@ import { writeAudit } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
+import { grantMultiStopBonus } from "@/server/orders/multi-stop-bonus";
 import { fail, moveStatus, run, type LifecycleResult, type OrderRow, type Tx } from "@/server/orders/lifecycle";
 
 /** Order stages in which a driver can be given the order (it is accepted, paid and not yet delivered). */
@@ -74,7 +75,7 @@ export async function deliver(actor: Actor, orderId: string, input: DeliverInput
   const note = input.note?.trim() ?? "";
   if (typeof input.feeCollected !== "boolean" || note.length > 300 || (!input.feeCollected && note.length < 3)) return { ok: false, error: "INVALID_REQUEST" };
   return run(async (tx) => {
-    const { record, order } = await loadMyDelivery(tx, actor, orderId);
+    const { driver, record, order } = await loadMyDelivery(tx, actor, orderId);
     if (order.deliveryStatus !== "PICKED_UP" || order.orderStatus !== "OUT_FOR_DELIVERY") fail("WRONG_STATE");
     const now = new Date();
     await moveStatus(tx, order, "DELIVERED", actor.id, null);
@@ -85,6 +86,7 @@ export async function deliver(actor: Actor, orderId: string, input: DeliverInput
     });
     await notifyInTx(tx, { userId: order.customerId, type: "ORDER_DELIVERED", title: "تم توصيل طلبك", body: `تم توصيل الطلب رقم ${order.number}.`, data: { orderId }, dedupeKey: `order-DELIVERED:${orderId}` });
     await writeAudit({ actorId: actor.id, action: "DELIVERY_DELIVERED", entityType: "Order", entityId: orderId, after: { feeCollected: input.feeCollected } }, tx);
+    await grantMultiStopBonus(tx, { parentOrderId: order.parentOrderId, driverId: driver.id, driverUserId: actor.id, actorId: actor.id });
   });
 }
 

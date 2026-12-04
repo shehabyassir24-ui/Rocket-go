@@ -15,6 +15,7 @@ interface Tracking {
   driver: (Point & { name: string; updatedAt: string; accuracyM: number | null }) | null;
   shop: (Point & { name: string }) | null;
   destination: Point | null;
+  eta?: { fromMinutes: number; toMinutes: number } | null;
 }
 
 const POLL_MS = 8000;
@@ -149,6 +150,11 @@ export function LiveOrderMap({ orderId, className, viewer = "customer" }: { orde
           )}
         </p>
       </header>
+      {data?.eta ? (
+        <p className="border-t border-line bg-brand-soft px-4 py-2 text-sm">
+          الوصول المتوقع: <b className="num">{data.eta.fromMinutes}–{data.eta.toMinutes} دقيقة</b>
+        </p>
+      ) : null}
       <div ref={box} className="h-72 w-full bg-canvas sm:h-80" />
       <footer className="flex flex-wrap gap-4 px-4 py-2 text-xs text-ink-muted">
         <span className="flex items-center gap-1.5"><span className="rk-legend rk-pin-driver" /> السائق</span>

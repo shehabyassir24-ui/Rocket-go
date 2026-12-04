@@ -102,6 +102,8 @@ export interface SubOrderView {
   deliveryStatus: DeliveryStatus;
   /** Set once a driver accepted the delivery. */
   driverName?: string;
+  /** Expected arrival window (minutes from when the page was loaded). */
+  eta?: { fromMinutes: number; toMinutes: number };
   refundStatus: RefundStatus;
   /** Present when the customer has submitted a transfer receipt for this sub-order. */
   payment?: { methodLabel: string; referenceNo?: string; submittedAt: string; amountCents: number };

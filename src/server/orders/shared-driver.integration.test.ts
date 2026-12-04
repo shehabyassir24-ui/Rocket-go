@@ -14,6 +14,7 @@ import { claimOrder, listBoard, releaseOrder } from "@/server/orders/driver-boar
 import { advanceOrder, confirmPayment, decideOrder, submitPayment } from "@/server/orders/lifecycle";
 import { applyStarMove } from "@/server/stars/ledger";
 import { getTracking, shareLocation } from "@/server/tracking/service";
+import { etaForOrders } from "@/server/tracking/eta";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -116,6 +117,46 @@ describe("one driver for a multi-shop order", () => {
   });
 });
 
+describe("multi-shop driver bonus", () => {
+  async function carryBoth(): Promise<[string, string]> {
+    const [a, b] = await twoShopOrder();
+    await decideOrder(ownerA, a, "APPROVE");
+    await decideOrder(ownerB, b, "APPROVE");
+    expect((await claimOrder(driver, a)).ok).toBe(true);
+    for (const [id, owner] of [[a, ownerA], [b, ownerB]] as const) {
+      await advanceOrder(owner, id, "PREPARING");
+      await advanceOrder(owner, id, "READY");
+      expect((await pickUp(driver, id)).ok).toBe(true);
+    }
+    return [a, b];
+  }
+  const bonuses = () => db.starLedgerEntry.findMany({ where: { reason: "DELIVERY_BONUS" }, include: { account: true } });
+
+  it("the bonus is paid once, after the last shop is delivered", async () => {
+    const [a, b] = await carryBoth();
+    const onTheWay = await etaForOrders([a, b]);
+    expect(onTheWay.get(a)).toEqual(onTheWay.get(b)); // same driver, same arrival
+    expect(onTheWay.size).toBe(2);
+    expect((await deliver(driver, a, { feeCollected: true })).ok).toBe(true);
+    expect(await bonuses()).toHaveLength(0); // one shop still on the way
+    expect((await deliver(driver, b, { feeCollected: true })).ok).toBe(true);
+    const paid = await bonuses();
+    expect(paid).toHaveLength(1);
+    expect(paid[0]!.amount).toBe(1); // default: 1 star per extra shop
+    expect(paid[0]!.account.userId).toBe(driver.id);
+    expect(await db.notification.count({ where: { userId: driver.id, type: "DELIVERY_BONUS" } })).toBe(1);
+  });
+
+  it("no bonus when the admin sets it to 0", async () => {
+    await db.platformSettingVersion.create({ data: { key: "stars.driver_multi_stop_bonus", value: { v: 0 }, effectiveFrom: past, createdById: "test" } });
+    invalidateSettingsCache();
+    const [a, b] = await carryBoth();
+    await deliver(driver, a, { feeCollected: true });
+    await deliver(driver, b, { feeCollected: true });
+    expect(await bonuses()).toHaveLength(0);
+  });
+});
+
 describe("order chat", () => {
   it("customer and shop talk; nobody else can read or write; unread counts and read marks follow", async () => {
     const [a] = await twoShopOrder();
@@ -153,6 +194,8 @@ describe("live tracking", () => {
 
     const seen = await getTracking(customer, a);
     expect(seen.driver).toMatchObject({ lat: 29.98, lng: 31.27, accuracyM: 12 });
+    expect(seen.eta).not.toBeNull();
+    expect(seen.eta!.toMinutes).toBeGreaterThan(seen.eta!.fromMinutes);
     expect(seen.shop).toMatchObject({ lat: 29.97, lng: 31.26, name: "مطعم أ" });
     expect(seen.destination).toEqual({ lat: 29.96, lng: 31.25 });
     expect((await getTracking(ownerA, a)).driver).not.toBeNull();
@@ -164,6 +207,7 @@ describe("live tracking", () => {
     expect((await pickUp(driver, a)).ok).toBe(true);
     expect((await deliver(driver, a, { feeCollected: true })).ok).toBe(true);
     expect((await getTracking(customer, a)).driver).toBeNull(); // delivered: no more live position
+    expect((await getTracking(customer, a)).eta).toBeNull();
     expect(await shareLocation(driver, { lat: 29.99, lng: 31.28 })).toEqual({ ok: true, sharing: false });
     expect(await db.driverLocation.count()).toBe(0);
   });

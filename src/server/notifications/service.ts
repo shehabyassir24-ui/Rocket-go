@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
+import { after } from "next/server";
 
 export interface NewNotification {
   userId: string;
@@ -20,6 +21,19 @@ export async function notifyInTx(tx: Prisma.TransactionClient, ...items: NewNoti
     data: items.map((n) => ({ userId: n.userId, type: n.type, title: n.title, body: n.body, dedupeKey: n.dedupeKey, ...(n.data !== undefined ? { data: n.data } : {}) })),
     skipDuplicates: true,
   });
+  schedulePush(items.map((n) => n.dedupeKey));
+}
+
+/** After the response is sent (so after the transaction committed), push the new notifications to the user's phones. */
+function schedulePush(keys: string[]): void {
+  try {
+    after(async () => {
+      const { pushNotifications } = await import("@/server/push/service");
+      await pushNotifications(keys);
+    });
+  } catch {
+    // Outside a request (scripts, tests): no push; the notification is still in the in-app list.
+  }
 }
 
 const select = { id: true, type: true, title: true, body: true, data: true, readAt: true, createdAt: true } satisfies Prisma.NotificationSelect;

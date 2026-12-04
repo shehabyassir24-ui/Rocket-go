@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Notice } from "@/components/ui/states";
 import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
 import type { FormState } from "@/lib/form-state";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { formatEgp } from "@/lib/money";
@@ -21,6 +22,8 @@ export interface BoardRow {
   createdAt: string;
   /** Shops of this customer order, one driver for all of them. */
   stops: { shop: string; shopAddress: string | null; ready: boolean }[];
+  /** Extra stars for carrying every shop of a multi-shop order. */
+  bonusStars?: number;
 }
 
 const idle: FormState = {};
@@ -36,6 +39,11 @@ function BoardCard({ row }: { row: BoardRow }) {
       {row.stops.length > 1 ? (
         <div className="flex flex-col gap-1.5 rounded-control bg-brand-soft p-3 text-sm">
           <p className="font-bold">رحلة واحدة من {formatNumber(row.stops.length)} محلات لنفس العميل</p>
+          {row.bonusStars ? (
+            <p className="flex items-center gap-1.5 font-semibold text-accent-deep">
+              <Icon name="star" className="size-4" /> مكافأة <span className="num">{formatNumber(row.bonusStars)}</span> نجمة بعد تسليم الكل
+            </p>
+          ) : null}
           <ol className="flex flex-col gap-1">
             {row.stops.map((s, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2">

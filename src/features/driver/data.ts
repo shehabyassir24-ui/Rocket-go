@@ -1,4 +1,5 @@
 import "server-only";
+import { multiStopBonusPerShop } from "@/server/orders/multi-stop-bonus";
 import type { SessionUser } from "@/server/auth/session";
 import { listMyDeliveries } from "@/server/orders/delivery";
 import { listBoard } from "@/server/orders/driver-board";
@@ -108,5 +109,8 @@ export async function loadDriverNotifications(user: U): Promise<Loaded<Notificat
 
 /** The open board: accepted and paid orders still without a driver. Customer details are not part of it. */
 export async function loadBoard(user: U): Promise<Loaded<BoardRow[]>> {
-  return load(async () => (await listBoard(user)).map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })));
+  return load(async () => {
+    const perShop = await multiStopBonusPerShop();
+    return (await listBoard(user)).map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), bonusStars: r.stops.length > 1 ? (r.stops.length - 1) * perShop : 0 }));
+  });
 }

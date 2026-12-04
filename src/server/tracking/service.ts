@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
+import type { Eta } from "@/lib/eta";
+import { etaForOrders } from "@/server/tracking/eta";
 
 /**
  * Live position of the driver carrying an order. The driver's phone sends its position while the driver holds at
@@ -47,6 +49,8 @@ export interface Tracking {
   driver: (Point & { name: string; updatedAt: string; accuracyM: number | null }) | null;
   shop: (Point & { name: string }) | null;
   destination: Point | null;
+  /** Expected arrival window, in minutes from now. */
+  eta: Eta | null;
 }
 
 function point(lat: number | null | undefined, lng: number | null | undefined): Point | null {
@@ -79,5 +83,6 @@ export async function getTracking(actor: Actor, orderId: string): Promise<Tracki
     driver: live && loc ? { lat: loc.lat, lng: loc.lng, accuracyM: loc.accuracyM, updatedAt: loc.updatedAt.toISOString(), name: order.delivery!.driver!.user.name } : null,
     shop: point(order.merchant.lat, order.merchant.lng) ? { ...point(order.merchant.lat, order.merchant.lng)!, name: order.merchant.name } : null,
     destination: isCustomer || accepted ? point(snap?.lat, snap?.lng) : null,
+    eta: (await etaForOrders([orderId])).get(orderId) ?? null,
   };
 }

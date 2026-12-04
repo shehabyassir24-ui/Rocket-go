@@ -1,3 +1,4 @@
+import { formatEta } from "@/lib/eta";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -79,6 +80,16 @@ function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; met
           {s.refundStatus !== "NONE" ? <StatusBadge status={REFUND_STATUS[s.refundStatus]} /> : null}
         </div>
       </div>
+
+      {s.eta ? (
+        <div className="flex items-center gap-3 rounded-control bg-brand-soft px-4 py-3">
+          <Icon name="clock" className="size-5 shrink-0 text-accent-deep" />
+          <p className="text-sm">
+            متوقع يوصلك خلال <b className="num">{formatEta(s.eta)}</b>
+            <span className="block text-xs text-ink-muted">تقدير حسب وقت تجهيز المحل والمسافة ومكان السائق</span>
+          </p>
+        </div>
+      ) : null}
 
       <ul className="flex flex-col gap-1.5 text-sm">
         {s.items.map((i) => (

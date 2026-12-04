@@ -16,6 +16,7 @@ const COLUMNS: { title: string; links: (signedIn: boolean) => FooterLink[] }[] =
   {
     title: "انضم إلينا",
     links: () => [
+      { href: "/for-merchants", label: "لأصحاب المحلات: بيع من غير عمولة" },
       { href: "/register?role=merchant", label: "سجّل نشاطك كتاجر" },
       { href: "/register?role=driver", label: "اشتغل معانا كسائق" },
     ],

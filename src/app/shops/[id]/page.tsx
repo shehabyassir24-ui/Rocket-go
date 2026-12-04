@@ -12,6 +12,12 @@ import { loadBusinessTypes, loadCategories, loadShopPage } from "@/features/publ
 import { OrderInWords } from "@/features/public/order-in-words";
 import { ProductRow } from "@/features/public/product-row";
 import type { ShopReviewsView } from "@/features/public/types";
+import { FavoriteButton } from "@/features/growth/favorite-button";
+import { ShareButton } from "@/features/growth/share-tools";
+import { whatsappShareUrl } from "@/features/growth/share-url";
+import { getEnv } from "@/lib/env";
+import { getCurrentSession } from "@/server/auth/session";
+import { isFavoriteShop } from "@/server/favorites/service";
 
 /** Each shop appears in search results and link previews under its own name, description and picture. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -104,6 +110,11 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
     return s ? `${base}?${s}` : base;
   };
   const whatsapp = contact.social.whatsapp;
+  const session = await getCurrentSession();
+  const isCustomerOrGuest = !session || session.user.role === "CUSTOMER";
+  const favorite = session?.user.role === "CUSTOMER" ? await isFavoriteShop(session.user.id, shop.id) : false;
+  const shopUrl = `${getEnv().APP_URL.replace(/\/$/, "")}/shops/${shop.id}`;
+  const shareText = `جرّب تطلب من ${shop.name} على Rocket، والطلب بيوصلك لحد البيت 🚀`;
   const SOCIAL = [["facebook", "فيسبوك", "externalLink"], ["instagram", "إنستجرام", "externalLink"], ["tiktok", "تيك توك", "externalLink"], ["website", "الموقع", "externalLink"]] as const;
 
   return (
@@ -141,6 +152,13 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
               {shop.prepMinutes ? <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="size-4" />التجهيز حوالي <span className="num">{formatNumber(shop.prepMinutes)}</span> دقيقة</span> : null}
             </div>
             {shop.description ? <p className="max-w-2xl whitespace-pre-line leading-relaxed text-silver">{shop.description}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {isCustomerOrGuest ? <FavoriteButton merchantId={shop.id} favorite={favorite} className={pill} /> : null}
+              <ShareButton title={shop.name} text={shareText} url={shopUrl} className={pill} label="شارك المحل" />
+              <a href={whatsappShareUrl(`${shareText}\n${shopUrl}`)} target="_blank" rel="noopener noreferrer" className={pill}>
+                <Icon name="messageCircle" className="size-4 text-accent" />ابعته على واتساب
+              </a>
+            </div>
             {contact.phones.length > 0 || Object.keys(contact.social).length > 0 ? (
               <ul className="flex flex-wrap gap-2" aria-label="التواصل مع النشاط">
                 {whatsapp ? <ContactLink href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`} icon="messageCircle" label="ابدأ محادثة مع النشاط" external /> : null}

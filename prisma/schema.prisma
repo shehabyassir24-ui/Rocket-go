@@ -105,6 +105,7 @@ enum StarReason {
   POINTS_REDEEMED
   POINTS_RETURNED
   REWARD_COMPENSATION
+  REFERRAL_BONUS
 }
 
 // ───────────── Users, auth, permissions ─────────────
@@ -128,6 +129,8 @@ model User {
   consentVersion    String?
   consentAcceptedAt DateTime?
   signupNonceHash   String? // SHA-256 of the secret that binds phone verification to the browser that submitted the sign-up form
+  referralCode      String?    @unique // the customer's own invite code, made the first time they open the invite page
+  referredById      String? // who invited this customer (set once at sign-up from a valid invite code)
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
@@ -145,6 +148,11 @@ model User {
   pushSubscriptions PushSubscription[]
   orderMessages OrderMessage[]      @relation("OrderMessageSender")
   suggestions   Suggestion[]        @relation("SuggestionAuthor")
+  referredBy    User?               @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals     User[]              @relation("Referrals")
+  favoriteShops FavoriteShop[]
+
+  @@index([referredById])
 }
 
 model OtpCode {
@@ -230,6 +238,7 @@ model Merchant {
   offers              Offer[]
   settlements         CommissionSettlement[]
   reviews             ShopReview[]
+  favoritedBy         FavoriteShop[]
 
   @@index([status])
 }
@@ -1144,4 +1153,18 @@ model SuggestionVote {
   suggestion Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
 
   @@id([suggestionId, userId])
+}
+
+// A customer's saved shops ("المفضلة"), for one-tap access from the account.
+model FavoriteShop {
+  userId     String
+  merchantId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@id([userId, merchantId])
+  @@index([userId, createdAt])
+  @@index([merchantId])
 }

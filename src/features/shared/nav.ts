@@ -24,11 +24,12 @@ export function customerNav(base = "/account"): { groups: NavGroup[]; mobile: Na
       { items: [home, orders] },
       {
         title: "النقاط والمكافآت",
-        items: [stars, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
+        items: [stars, { href: `${base}/invite`, label: "ادعي صاحبك واكسب", icon: "users" }, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
       },
       {
         title: "حسابي",
         items: [
+          { href: `${base}/favorites`, label: "المفضلة", icon: "heart" },
           { href: `${base}/addresses`, label: "العناوين", icon: "pin" },
           notifications,
           { href: `${base}/suggestions`, label: "الاقتراحات", icon: "messageCircle" },

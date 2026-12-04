@@ -49,6 +49,16 @@ export const SETTING_DEFINITIONS = {
     label: "نقاط الخصم على المنتجات",
     group: "points", unit: "نقطة", min: 1, max: 1000, default: 100,
   },
+  "points.referral_bonus": {
+    label: "نقاط «ادعي صاحبك» لكل طرف",
+    help: "بيكسبها العميل اللي دعا وصاحبه الجديد مع أول طلب يوصل لصاحبه. 0 = البرنامج متوقف.",
+    group: "points", unit: "نقطة", min: 0, max: 500, default: 20,
+  },
+  "points.referral_max_per_month": {
+    label: "أقصى عدد دعوات بمكافأة للعميل في الشهر",
+    help: "يمنع استغلال البرنامج بحسابات وهمية.",
+    group: "points", unit: "دعوة", min: 0, max: 100, default: 10,
+  },
   "points.discount_egp": {
     label: "قيمة خصم النقاط",
     group: "points", unit: "جنيه", min: 1, max: 500, default: 25,

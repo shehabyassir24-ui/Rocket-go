@@ -17,7 +17,7 @@ export async function loadBusinessTypes(): Promise<BusinessTypeOption[]> {
   return rows.map((r) => ({ code: r.code, nameAr: r.nameAr }));
 }
 
-export async function loadShops(filter: { q?: string; businessType?: string } = {}): Promise<ShopSummary[]> {
+export async function loadShops(filter: { q?: string; businessType?: string; ids?: string[] } = {}): Promise<ShopSummary[]> {
   const shops = await listPublicMerchants(filter);
   const ratings = await getRatingSummaries(shops.map((s) => s.id));
   return shops.map((s) => ({ ...s, rating: ratings.get(s.id) ?? null }));

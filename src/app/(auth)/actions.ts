@@ -8,7 +8,8 @@ import { normalizeEmail } from "@/lib/auth/email";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import { db } from "@/lib/db";
 import { checkPasswordStrength, type PasswordProblem } from "@/lib/auth/password";
-import { authenticate, completePhoneVerification, registerAccount, resendSignupCode } from "@/server/auth/auth-service";
+import { authenticate, completeEmailActivation, registerAccount, resendActivationCode } from "@/server/auth/auth-service";
+import { generateSignupNonce } from "@/lib/auth/tokens";
 import {
   clearPendingPhone,
   createSession,
@@ -52,11 +53,15 @@ function homeFor(role: string): string {
 // ───────────── Register ─────────────
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, "اكتب اسمك (حرفان على الأقل).").max(80, "الاسم طويل جداً."),
+  firstName: z.string().trim().min(1, "اكتب اسمك الأول.").max(40, "الاسم طويل جداً."),
+  lastName: z.string().trim().min(1, "اكتب اسمك الثاني.").max(40, "الاسم طويل جداً."),
   phone: z.string().max(30),
+  email: z.string().trim().max(254),
   password: z.string().max(200),
+  confirmPassword: z.string().max(200),
   role: z.enum(["CUSTOMER", "MERCHANT"], { message: "اختر نوع الحساب." }),
-  consent: z.literal("on", { message: "يجب الموافقة على سياسة الخصوصية للمتابعة." }),
+  consent: z.literal("on", { message: "يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة." }),
+  referralCode: z.string().max(20).optional(),
 });
 
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -64,26 +69,32 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    return { fieldErrors };
+    return { fieldErrors, error: "راجع البيانات المكتوبة باللون الأحمر." };
   }
+  const d = parsed.data;
+  const name = `${d.firstName} ${d.lastName}`.replace(/\s+/g, " ").trim();
+  if (name.length < 2) return { fieldErrors: { firstName: "اكتب اسمك (حرفان على الأقل)." } };
 
-  const phone = normalizeEgyptPhone(parsed.data.phone);
+  const phone = normalizeEgyptPhone(d.phone);
   if (!phone) return { fieldErrors: { phone: "اكتب رقم موبايل مصري صحيح (مثال: 01012345678)." } };
+  const email = normalizeEmail(d.email);
+  if (!email) return { fieldErrors: { email: "اكتب بريد إلكتروني صحيح (مثال: name@gmail.com)." } };
 
-  const problem = checkPasswordStrength(parsed.data.password, phone);
+  const problem = checkPasswordStrength(d.password, phone);
   if (problem) return { fieldErrors: { password: passwordMessages[problem] } };
+  if (d.password !== d.confirmPassword) return { fieldErrors: { confirmPassword: "كلمتا المرور غير متطابقتين." } };
 
   const result = await registerAccount(
-    { name: parsed.data.name, phone, password: parsed.data.password, role: parsed.data.role },
+    { name, phone, email, password: d.password, role: d.role, ...(d.referralCode ? { referralCode: d.referralCode } : {}) },
     await getClientIp(),
   );
-  if (!result.ok) return { error: result.error === "RATE_LIMITED" ? RATE_LIMITED : "تعذر إرسال رمز التحقق. حاول لاحقاً." };
+  if (!result.ok) return { error: result.error === "RATE_LIMITED" ? RATE_LIMITED : "تعذر إرسال رمز التفعيل لبريدك. حاول لاحقاً." };
 
-  await setPendingSignup(phone, result.nonce);
+  await setPendingSignup(phone, generateSignupNonce());
   redirect("/verify");
 }
 
-// ───────────── Verify phone ─────────────
+// ───────────── Activate account (code sent to the email) ─────────────
 
 export async function verifyAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const pending = await getPendingSignup();
@@ -93,7 +104,7 @@ export async function verifyAction(_prev: FormState, formData: FormData): Promis
   if (!/^\d{6}$/.test(code)) return { fieldErrors: { code: "اكتب الرمز المكوّن من 6 أرقام." } };
 
   const ip = await getClientIp();
-  const result = await completePhoneVerification(pending.phone, code, pending.nonce, ip);
+  const result = await completeEmailActivation(pending.phone, code, ip);
   if (!result.ok) {
     if (result.error === "RATE_LIMITED") return { error: RATE_LIMITED };
     if (result.error === "SUSPENDED") return { error: "هذا الحساب موقوف. تواصل مع الدعم." };
@@ -108,10 +119,10 @@ export async function verifyAction(_prev: FormState, formData: FormData): Promis
 export async function resendCodeAction(_prev: FormState, _formData: FormData): Promise<FormState> {
   const pending = await getPendingSignup();
   if (!pending) redirect("/register");
-  const result = await resendSignupCode(pending.phone, pending.nonce, await getClientIp());
+  const result = await resendActivationCode(pending.phone, await getClientIp());
   if (!result.ok && result.reason === "RATE_LIMITED") return { error: RATE_LIMITED };
   // Same neutral message even when the cooldown suppressed sending.
-  return { message: "إذا كان الرقم صحيحاً سيصلك رمز جديد خلال لحظات." };
+  return { message: "لو البيانات صحيحة هيوصلك رمز جديد على بريدك خلال لحظات (راجع البريد غير المرغوب كمان)." };
 }
 
 // ───────────── Login / logout ─────────────

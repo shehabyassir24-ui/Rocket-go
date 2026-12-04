@@ -51,6 +51,7 @@ export async function removeSubscription(actor: Actor, endpoint: string): Promis
 
 /** Where tapping the notification should open. */
 export function targetUrl(role: Role, type: string, ids: { orderId?: string; parentOrderId?: string | null }): string {
+  if (type === "SUGGESTION_UPDATED" && (role === "CUSTOMER" || role === "MERCHANT")) return role === "CUSTOMER" ? "/account/suggestions" : "/merchant/suggestions";
   if (role === "CUSTOMER") return ids.parentOrderId ? `/account/orders/${ids.parentOrderId}` : "/account/notifications";
   if (role === "MERCHANT") return ids.orderId ? `/merchant/orders/${ids.orderId}` : "/merchant/notifications";
   if (role === "DRIVER") return type.startsWith("DELIVERY_") || ids.orderId ? "/driver/tasks" : "/driver";

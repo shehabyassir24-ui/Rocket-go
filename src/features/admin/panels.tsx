@@ -95,19 +95,19 @@ function PlanForm({ plan }: { plan: PackageAdminRow }) {
   );
 }
 
-export interface MembershipPlanAdminRow { code: string; name: string; priceCents: number; tier: string; isActive: boolean }
+export interface MembershipPlanAdminRow { code: string; name: string; priceCents: number; tier: string; isActive: boolean; durationDays: number }
 
 function MembershipPlanForm({ plan }: { plan: MembershipPlanAdminRow }) {
   const [state, action, pending] = useActionState(updateMembershipPlanAction, idle);
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-bold">{plan.name} <span className="text-xs font-normal text-ink-muted">(اشتراك محل شهري)</span></h3>
+        <h3 className="font-bold">{plan.name} <span className="text-xs font-normal text-ink-muted">({plan.durationDays >= 365 ? "اشتراك محل سنوي" : "اشتراك محل شهري"})</span></h3>
         <Badge tone={plan.isActive ? "success" : "neutral"}>{plan.isActive ? "معروض" : "غير معروض"}</Badge>
       </div>
       <form action={action} className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="code" value={plan.code} />
-        <Field label="السعر الشهري (جنيه)" name="priceEgp" type="number" min={1} step="1" defaultValue={plan.priceCents / 100} required />
+        <Field label={plan.durationDays >= 365 ? "السعر السنوي (جنيه)" : "السعر الشهري (جنيه)"} name="priceEgp" type="number" min={1} step="1" defaultValue={plan.priceCents / 100} required />
         <label className="flex items-center gap-2 pb-2 text-sm font-semibold"><input type="checkbox" name="isActive" defaultChecked={plan.isActive} /> معروض للتجار</label>
         <Button type="submit" loading={pending}>حفظ</Button>
         <Feedback state={state} />

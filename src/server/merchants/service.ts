@@ -40,7 +40,7 @@ export async function saveOwnMerchant(
   actor: Actor,
   raw: Parameters<typeof validateMerchantInput>[0],
   hoursRaw: unknown | null,
-  contactRaw: ({ phones?: string } & Partial<Record<SocialKey, string>>) | null = null,
+  contactRaw: ({ phones?: string; payVodafoneCash?: string; payInstapay?: string } & Partial<Record<SocialKey, string>>) | null = null,
 ): Promise<SaveMerchantResult> {
   if (actor.role !== "MERCHANT") throw new AuthorizationError();
   const parsed = validateMerchantInput(raw);
@@ -73,7 +73,12 @@ export async function saveOwnMerchant(
       lng: input.lng,
       ...(hoursRaw !== null ? { openingHours: hours as unknown as Prisma.InputJsonValue } : {}),
       ...(contact?.ok
-        ? { contactPhones: contact.value.contactPhones, socialLinks: contact.value.socialLinks ? (contact.value.socialLinks as Prisma.InputJsonValue) : Prisma.DbNull }
+        ? {
+            contactPhones: contact.value.contactPhones,
+            socialLinks: contact.value.socialLinks ? (contact.value.socialLinks as Prisma.InputJsonValue) : Prisma.DbNull,
+            ...(contact.value.payVodafoneCash !== undefined ? { payVodafoneCash: contact.value.payVodafoneCash } : {}),
+            ...(contact.value.payInstapay !== undefined ? { payInstapay: contact.value.payInstapay } : {}),
+          }
         : {}),
     };
 
@@ -91,7 +96,7 @@ export async function saveOwnMerchant(
         action: "MERCHANT_PROFILE_UPDATED",
         entityType: "Merchant",
         entityId: existing.id,
-        before: { name: existing.name, businessType: existing.businessType, description: existing.description, contactPhones: existing.contactPhones, socialLinks: existing.socialLinks },
+        before: { name: existing.name, businessType: existing.businessType, description: existing.description, contactPhones: existing.contactPhones, socialLinks: existing.socialLinks, payVodafoneCash: existing.payVodafoneCash, payInstapay: existing.payInstapay },
         after: { name: input.name, businessType: input.businessType, description: input.description, ...(contact?.ok ? contact.value : {}) },
       },
       tx,
@@ -204,6 +209,6 @@ export async function listMerchantsForAdmin(actor: Actor, status?: MerchantStatu
     where: status ? { status } : {},
     orderBy: [{ createdAt: "desc" }],
     take: 100,
-    include: { owner: { select: { name: true, phone: true } }, businessTypeRef: { select: { nameAr: true } } },
+    include: { owner: { select: { name: true, phone: true } }, businessTypeRef: { select: { nameAr: true } }, membership: { select: { expiresAt: true, plan: { select: { code: true, nameAr: true } } } } },
   });
 }

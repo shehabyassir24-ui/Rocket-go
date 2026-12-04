@@ -17,7 +17,7 @@ export default async function Page() {
     <>
       <PageHeader title="الاشتراكات والأسعار" description="اشتراكات المحلات الشهرية، وباقات شحن رصيد التجار." />
       <div className="flex flex-col gap-8">
-        <MembershipPlansAdminPanel rows={memberships.map((m) => ({ code: m.code, name: m.nameAr, priceCents: m.priceCents, tier: m.tier, isActive: m.isActive }))} canEdit={canEdit} />
+        <MembershipPlansAdminPanel rows={memberships.map((m) => ({ code: m.code, name: m.nameAr, priceCents: m.priceCents, tier: m.tier, isActive: m.isActive, durationDays: m.durationDays }))} canEdit={canEdit} />
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-bold">باقات شحن الرصيد</h2>
           {result.status === "ready" ? <PackagesAdminPanel rows={result.data.filter((p) => p.audience === "MERCHANT")} canEdit={canEdit} /> : <ResultState result={result} />}

@@ -16,6 +16,8 @@ export interface PayMethod {
   code: string;
   label: string;
   receiverNumber: string | null;
+  /** True when the number is the shop's own (from its profile), not the platform's. */
+  ownedByShop?: boolean;
 }
 
 const idle: FormState = {};
@@ -40,7 +42,13 @@ export function PayForm({ orderId, merchantName, amountCents, methods }: { order
         ))}
       </fieldset>
       <p className="rounded-control bg-canvas p-3 text-sm">
-        حوّل <strong className="num">{formatEgp(amountCents)}</strong> للنشاط عبر {chosen?.label ?? "الوسيلة المختارة"}. بيانات استلام النشاط تظهر في صفحته؛ لا تحوّل لرقم غير معلَن.
+        حوّل <strong className="num">{formatEgp(amountCents)}</strong> {chosen?.ownedByShop ? `لـ ${merchantName}` : "للنشاط"} عبر {chosen?.label ?? "الوسيلة المختارة"}
+        {chosen?.receiverNumber ? (
+          <>
+            {" "}على: <strong className="ltr-isolate num select-all">{chosen.receiverNumber.replace(/^\+20/, "0")}</strong>
+          </>
+        ) : null}
+        . متحوّلش لأي رقم غير الرقم اللي ظاهر هنا.
       </p>
       <Field label="رقم عملية التحويل" name="referenceNo" dir="ltr" required error={errors.referenceNo} />
       <FileUpload label="صورة إيصال هذا النشاط" name="receipt" required error={errors.receipt} />

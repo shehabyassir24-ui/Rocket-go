@@ -169,7 +169,7 @@ describe("membership catalog", () => {
     const r = await buy(actor, "premium");
     if (!r.ok) throw new Error("setup");
     expect((await updateMembershipPlan(admin, "premium", { priceCents: 7000 })).ok).toBe(true);
-    expect((await db.membershipPurchase.findUniqueOrThrow({ where: { id: r.purchaseId } })).priceCentsSnap).toBe(20000);
+    expect((await db.membershipPurchase.findUniqueOrThrow({ where: { id: r.purchaseId } })).priceCentsSnap).toBe(19800);
     expect(await updateMembershipPlan(admin, "premium", { priceCents: 0 })).toEqual({ ok: false, error: "INVALID_REQUEST" });
     await expect(updateMembershipPlan(supportOnly, "premium", { priceCents: 7000 })).rejects.toBeInstanceOf(AuthorizationError);
     expect(await db.auditLog.count({ where: { action: "MEMBERSHIP_PLAN_UPDATED" } })).toBe(1);

@@ -11,7 +11,7 @@ import {
 
 describe("agreed defaults", () => {
   it("subscription model: a small fee per order from the shop only, no daily charge", () => {
-    expect(SETTING_DEFINITIONS["orders.merchant_fee_per_order"].default).toBe(2);
+    expect(SETTING_DEFINITIONS["orders.merchant_fee_per_order"].default).toBe(3);
     expect(SETTING_DEFINITIONS["stars.min_balance_merchant"].default).toBe(5);
     expect(SETTING_DEFINITIONS["stars.daily_charge_amount"].default).toBe(0);
   });

@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePermission } from "@/server/auth/guards";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
-import { reviewMerchant, setMerchantTier } from "@/server/merchants/service";
+import { reviewMerchant } from "@/server/merchants/service";
+import { setMembershipByAdmin } from "@/server/memberships/service";
 
 const reviewSchema = z.object({
   merchantId: z.string().min(1).max(64),
@@ -13,10 +14,10 @@ const reviewSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
-const tierSchema = z.object({
+const membershipSchema = z.object({
   merchantId: z.string().min(1).max(64),
-  tier: z.enum(["REGULAR", "BUSINESS"]),
-  reason: z.string().trim().min(3).max(300),
+  planCode: z.string().min(1).max(40),
+  days: z.coerce.number().int().min(0).max(3660),
 });
 
 function back(notice: string): never {
@@ -39,12 +40,14 @@ export async function reviewMerchantAction(formData: FormData): Promise<void> {
   back("done");
 }
 
-export async function setTierAction(formData: FormData): Promise<void> {
+/** The admin sets the shop's subscription (plan and length). 0 days ends it now and hides the shop. */
+export async function setMembershipAction(formData: FormData): Promise<void> {
   const { user } = await requirePermission("merchants.review");
-  const parsed = tierSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) back("reason");
+  const parsed = membershipSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back("invalid");
   try {
-    await setMerchantTier(user, parsed.data.merchantId, parsed.data.tier, parsed.data.reason);
+    const r = await setMembershipByAdmin(user, parsed.data.merchantId, parsed.data.planCode, parsed.data.days);
+    if (!r.ok) back("invalid");
   } catch (error) {
     if (error instanceof AuthorizationError) back("forbidden");
     if (error instanceof NotFoundError) back("missing");

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { hasPermission } from "@/lib/auth/permissions";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import { requirePermission } from "@/server/auth/guards";
-import { setUserStatusAction } from "./actions";
+import { deleteUserAction, setUserStatusAction } from "./actions";
 
 export const metadata: Metadata = { title: "المستخدمون" };
 
@@ -19,6 +19,8 @@ const notices: Record<string, string> = {
   invalid: "البيانات غير مكتملة. اكتب سبباً واضحاً.",
   forbidden: "ليست لديك صلاحية لهذا الإجراء.",
   missing: "المستخدم غير موجود.",
+  deleted: "تم حذف الحساب ومسح بياناته الشخصية. طلباته القديمة محفوظة باسم «حساب محذوف».",
+  confirm: "للحذف اكتب السبب واكتب كلمة «حذف» في خانة التأكيد.",
 };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; notice?: string }> }) {
@@ -30,7 +32,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const filters: Prisma.UserWhereInput[] = [{ name: { contains: (q ?? "").slice(0, 80), mode: "insensitive" } }];
   if (phone) filters.push({ phone });
   const users = await db.user.findMany({
-    where: q ? { OR: filters } : {},
+    where: q ? { deletedAt: null, OR: filters } : { deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: { id: true, name: true, phone: true, role: true, status: true, isSuperAdmin: true },
@@ -68,6 +70,18 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   {u.status === "SUSPENDED" ? "إعادة التفعيل" : "إيقاف الحساب"}
                 </Button>
               </form>
+            ) : null}
+            {canManage && !u.isSuperAdmin && u.id !== actor.user.id ? (
+              <details className="text-sm">
+                <summary className="cursor-pointer font-semibold text-danger-ink">حذف الحساب نهائياً</summary>
+                <form action={deleteUserAction} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="userId" value={u.id} />
+                  <input name="reason" required minLength={3} maxLength={300} placeholder="سبب الحذف" className="h-10 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-sm" />
+                  <input name="confirm" required placeholder="اكتب: حذف" aria-label="تأكيد الحذف" className="h-10 w-28 rounded-control border border-line bg-surface px-3 text-sm" />
+                  <Button type="submit" size="sm" variant="danger">حذف</Button>
+                </form>
+                <p className="mt-1 text-xs text-ink-muted">بيتمسح الاسم والرقم والإيميل وبيتقفل الدخول. لو تاجر محله بيتوقف. الحذف مش بيترجع.</p>
+              </details>
             ) : null}
           </Card>
         ))}

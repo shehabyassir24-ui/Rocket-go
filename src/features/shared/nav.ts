@@ -101,6 +101,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
         title: "التشغيل",
         items: [
           { href: `${base}/users`, label: "المستخدمون", icon: "users", permission: "users.view" },
+          { href: `${base}/drivers`, label: "السائقين", icon: "truck", permission: "users.view" },
           merchants,
           { href: `${base}/businesses`, label: "الأنشطة", icon: "layers", permission: "catalog.manage" },
           { href: `${base}/products`, label: "منتجات الأنشطة", icon: "box", permission: "catalog.manage" },

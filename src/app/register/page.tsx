@@ -29,15 +29,15 @@ const ROLES: Record<Role, { tab: string; tag: string; title: string; text: strin
     text: "سجّل حسابك، ثم أضف بيانات نشاطك ومنتجاتك. نراجع النشاط قبل ظهوره للعملاء.",
     need: ["إيميل شغّال (يصله رمز تفعيل الحساب)", "رقم موبايل مصري", "بيانات نشاطك: الاسم والنوع والعنوان (تضيفها بعد التفعيل)", "صور ووصف لمنتجاتك"],
     steps: ["فعّل حسابك بالرمز المرسل إلى إيميلك", "أضف بيانات نشاطك، ويراجعها فريق Rocket ويمكنك تعديلها حتى الاعتماد", "أضف منتجاتك، وبعد الاعتماد يظهر نشاطك للعملاء وتستقبل طلباتك"],
-    note: "من غير عمولة على مبيعاتك: أول شهر مجاناً، وبعده اشتراك شهري 100 جنيه (أو 200 للباقة المميزة) ورسوم بسيطة على كل طلب.",
+    note: "من غير عمولة على مبيعاتك: أول شهر مجاناً، وبعده اشتراك شهري 99 جنيه (أو 198 للباقة المميزة، وفيه اشتراك سنوي بشهرين هدية) ورسوم بسيطة على كل طلب.",
   },
   DRIVER: {
     tab: "سائق",
     tag: "للسائقين",
     title: "اشتغل بمواعيدك",
-    text: "سجّل حسابك، واختر من الطلبات المتاحة، وتابع توصيلاتك من لوحة السائق.",
-    need: ["إيميل شغّال (يصله رمز تفعيل الحساب)", "رقم موبايل مصري", "كلمة مرور قوية"],
-    steps: ["فعّل حسابك بالرمز المرسل إلى إيميلك", "افتح لوحة السائق واختر من الطلبات المتاحة", "وصّل الطلب إلى العميل وتابع سجل توصيلاتك"],
+    text: "حسابات السائقين بتعملها إدارة Rocket بنفسها بعد ما تتعرف عليك، عشان أمان العملاء والطلبات.",
+    need: ["رقم موبايل مصري", "بطاقة شخصية سارية", "مركبة: موتوسيكل أو توكتوك أو تروسيكل أو ربع نقل أو نص نقل", "رخصة سارية للمركبة"],
+    steps: ["ابعتلنا رسالة على صفحتنا أو كلمنا بالبيانات دي", "الإدارة بتراجع بياناتك وبتعملك الحساب وتديك كلمة المرور", "ادخل لوحة السائق واستلم الطلبات القريبة منك"],
   },
 };
 
@@ -90,8 +90,16 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
 
       <main className="mx-auto grid w-full max-w-page gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="reg-title" className="rounded-sheet border border-line bg-surface p-5 shadow-card sm:p-8">
-          <h2 id="reg-title" className="mb-5 text-xl font-bold">سجّل حسابك</h2>
-          <RegisterForm role={role} siteKey={siteKey} nonce={nonce} />
+          <h2 id="reg-title" className="mb-5 text-xl font-bold">{role === "DRIVER" ? "عاوز تشتغل معانا كسائق؟" : "سجّل حسابك"}</h2>
+          {role === "DRIVER" ? (
+            <div className="flex flex-col gap-3 text-sm leading-7">
+              <p>التسجيل كسائق مش بيتم من الموقع. ابعتلنا اسمك ورقمك ونوع مركبتك ومنطقتك، وفريق Rocket هيكلمك ويعملك الحساب.</p>
+              <p className="text-ink-muted">لو الإدارة عملتلك حساب بالفعل، ادخل من «تسجيل الدخول» برقمك وكلمة المرور اللي اتبعتتلك.</p>
+              <Link href="/login" className="w-fit rounded-control bg-navy-900 px-4 py-2 font-semibold text-white">تسجيل الدخول</Link>
+            </div>
+          ) : (
+            <RegisterForm role={role} siteKey={siteKey} nonce={nonce} />
+          )}
         </section>
 
         <aside className="flex flex-col gap-4">

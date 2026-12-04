@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getClientIp } from "@/lib/client-ip";
 import { requirePermission } from "@/server/auth/guards";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
-import { setUserStatus } from "@/server/users/service";
+import { deleteUserAccount, setUserStatus } from "@/server/users/service";
 
 const schema = z.object({
   userId: z.string().min(1).max(64),
@@ -24,6 +24,29 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
   let notice = "done";
   try {
     await setUserStatus(actor, parsed.data.userId, parsed.data.next, parsed.data.reason, await getClientIp());
+  } catch (error) {
+    if (error instanceof AuthorizationError) notice = "forbidden";
+    else if (error instanceof NotFoundError) notice = "missing";
+    else throw error;
+  }
+  revalidatePath("/admin/users");
+  redirect(`/admin/users?notice=${notice}`);
+}
+
+const deleteSchema = z.object({
+  userId: z.string().min(1).max(64),
+  reason: z.string().trim().min(3).max(300),
+  confirm: z.literal("حذف"),
+});
+
+/** Delete (anonymize) an account. The admin must type the word «حذف» to confirm. */
+export async function deleteUserAction(formData: FormData): Promise<void> {
+  const actor = await requirePermission("users.manage");
+  const parsed = deleteSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect("/admin/users?notice=confirm");
+  let notice = "deleted";
+  try {
+    await deleteUserAccount(actor, parsed.data.userId, parsed.data.reason, await getClientIp());
   } catch (error) {
     if (error instanceof AuthorizationError) notice = "forbidden";
     else if (error instanceof NotFoundError) notice = "missing";

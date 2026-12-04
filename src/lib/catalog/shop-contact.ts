@@ -36,12 +36,20 @@ function cleanUrl(raw: string, key: SocialKey): string | null {
   return url.href;
 }
 
-export type ShopContactInput = { contactPhones: string[]; socialLinks: SocialLinks | null };
-export type ShopContactField = "contactPhones" | SocialKey;
+export type ShopContactInput = { contactPhones: string[]; socialLinks: SocialLinks | null; payVodafoneCash?: string | null; payInstapay?: string | null };
+export type ShopContactField = "contactPhones" | SocialKey | "payVodafoneCash" | "payInstapay";
+
+/** An InstaPay receiver: an Egyptian mobile number or an InstaPay address such as name@instapay. */
+export function cleanInstapay(raw: string): string | null {
+  const phone = normalizeEgyptPhone(raw);
+  if (phone) return phone;
+  const v = toLatinDigits(raw).trim().toLowerCase();
+  return /^[a-z0-9._-]{2,40}@[a-z0-9.-]{2,20}$/.test(v) ? v : null;
+}
 export type ShopContactResult = { ok: true; value: ShopContactInput } | { ok: false; errors: Partial<Record<ShopContactField, string>> };
 
 /** `phones` is free text with one number per line or separated by commas. WhatsApp is a mobile number; the rest are links. */
-export function validateShopContact(raw: { phones?: string } & Partial<Record<SocialKey, string>>): ShopContactResult {
+export function validateShopContact(raw: { phones?: string; payVodafoneCash?: string; payInstapay?: string } & Partial<Record<SocialKey, string>>): ShopContactResult {
   const errors: Partial<Record<ShopContactField, string>> = {};
   const contactPhones: string[] = [];
   for (const part of (raw.phones ?? "").split(/[\n,،;]+/).map((x) => x.trim()).filter(Boolean)) {
@@ -68,8 +76,29 @@ export function validateShopContact(raw: { phones?: string } & Partial<Record<So
     if (!url) errors[key] = key === "website" ? "اكتب رابطاً صحيحاً يبدأ بـ https://" : "اكتب رابط الصفحة الصحيح (يبدأ بـ https:// ومن موقع المنصة نفسها).";
     else links[key] = url;
   }
+  // The shop's own receiving numbers: customers transfer each order straight to the shop.
+  let payVodafoneCash: string | null | undefined;
+  if (raw.payVodafoneCash !== undefined) {
+    const v = raw.payVodafoneCash.trim();
+    payVodafoneCash = v ? normalizeEgyptPhone(v) : null;
+    if (v && !payVodafoneCash) errors.payVodafoneCash = "اكتب رقم فودافون كاش مصري صحيح.";
+  }
+  let payInstapay: string | null | undefined;
+  if (raw.payInstapay !== undefined) {
+    const v = raw.payInstapay.trim();
+    payInstapay = v ? cleanInstapay(v) : null;
+    if (v && !payInstapay) errors.payInstapay = "اكتب رقم موبايل أو عنوان انستا باي زي name@instapay.";
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { contactPhones, socialLinks: Object.keys(links).length ? links : null } };
+  return {
+    ok: true,
+    value: {
+      contactPhones,
+      socialLinks: Object.keys(links).length ? links : null,
+      ...(payVodafoneCash !== undefined ? { payVodafoneCash } : {}),
+      ...(payInstapay !== undefined ? { payInstapay } : {}),
+    },
+  };
 }
 
 /** Read links back from the database JSON, ignoring anything that is not a valid value. Used before rendering them as links. */

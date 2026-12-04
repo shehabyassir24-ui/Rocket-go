@@ -67,6 +67,14 @@ export interface ComplaintNote {
   adminResponse: string | null;
 }
 
+export type ShopPay = Record<string, Record<string, string | null>>;
+
+/** The shop's own number wins over the platform's for each method. */
+function methodsFor(methods: PayMethod[], own: Record<string, string | null> | undefined): PayMethod[] {
+  if (!own) return methods;
+  return methods.map((m) => (own[m.code] ? { ...m, receiverNumber: own[m.code]!, ownedByShop: true } : m));
+}
+
 function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; methods: PayMethod[]; complaints?: ComplaintNote[]; review?: ReviewNote }) {
   const needsReceipt = s.paymentStatus === "NOT_REQUIRED_YET" || s.paymentStatus === "REJECTED";
   return (
@@ -140,7 +148,7 @@ function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; met
   );
 }
 
-export function OrderDetailView({ order, base, methods = [], complaints = [], reviews = [] }: { order: MainOrderView; base: string; methods?: PayMethod[]; complaints?: ComplaintNote[]; reviews?: ReviewNote[] }) {
+export function OrderDetailView({ order, base, methods = [], shopPay = {}, complaints = [], reviews = [] }: { order: MainOrderView; base: string; methods?: PayMethod[]; shopPay?: ShopPay; complaints?: ComplaintNote[]; reviews?: ReviewNote[] }) {
   const productsTotal = order.subOrders.reduce((n, s) => n + s.subtotalCents, 0);
   return (
     <div className="flex flex-col gap-5">
@@ -159,7 +167,7 @@ export function OrderDetailView({ order, base, methods = [], complaints = [], re
         return moving ? <LiveOrderMap orderId={moving.id} /> : null;
       })()}
 
-      {order.subOrders.map((s) => <SubOrderCard key={s.id} s={s} methods={methods} complaints={complaints.filter((c) => c.orderId === s.id)} review={reviews.find((r) => r.orderId === s.id)} />)}
+      {order.subOrders.map((s) => <SubOrderCard key={s.id} s={s} methods={methodsFor(methods, s.merchantId ? shopPay[s.merchantId] : undefined)} complaints={complaints.filter((c) => c.orderId === s.id)} review={reviews.find((r) => r.orderId === s.id)} />)}
 
       <Card className="flex flex-col gap-2 text-sm">
         <h2 className="text-lg font-bold">الحساب</h2>

@@ -103,10 +103,13 @@ export async function mapMembership(actor: Actor): Promise<{ options: PackageOpt
     priceCents: p.priceCents,
     baseStars: 0,
     bonusStars: 0,
-    features:
-      p.tier === "BUSINESS"
+    period: p.durationDays >= 365 ? "سنوياً" : "شهرياً",
+    features: [
+      ...(p.durationDays >= 365 ? ["وفّر شهرين: سنة كاملة بسعر عشر شهور"] : []),
+      ...(p.tier === "BUSINESS"
         ? ["محلك ظاهر للعملاء ويستقبل طلبات", "بيظهر في أول القائمة بعلامة «مميز»", `${premiumOffers} عروض مجانية كل شهر`, "من غير عمولة على المبيعات"]
-        : ["محلك ظاهر للعملاء ويستقبل طلبات", `${basicOffers} عروض مجانية كل شهر`, "من غير عمولة على المبيعات"],
+        : ["محلك ظاهر للعملاء ويستقبل طلبات", `${basicOffers} عروض مجانية كل شهر`, "من غير عمولة على المبيعات"]),
+    ],
   }));
   let current: CurrentPackage = { state: "NONE" };
   const m = mine.membership;

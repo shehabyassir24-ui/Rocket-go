@@ -28,7 +28,7 @@ export function PackageCard({ option, selected, action, featured }: PackageCardP
         <h3 className="text-lg font-bold">{option.name}</h3>
         {selected ? <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-ink">مختارة</span> : null}
       </div>
-      <p className="num text-3xl font-bold text-ink">{formatEgp(option.priceCents)}{option.features ? <span className="text-sm font-semibold text-ink-muted"> / شهرياً</span> : null}</p>
+      <p className="num text-3xl font-bold text-ink">{formatEgp(option.priceCents)}{option.features ? <span className="text-sm font-semibold text-ink-muted"> / {option.period ?? "شهرياً"}</span> : null}</p>
       {option.features ? (
         <ul className="flex flex-col gap-1.5 text-sm">
           {option.features.map((f) => (

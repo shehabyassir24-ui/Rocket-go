@@ -122,6 +122,7 @@ model User {
   totpSecretEnc     String? // AES-256-GCM encrypted TOTP seed, required for ADMIN accounts
   lastTotpStep      Int? // last accepted TOTP time step (blocks replay)
   isSuperAdmin      Boolean    @default(false)
+  deletedAt         DateTime? // an admin deleted the account: personal data cleared, kept only so past orders stay consistent
   failedLoginCount  Int        @default(0)
   lockedUntil       DateTime?
   consentVersion    String?
@@ -198,6 +199,8 @@ model Merchant {
   name            String
   description     String?
   businessType    String // BusinessType.code, managed by admins
+  payVodafoneCash String? // where customers transfer for orders (the shop's own Vodafone Cash number)
+  payInstapay     String? // the shop's InstaPay number or address
   phone           String? // optional public business contact, E.164
   tier            MerchantTier   @default(REGULAR) // Basic by default; changed only by an admin (audited)
   status          MerchantStatus @default(PENDING_REVIEW)
@@ -242,11 +245,20 @@ model BusinessType {
 }
 
 // Drivers belong to the merchant and keep the cash delivery fee themselves.
+enum VehicleType {
+  MOTORCYCLE // موتوسيكل
+  TUKTUK // توكتوك
+  TRICYCLE // تروسيكل
+  QUARTER_TRUCK // ربع نقل
+  HALF_TRUCK // نص نقل
+}
+
 model Driver {
-  id         String   @id @default(cuid())
-  userId     String   @unique
-  merchantId String?
-  isActive   Boolean  @default(true)
+  id          String      @id @default(cuid())
+  userId      String      @unique
+  merchantId  String?
+  isActive    Boolean     @default(true)
+  vehicleType VehicleType @default(MOTORCYCLE)
   createdAt  DateTime @default(now())
 
   user       User             @relation(fields: [userId], references: [id])

@@ -37,6 +37,8 @@ export default async function MerchantProfilePage() {
     lng: shop?.lng?.toString() ?? "",
     hours: weekFrom(shop?.openingHours),
     phones: (shop?.contactPhones ?? []).join("\n"),
+    payVodafoneCash: shop?.payVodafoneCash ? shop.payVodafoneCash.replace(/^\+20/, "0") : "",
+    payInstapay: shop?.payInstapay ? shop.payInstapay.replace(/^\+20/, "0") : "",
     ...(() => {
       const links = parseSocialLinks(shop?.socialLinks);
       return { whatsapp: links.whatsapp ?? "", facebook: links.facebook ?? "", instagram: links.instagram ?? "", tiktok: links.tiktok ?? "", website: links.website ?? "" };

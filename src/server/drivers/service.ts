@@ -1,10 +1,11 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
+import { Prisma, type VehicleType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import { checkPasswordStrength, hashPassword } from "@/lib/auth/password";
-import type { Actor } from "@/lib/auth/permissions";
+import { parseVehicleType } from "@/lib/vehicles";
+import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 
 export type DriverError = "INVALID_REQUEST" | "PHONE_IN_USE" | "SHOP_NOT_APPROVED" | "WEAK_PASSWORD";
@@ -23,22 +24,29 @@ export interface CreateDriverInput {
   phone: string;
   /** Temporary password the shop gives the driver. The shop vouches for the driver, so the account is active at once (there is no SMS code). */
   password: string;
+  vehicleType?: VehicleType;
 }
 
-export async function createDriver(actor: Actor, input: CreateDriverInput): Promise<DriverResult<{ driverId: string }>> {
-  const shop = await ownShop(actor);
-  if (shop.status !== "APPROVED") return { ok: false, error: "SHOP_NOT_APPROVED" };
+
+function validDriverInput(input: CreateDriverInput): { name: string; phone: string; vehicleType: VehicleType } | DriverError {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const phone = typeof input.phone === "string" ? normalizeEgyptPhone(input.phone) : null;
-  if (name.length < 2 || name.length > 80 || !phone) return { ok: false, error: "INVALID_REQUEST" };
-  if (typeof input.password !== "string" || checkPasswordStrength(input.password, phone)) return { ok: false, error: "WEAK_PASSWORD" };
+  const vehicleType = input.vehicleType ?? "MOTORCYCLE";
+  if (name.length < 2 || name.length > 80 || !phone || !parseVehicleType(vehicleType)) return "INVALID_REQUEST";
+  if (typeof input.password !== "string" || checkPasswordStrength(input.password, phone)) return "WEAK_PASSWORD";
+  return { name, phone, vehicleType };
+}
+
+async function insertDriver(actorId: string, input: CreateDriverInput, merchantId: string | null): Promise<DriverResult<{ driverId: string }>> {
+  const v = validDriverInput(input);
+  if (typeof v === "string") return { ok: false, error: v };
   const passwordHash = await hashPassword(input.password);
   try {
     const driverId = await db.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { phone, name, passwordHash, role: "DRIVER", status: "ACTIVE" } });
+      const user = await tx.user.create({ data: { phone: v.phone, name: v.name, passwordHash, role: "DRIVER", status: "ACTIVE", phoneVerifiedAt: merchantId ? null : new Date() } });
       await tx.starAccount.create({ data: { userId: user.id } });
-      const driver = await tx.driver.create({ data: { userId: user.id, merchantId: shop.id } });
-      await writeAudit({ actorId: actor.id, action: "DRIVER_CREATED", entityType: "Driver", entityId: driver.id, after: { merchantId: shop.id } }, tx);
+      const driver = await tx.driver.create({ data: { userId: user.id, merchantId, vehicleType: v.vehicleType } });
+      await writeAudit({ actorId, action: "DRIVER_CREATED", entityType: "Driver", entityId: driver.id, after: { merchantId, vehicleType: v.vehicleType } }, tx);
       return driver.id;
     });
     return { ok: true, driverId };
@@ -48,10 +56,28 @@ export async function createDriver(actor: Actor, input: CreateDriverInput): Prom
   }
 }
 
+/** The admin adds platform drivers (drivers no longer sign up themselves). The account is active at once. */
+export async function createDriverByAdmin(actor: Actor, input: CreateDriverInput): Promise<DriverResult<{ driverId: string }>> {
+  if (!hasPermission(actor, "users.manage")) throw new AuthorizationError();
+  return insertDriver(actor.id, input, null);
+}
+
+export async function listAllDrivers(actor: Actor) {
+  if (!hasPermission(actor, "users.view")) throw new AuthorizationError();
+  const rows = await db.driver.findMany({ orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phone: true, status: true, deletedAt: true } }, merchant: { select: { name: true } } } });
+  return rows.filter((d) => !d.user.deletedAt).map((d) => ({ id: d.id, name: d.user.name, phone: d.user.phone, accountStatus: d.user.status, isActive: d.isActive, vehicleType: d.vehicleType, shopName: d.merchant?.name ?? null }));
+}
+
+export async function createDriver(actor: Actor, input: CreateDriverInput): Promise<DriverResult<{ driverId: string }>> {
+  const shop = await ownShop(actor);
+  if (shop.status !== "APPROVED") return { ok: false, error: "SHOP_NOT_APPROVED" };
+  return insertDriver(actor.id, input, shop.id);
+}
+
 export async function listMyDrivers(actor: Actor) {
   const shop = await ownShop(actor);
   const rows = await db.driver.findMany({ where: { merchantId: shop.id }, orderBy: { createdAt: "asc" }, include: { user: { select: { name: true, phone: true, status: true } } } });
-  return rows.map((d) => ({ id: d.id, name: d.user.name, phone: d.user.phone, accountStatus: d.user.status, isActive: d.isActive, createdAt: d.createdAt }));
+  return rows.map((d) => ({ id: d.id, name: d.user.name, phone: d.user.phone, accountStatus: d.user.status, isActive: d.isActive, vehicleType: d.vehicleType, createdAt: d.createdAt }));
 }
 
 /** Pause or resume one of the shop's drivers. A paused driver cannot be given orders or act on deliveries. */

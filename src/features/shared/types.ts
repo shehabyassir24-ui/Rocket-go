@@ -18,6 +18,8 @@ export interface PackageOption {
   offerQuota?: number;
   /** Subscription plans: what the plan gives, shown instead of the star counts. */
   features?: string[];
+  /** Subscription plans: "شهرياً" or "سنوياً". */
+  period?: string;
 }
 
 export interface CurrentPackage {

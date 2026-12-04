@@ -51,6 +51,8 @@ export async function saveMerchantAction(_prev: FormState, formData: FormData): 
         instagram: text(formData, "instagram"),
         tiktok: text(formData, "tiktok"),
         website: text(formData, "website"),
+        payVodafoneCash: text(formData, "payVodafoneCash"),
+        payInstapay: text(formData, "payInstapay"),
       },
     );
     if (!result.ok) {

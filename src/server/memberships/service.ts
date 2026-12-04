@@ -271,3 +271,34 @@ export async function listAllMembershipPlans(actor: Actor) {
   if (!hasPermission(actor, "settings.view") && !hasPermission(actor, "settings.manage")) throw new AuthorizationError();
   return db.membershipPlan.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true, nameAr: true, priceCents: true, tier: true, durationDays: true, isActive: true } });
 }
+
+export type AdminMembershipError = "INVALID_REQUEST" | "PLAN_NOT_FOUND";
+
+/**
+ * The admin sets a shop's subscription directly (cash paid in person, a gift, a correction):
+ * the chosen plan from today for `days` days. days = 0 ends the subscription now, which hides the shop.
+ */
+export async function setMembershipByAdmin(actor: Actor, merchantId: string, planCode: string, days: number, now = new Date()): Promise<{ ok: true } | { ok: false; error: AdminMembershipError }> {
+  if (!hasPermission(actor, "merchants.review")) throw new AuthorizationError();
+  if (!Number.isInteger(days) || days < 0 || days > 3660) return { ok: false, error: "INVALID_REQUEST" };
+  return db.$transaction(async (tx) => {
+    const shop = await tx.merchant.findUnique({ where: { id: merchantId } });
+    if (!shop) throw new NotFoundError();
+    const plan = await tx.membershipPlan.findUnique({ where: { code: planCode } });
+    if (!plan) return { ok: false as const, error: "PLAN_NOT_FOUND" as const };
+    const before = await tx.membership.findUnique({ where: { merchantId } });
+    const expiresAt = new Date(now.getTime() + days * 86_400_000);
+    await tx.membership.upsert({
+      where: { merchantId },
+      create: { merchantId, planId: plan.id, grantedTier: plan.tier, startsAt: now, expiresAt },
+      update: { planId: plan.id, grantedTier: plan.tier, startsAt: now, expiresAt, tierRevertedAt: null, reminderSentAt: null, expiredNotifiedAt: null },
+    });
+    const tier = days > 0 ? plan.tier : FALLBACK_TIER;
+    if (shop.tier !== tier) await tx.merchant.update({ where: { id: merchantId }, data: { tier } });
+    if (days > 0) {
+      await notifyInTx(tx, { userId: shop.ownerId, type: "MEMBERSHIP_APPROVED", title: "تم تفعيل اشتراكك", body: `الإدارة فعّلت ${plan.nameAr} لمحلك حتى ${expiresAt.toISOString().slice(0, 10)}.`, dedupeKey: `membership-admin:${merchantId}:${now.getTime()}` });
+    }
+    await writeAudit({ actorId: actor.id, action: "MEMBERSHIP_SET_BY_ADMIN", entityType: "Merchant", entityId: merchantId, ...(before ? { before: { planId: before.planId, expiresAt: before.expiresAt.toISOString() } } : {}), after: { plan: plan.code, days, expiresAt: expiresAt.toISOString() } }, tx);
+    return { ok: true as const };
+  });
+}

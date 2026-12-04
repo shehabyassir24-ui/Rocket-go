@@ -30,4 +30,11 @@ describe("parseSocialLinks", () => {
     expect(parseSocialLinks(null)).toEqual({});
     expect(parseSocialLinks("x")).toEqual({});
   });
+  it("checks the shop's own Vodafone Cash and InstaPay receivers", () => {
+    expect(validateShopContact({ payVodafoneCash: "01012345678", payInstapay: "Shop.Name@instapay" })).toMatchObject({ ok: true, value: { payVodafoneCash: "+201012345678", payInstapay: "shop.name@instapay" } });
+    expect(validateShopContact({ payVodafoneCash: "", payInstapay: "01112345678" })).toMatchObject({ ok: true, value: { payVodafoneCash: null, payInstapay: "+201112345678" } });
+    expect(validateShopContact({ payVodafoneCash: "123" }).ok).toBe(false);
+    expect(validateShopContact({ payInstapay: "<script>" }).ok).toBe(false);
+    expect(validateShopContact({}).ok && "payVodafoneCash" in (validateShopContact({}) as { value: object }).value).toBe(false);
+  });
 });

@@ -141,7 +141,7 @@ describe("placeOrder", () => {
 });
 
 describe("order lifecycle", () => {
-  it("charges the shop its per-order fee (2) exactly once on approval, the customer nothing, and refunds once on cancel", async () => {
+  it("charges the shop its per-order fee (3) exactly once on approval, the customer nothing, and refunds once on cancel", async () => {
     const r = await place();
     if (!r.ok) throw new Error("setup");
     const id = r.suborderIds[0]!;
@@ -152,10 +152,10 @@ describe("order lifecycle", () => {
     await payAndConfirm(id, owner);
     expect((await decideOrder(owner, id, "APPROVE")).ok).toBe(true);
     expect(await getStarBalance(db, w.customer.id)).toBe(20);
-    expect(await getStarBalance(db, owner.id)).toBe(18);
+    expect(await getStarBalance(db, owner.id)).toBe(17);
 
     expect(await decideOrder(owner, id, "APPROVE")).toEqual({ ok: false, error: "WRONG_STATE" });
-    expect(await getStarBalance(db, owner.id)).toBe(18);
+    expect(await getStarBalance(db, owner.id)).toBe(17);
 
     expect((await cancelOrder(owner, id, "تعذر التجهيز")).ok).toBe(true);
     expect(await getStarBalance(db, w.customer.id)).toBe(20);
@@ -188,7 +188,7 @@ describe("order lifecycle", () => {
     await payAndConfirm(id, owner);
     const results = await Promise.all([decideOrder(owner, id, "APPROVE"), decideOrder(owner, id, "APPROVE")]);
     expect(results.filter((x) => x.ok).length).toBe(1);
-    expect(await getStarBalance(db, owner.id)).toBe(18);
+    expect(await getStarBalance(db, owner.id)).toBe(17);
     expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_CHARGE" } })).toBe(1);
   });
 
@@ -406,8 +406,8 @@ describe("customer points", () => {
     }
     // A: 100 EGP of products earns points; B: 30 EGP is below the 50 EGP minimum.
     expect(await getStarBalance(db, w.customer.id)).toBe(2);
-    expect(await getStarBalance(db, w.ownerA.id)).toBe(20 - 2 + 20); // fee out, reward value back
-    expect(await getStarBalance(db, w.ownerB.id)).toBe(20 - 2);
+    expect(await getStarBalance(db, w.ownerA.id)).toBe(20 - 3 + 20); // fee out, reward value back
+    expect(await getStarBalance(db, w.ownerB.id)).toBe(20 - 3);
     expect(await db.starLedgerEntry.count({ where: { reason: "REWARD_COMPENSATION" } })).toBe(1);
     expect((await db.notification.findMany({ where: { userId: w.customer.id, type: "POINTS_EARNED" } })).length).toBe(1);
   });

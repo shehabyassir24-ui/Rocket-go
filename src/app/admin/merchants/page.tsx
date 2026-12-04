@@ -7,7 +7,8 @@ import { formatCairo } from "@/lib/cairo-time";
 import { TIER_LABELS_AR } from "@/lib/commission";
 import { requirePermission } from "@/server/auth/guards";
 import { listMerchantsForAdmin } from "@/server/merchants/service";
-import { reviewMerchantAction, setTierAction } from "./actions";
+import { db } from "@/lib/db";
+import { reviewMerchantAction, setMembershipAction } from "./actions";
 
 export const metadata: Metadata = { title: "التجار" };
 
@@ -29,7 +30,8 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
   const { user } = await requirePermission("merchants.review");
   const { status, notice } = await searchParams;
   const filter = statuses.find((s) => s === status);
-  const merchants = await listMerchantsForAdmin(user, filter);
+  const [merchants, plans] = await Promise.all([listMerchantsForAdmin(user, filter), db.membershipPlan.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true, nameAr: true, durationDays: true } })]);
+  const now = Date.now();
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,16 +98,31 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                 </form>
               ) : null}
 
-              <form action={setTierAction} className="flex flex-wrap gap-2">
-                <input type="hidden" name="merchantId" value={m.id} />
-                <select name="tier" defaultValue={m.tier} className="h-10 rounded-control border border-line bg-surface px-2 text-sm" aria-label="عضوية التاجر">
-                  <option value="REGULAR">{TIER_LABELS_AR.REGULAR}</option>
-                  <option value="BUSINESS">{TIER_LABELS_AR.BUSINESS}</option>
-                </select>
-                <input name="reason" required minLength={3} maxLength={300} placeholder="سبب تغيير العضوية" className={inputClass} />
-                <Button type="submit" size="sm" variant="secondary">تغيير العضوية</Button>
-              </form>
-              <p className="text-xs text-ink-muted">الباقة المميزة بتظهر المحل في الأول بعلامة «مميز» وبتديه عروض مجانية أكتر. الاشتراك نفسه بيتجدد من طلبات الاشتراك.</p>
+              <div className="flex flex-col gap-2 rounded-control border border-line p-3">
+                <p className="text-sm font-bold">
+                  الاشتراك:{" "}
+                  {m.membership && m.membership.expiresAt.getTime() > now ? (
+                    <span className="font-normal">{m.membership.plan.nameAr} — لحد {formatCairo(m.membership.expiresAt)}</span>
+                  ) : (
+                    <span className="font-normal text-danger-ink">مش مشترك (المحل مش ظاهر للعملاء)</span>
+                  )}
+                </p>
+                <form action={setMembershipAction} className="flex flex-wrap gap-2">
+                  <input type="hidden" name="merchantId" value={m.id} />
+                  <select name="planCode" defaultValue={m.membership?.plan.code ?? "plus"} className="h-10 rounded-control border border-line bg-surface px-2 text-sm" aria-label="الباقة">
+                    {plans.map((p) => <option key={p.code} value={p.code}>{p.nameAr}</option>)}
+                  </select>
+                  <select name="days" defaultValue="30" className="h-10 rounded-control border border-line bg-surface px-2 text-sm" aria-label="المدة">
+                    <option value="30">شهر</option>
+                    <option value="90">3 شهور</option>
+                    <option value="180">6 شهور</option>
+                    <option value="365">سنة</option>
+                    <option value="0">إلغاء الاشتراك الآن</option>
+                  </select>
+                  <Button type="submit" size="sm" variant="secondary">تغيير العضوية</Button>
+                </form>
+                <p className="text-xs text-ink-muted">المدة بتبدأ من النهارده. الباقة المميزة بتظهر المحل في الأول بعلامة «مميز» وبتديه عروض مجانية أكتر.</p>
+              </div>
             </div>
           </Card>
         ))}

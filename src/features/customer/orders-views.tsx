@@ -10,6 +10,7 @@ import { formatDateTime, formatNumber } from "@/lib/format";
 import { formatEgp } from "@/lib/money";
 import { Icon } from "@/components/ui/icon";
 import { ChatToggle } from "@/features/chat/chat-toggle";
+import { ReorderButton } from "./reorder-button";
 import { LiveOrderMap } from "@/features/tracking/live-order-map";
 import { CancelControl, ComplaintForm, PayForm, ReviewForm, type PayMethod } from "./order-actions";
 
@@ -115,6 +116,7 @@ function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; met
           {s.orderStatus === "CANCELLATION_REQUESTED" ? <Notice tone="info">طلب الإلغاء بانتظار رد النشاط.</Notice> : null}
         </div>
       </div>
+      {s.merchantId && ["DELIVERED", "CANCELLED", "REJECTED"].includes(s.orderStatus) ? <ReorderButton merchantId={s.merchantId} merchantName={s.merchantName} items={s.items} /> : null}
       <ChatToggle orderId={s.id} label={`كلّم ${s.merchantName}`} />
       {s.orderStatus === "DELIVERED" ? <ReviewForm orderId={s.id} merchantName={s.merchantName} initial={review} /> : null}
       <ComplaintForm orderId={s.id} />

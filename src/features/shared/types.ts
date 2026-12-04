@@ -91,6 +91,7 @@ export interface OrderLine {
 export interface SubOrderView {
   id: string;
   number: number;
+  merchantId?: string;
   merchantName: string;
   items: OrderLine[];
   subtotalCents: number;

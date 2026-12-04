@@ -7,6 +7,10 @@ export interface ShopSummary {
   address: string | null;
   hasImage: boolean;
   isOpen: boolean;
+  /** The shop pressed "busy": it is not taking orders for a while. */
+  busy?: boolean;
+  /** Usual preparation time in minutes, set by the shop. */
+  prepMinutes?: number | null;
   /** Average of visible customer reviews; null while the shop has none. */
   rating?: { average: number; count: number } | null;
 }

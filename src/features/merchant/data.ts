@@ -100,10 +100,14 @@ export async function loadMerchantOrders(user: U, tab?: MerchantOrderTab): Promi
 }
 
 /** How many orders sit in each tab (the "new" count is what needs the shop now). */
-export async function countMerchantOrderTabs(user: U): Promise<Record<MerchantOrderTab, number>> {
-  const rows = await db.order.groupBy({ by: ["orderStatus"], where: { merchant: { ownerId: user.id } }, _count: { _all: true } });
+export async function countMerchantOrderTabs(user: U): Promise<Record<MerchantOrderTab | "needsAction", number>> {
+  const rows = await db.order.groupBy({ by: ["orderStatus", "paymentStatus"], where: { merchant: { ownerId: user.id } }, _count: { _all: true } });
   const count = (list: readonly string[]) => rows.filter((r) => list.includes(r.orderStatus)).reduce((n, r) => n + r._count._all, 0);
-  return { new: count(MERCHANT_ORDER_TABS.new), active: count(MERCHANT_ORDER_TABS.active), done: count(MERCHANT_ORDER_TABS.done) };
+  // Waiting for the shop itself: a transfer to confirm, an order to accept, or a cancellation request to answer.
+  const needsAction = rows
+    .filter((r) => (r.orderStatus === "AWAITING_PAYMENT" && r.paymentStatus === "AWAITING_MERCHANT_CONFIRMATION") || r.orderStatus === "AWAITING_MERCHANT_APPROVAL" || r.orderStatus === "CANCELLATION_REQUESTED")
+    .reduce((n, r) => n + r._count._all, 0);
+  return { new: count(MERCHANT_ORDER_TABS.new), active: count(MERCHANT_ORDER_TABS.active), done: count(MERCHANT_ORDER_TABS.done), needsAction };
 }
 
 export interface MerchantOrderDetail {
@@ -214,4 +218,14 @@ export async function loadMerchantReport(user: U): Promise<Loaded<MerchantReport
 }
 export async function loadMerchantNotifications(user: U): Promise<Loaded<NotificationItem[]>> {
   return load(() => mapNotifications(user));
+}
+
+/** Today's numbers (Cairo day): orders placed and the products sold in accepted ones. */
+export async function loadMerchantToday(user: U): Promise<{ orders: number; salesCents: number }> {
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const since = new Date(Date.now() - 27 * 3600_000); // wide enough for any Cairo day; the exact day is checked below
+  const rows = await db.order.findMany({ where: { merchant: { ownerId: user.id }, createdAt: { gte: since } }, select: { createdAt: true, orderStatus: true, subtotalCents: true } });
+  const todays = rows.filter((r) => r.createdAt.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) === day);
+  const sold = todays.filter((r) => !["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "CANCELLED", "REJECTED"].includes(r.orderStatus));
+  return { orders: todays.length, salesCents: sold.reduce((n, r) => n + r.subtotalCents, 0) };
 }

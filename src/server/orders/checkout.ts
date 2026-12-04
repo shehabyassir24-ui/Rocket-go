@@ -11,6 +11,7 @@ import { buildCommissionSnapshot } from "@/server/commissions/service";
 import { resolveZoneFee, ZoneUnavailableError } from "@/server/delivery/zones";
 import { resolveOfferDiscounts } from "@/server/offers/service";
 import { getStarBalance } from "@/server/stars/ledger";
+import { isPaused } from "@/server/merchants/availability";
 
 export type PlaceOrderError =
   | CheckoutError
@@ -113,6 +114,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
             row.merchant.status === "APPROVED" &&
             row.merchant.owner.status === "ACTIVE" &&
             isOpenAt(hours?.ok ? hours.value : null, now) &&
+            !isPaused(row.merchant.pausedUntil, now) && // the shop pressed "busy"
             (await getStarBalance(tx, row.merchant.ownerId)) >= minMerchant;
           merchantOk.set(row.merchantId, ok);
         }

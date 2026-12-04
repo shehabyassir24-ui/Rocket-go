@@ -8,7 +8,10 @@ import { LinkButton } from "@/components/ui/link-button";
 import { Notice } from "@/components/ui/states";
 import { SectionTitle } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
-import { loadMerchantOffers, loadMerchantOrders, loadMerchantPackages } from "@/features/merchant/data";
+import { countMerchantOrderTabs, loadMerchantOffers, loadMerchantPackages, loadMerchantToday } from "@/features/merchant/data";
+import { ShopControls } from "@/features/merchant/shop-controls";
+import { isPaused } from "@/server/merchants/availability";
+import { formatEgp } from "@/lib/money";
 import { SectionGate } from "@/features/shared/section-gate";
 import { MERCHANT_STATUS } from "@/features/shared/status";
 import { parseSocialLinks } from "@/lib/catalog/shop-contact";
@@ -37,7 +40,7 @@ export default async function MerchantOverviewPage() {
   const { user } = await requireRole("MERCHANT");
   const shop = await getOwnMerchant(user);
   const products = shop?.status === "APPROVED" ? await listOwnProducts(user) : [];
-  const [orders, offers, packages] = await Promise.all([loadMerchantOrders(user), loadMerchantOffers(user), loadMerchantPackages(user)]);
+  const [counts, offers, packages, today] = await Promise.all([countMerchantOrderTabs(user).catch(() => null), loadMerchantOffers(user), loadMerchantPackages(user), loadMerchantToday(user).catch(() => null)]);
 
   if (!shop) {
     return (
@@ -83,6 +86,16 @@ export default async function MerchantOverviewPage() {
         </Card>
       ) : null}
 
+      {shop.status === "APPROVED" ? <ShopControls pausedUntil={isPaused(shop.pausedUntil) ? shop.pausedUntil!.toISOString() : null} prepMinutes={shop.prepMinutes} /> : null}
+
+      {counts && counts.needsAction > 0 ? (
+        <Link href="/merchant/orders?tab=new" className="flex items-center gap-3 rounded-card bg-accent p-4 font-bold text-navy-950 shadow-gold transition active:scale-[0.99]">
+          <span className="relative flex size-3"><span className="absolute inline-flex size-full animate-ping rounded-full bg-navy-950 opacity-50" /><span className="relative inline-flex size-3 rounded-full bg-navy-950" /></span>
+          عندك <span className="num">{formatNumber(counts.needsAction)}</span> {counts.needsAction === 1 ? "طلب مستني ردّك" : "طلبات مستنية ردّك"}
+          <Icon name="chevronLeft" className="ms-auto size-5" />
+        </Link>
+      ) : null}
+
       {doneCount < checklist.length ? (
         <Card className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -111,7 +124,7 @@ export default async function MerchantOverviewPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="المنتجات" icon="store" value={formatNumber(products.length)} note={shop.status === "APPROVED" ? `${formatNumber(available)} متاح للطلب` : "تُدار بعد اعتماد النشاط"} />
-        <SectionGate result={orders}>{(d) => <StatCard label="طلبات تحتاج إجراء" icon="box" tone="warning" value={formatNumber(d.filter((o) => o.actions.approve || o.actions.confirmPayment || o.actions.advanceTo !== null || o.actions.resolveCancellation).length)} />}</SectionGate>
+        <StatCard label="طلبات النهارده" icon="box" tone="warning" value={formatNumber(today?.orders ?? 0)} note={today ? `مبيعات ${formatEgp(today.salesCents)} · ${formatNumber(counts?.active ?? 0)} بيتجهز` : undefined} />
         <SectionGate result={offers}>{(d) => <StatCard label="عروض جارية" icon="tag" tone="success" value={formatNumber(d.offers.filter((o) => o.state === "ACTIVE").length)} />}</SectionGate>
         <SectionGate result={packages}>{(d) => <StatCard label="رصيد النجوم" icon="star" tone="warning" value={formatNumber(d.stars.balance)} />}</SectionGate>
       </div>

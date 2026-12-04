@@ -168,3 +168,14 @@ describe("live tracking", () => {
     expect(await db.driverLocation.count()).toBe(0);
   });
 });
+
+describe("shop pause (busy)", () => {
+  it("a paused shop takes no new orders until it resumes or the pause ends", async () => {
+    const shopA = await db.merchant.findUniqueOrThrow({ where: { ownerId: ownerA.id } });
+    await db.merchant.update({ where: { id: shopA.id }, data: { pausedUntil: new Date(Date.now() + 30 * 60_000) } });
+    const r = await placeOrder(customer, { idempotencyKey: "pause-0000001", addressId, lines: [{ productId: productA, quantity: 1 }] });
+    expect(r.ok).toBe(false);
+    await db.merchant.update({ where: { id: shopA.id }, data: { pausedUntil: new Date(Date.now() - 1000) } }); // pause over
+    expect((await placeOrder(customer, { idempotencyKey: "pause-0000002", addressId, lines: [{ productId: productA, quantity: 1 }] })).ok).toBe(true);
+  });
+});

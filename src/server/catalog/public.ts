@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
 import { parseSocialLinks, type SocialLinks } from "@/lib/catalog/shop-contact";
+import { isPaused } from "@/server/merchants/availability";
 
 /**
  * Customer-facing catalog reads (the browsing UI arrives in Phase 4). Only APPROVED merchants, only products that
@@ -20,11 +21,12 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
     },
     orderBy: [{ name: "asc" }],
     take: 100,
-    select: { id: true, name: true, description: true, businessType: true, address: true, openingHours: true, imageKey: true },
+    select: { id: true, name: true, description: true, businessType: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true },
   });
   return rows.map((r) => {
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) };
+    const busy = isPaused(r.pausedUntil, at);
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes };
   });
 }
 

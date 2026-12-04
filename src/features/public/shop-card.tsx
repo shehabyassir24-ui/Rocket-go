@@ -17,7 +17,7 @@ export function ShopCard({ shop, typeLabel }: { shop: ShopSummary; typeLabel?: s
         <SafeImage alt="" src={shop.hasImage ? `/api/v1/shops/${shop.id}/image` : null} fallbackIcon={style.icon} className="dot-grid-light h-40 w-full bg-navy-900 text-accent transition-transform duration-300 group-hover:scale-105" />
         <span className={cn("absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold backdrop-blur", shop.isOpen ? "bg-white/95 text-success-ink" : "bg-white/90 text-ink-muted")}>
           <span className={cn("size-1.5 rounded-full", shop.isOpen ? "bg-success" : "bg-ink-faint")} />
-          {shop.isOpen ? "مفتوح الآن" : "مغلق الآن"}
+          {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">

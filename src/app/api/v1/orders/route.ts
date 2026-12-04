@@ -15,6 +15,7 @@ const placeSchema = z
       .array(z.object({ productId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(99), expectedUnitPriceCents: z.number().int().min(0).max(10_000_000).optional() }).strict())
       .min(1)
       .max(50),
+    reward: z.enum(["FREE_DELIVERY", "DISCOUNT"]).nullable().optional(),
   })
   .strict();
 

@@ -28,19 +28,21 @@ const ledgerColumns: Column<StarLedgerRow>[] = [
 ];
 
 /** Balance + movement log. Read-only by design: the UI can never change a balance. */
-export function StarsView({ data, caption }: { data: StarsOverview; caption?: string }) {
+export function StarsView({ data, caption, points }: { data: StarsOverview; caption?: string; /** Customer view: the balance is points. */ points?: boolean }) {
   return (
     <div className="flex flex-col gap-5">
-      <StarBalance balance={data.balance} caption={caption} className="max-w-md" />
+      <StarBalance balance={data.balance} caption={caption ?? (points ? "رصيد النقاط" : undefined)} className="max-w-md" />
       <p className="text-sm text-ink-muted">
-        رصيدك الحالي: {starsLabel(data.balance)}. تُسجَّل كل حركة (إضافة أو خصم) هنا ولا يمكن تعديلها.
+        {points
+          ? <>معاك {formatNumber(data.balance)} نقطة. بتكسب نقاط على كل طلب يوصلك، وتستبدلها في صفحة تأكيد الطلب بتوصيل مجاني أو خصم.</>
+          : <>رصيدك الحالي: {starsLabel(data.balance)}. تُسجَّل كل حركة (إضافة أو خصم) هنا ولا يمكن تعديلها.</>}
       </p>
       <DataTable
-        caption="سجل حركات النجوم"
+        caption={points ? "سجل النقاط" : "سجل حركات النجوم"}
         columns={ledgerColumns}
         rows={data.ledger}
         rowKey={(r) => r.id}
-        empty={<EmptyState icon="star" title="لا توجد حركات بعد">ستظهر هنا أول حركة عند شحن النجوم أو استخدامها.</EmptyState>}
+        empty={<EmptyState icon="star" title="لا توجد حركات بعد">{points ? "أول ما طلبك يوصل هتلاقي نقاطك هنا." : "ستظهر هنا أول حركة عند شحن النجوم أو استخدامها."}</EmptyState>}
       />
     </div>
   );

@@ -15,8 +15,9 @@ const FROM_THE_START = new Date("2000-01-01T00:00:00.000Z");
 
 async function main() {
   const rates = [
-    { tier: "REGULAR" as const, basisPoints: 800 }, // Basic: 8%
-    { tier: "BUSINESS" as const, basisPoints: 500 }, // Premium: 5%
+    // Subscription model: no commission on either membership (shops pay a monthly subscription instead).
+    { tier: "REGULAR" as const, basisPoints: 0 },
+    { tier: "BUSINESS" as const, basisPoints: 0 },
   ];
   for (const rate of rates) {
     const exists = await db.commissionRate.findFirst({ where: { tier: rate.tier } });
@@ -77,7 +78,7 @@ async function main() {
   // Star plans: created once from the agreed table; prices and stars are then edited by admins (never overwritten here).
   const audienceNames = { CUSTOMER: "عميل", DRIVER: "سائق", MERCHANT: "تاجر" } as const;
   for (const [index, plan] of DEFAULT_PLANS.entries()) {
-    await db.plan.upsert({ where: { code: plan.code }, update: {}, create: { ...plan, nameAr: `${audienceNames[plan.audience]} ${plan.baseStars} نجمة`, sortOrder: index } });
+    await db.plan.upsert({ where: { code: plan.code }, update: {}, create: { ...plan, nameAr: `${audienceNames[plan.audience]} ${plan.baseStars} نجمة`, sortOrder: index, isActive: plan.audience === "MERCHANT" } }); // customers/drivers are free
   }
   // Merchant memberships (Plus / Premium): created once; prices are then edited by admins.
   for (const [index, plan] of DEFAULT_MEMBERSHIP_PLANS.entries()) {

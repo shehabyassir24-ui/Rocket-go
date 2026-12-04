@@ -17,14 +17,14 @@ export interface NavGroup {
 export function customerNav(base = "/account"): { groups: NavGroup[]; mobile: NavItem[] } {
   const home = { href: base, label: "الرئيسية", icon: "home" } as const;
   const orders = { href: `${base}/orders`, label: "طلباتي", icon: "box" } as const;
-  const stars = { href: `${base}/stars`, label: "النجوم", icon: "star" } as const;
+  const stars = { href: `${base}/stars`, label: "نقاطي", icon: "star" } as const;
   const notifications = { href: `${base}/notifications`, label: "الإشعارات", icon: "bell" } as const;
   return {
     groups: [
       { items: [home, orders] },
       {
-        title: "النجوم والباقات",
-        items: [stars, { href: `${base}/packages`, label: "الباقات والشحن", icon: "layers" }, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
+        title: "النقاط والمكافآت",
+        items: [stars, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
       },
       {
         title: "حسابي",
@@ -51,7 +51,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
       {
         title: "المال",
         items: [
-          { href: `${base}/packages`, label: "الباقات والنجوم", icon: "star" },
+          { href: `${base}/packages`, label: "الاشتراك والرصيد", icon: "star" },
           { href: `${base}/reports`, label: "المدفوعات والتقارير", icon: "chart" },
           { href: `${base}/refunds`, label: "استرداد المبالغ", icon: "receipt" },
         ],
@@ -81,7 +81,6 @@ export function driverNav(base = "/driver"): { groups: NavGroup[]; mobile: NavIt
       {
         title: "حسابي",
         items: [
-          { href: `${base}/package`, label: "الباقة والنجوم", icon: "star" },
           { href: `${base}/profile`, label: "الملف والإشعارات والدعم", icon: "user" },
         ],
       },
@@ -112,7 +111,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
         title: "المالية",
         items: [
           payments,
-          { href: `${base}/packages`, label: "الباقات والأسعار", icon: "star", permission: "settings.view" },
+          { href: `${base}/packages`, label: "الاشتراكات والأسعار", icon: "star", permission: "settings.view" },
           { href: `${base}/settings#commissions`, label: "العمولات", icon: "percent", permission: "settings.view" },
           { href: `${base}/settings#delivery`, label: "رسوم التوصيل", icon: "truck", permission: "settings.view" },
           { href: `${base}/complaints`, label: "الشكاوى والاستردادات", icon: "flag", permission: "refunds.verify" },

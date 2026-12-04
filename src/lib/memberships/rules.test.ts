@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { canBuyTier, DEFAULT_MEMBERSHIP_PLANS, FALLBACK_TIER } from "./rules";
 
 describe("membership rules", () => {
-  it("matches the agreed prices and the agreed commission tiers", () => {
+  it("matches the agreed subscription prices (100 / 200 EGP a month)", () => {
     const by = Object.fromEntries(DEFAULT_MEMBERSHIP_PLANS.map((p) => [p.code, p]));
-    expect(by["plus"]!.priceCents).toBe(3000);
-    expect(by["premium"]!.priceCents).toBe(6000);
+    expect(by["plus"]!.priceCents).toBe(10000);
+    expect(by["premium"]!.priceCents).toBe(20000);
+    expect(by["plus"]!.durationDays).toBe(30);
     expect(by["premium"]!.tier).toBe("BUSINESS");
     expect(by["plus"]!.tier).toBe("REGULAR");
     expect(FALLBACK_TIER).toBe("REGULAR");

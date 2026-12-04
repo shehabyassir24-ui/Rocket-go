@@ -7,6 +7,7 @@ import { getStandings, listAwards } from "@/server/contest/service";
 import { listOffersForAdmin } from "@/server/offers/service";
 import { listBusinessesOverview, notificationActivity } from "@/server/platform/admin-overview";
 import { listAllPlans, listPurchasesForReview } from "@/server/plans/service";
+import { listMembershipPurchasesForReview } from "@/server/memberships/service";
 import { listRefunds } from "@/server/refunds/service";
 import { failed, ready, type Loaded } from "@/features/shared/loaded";
 import { listOrdersForActor, merchantNames } from "@/features/shared/server-mappers";
@@ -48,14 +49,32 @@ async function userNames(ids: string[]): Promise<Map<string, { name: string; rol
   return new Map(rows.map((u): [string, { name: string; role: string }] => [u.id, { name: u.name, role: u.role }]));
 }
 
-/** Pending plan purchases. The service checks `payments.review`. */
+/** Pending star top-ups and shop subscriptions. Both services check `payments.review`. */
 export async function loadPurchaseReviews(user: U): Promise<Loaded<PurchaseReviewRow[]>> {
   try {
-    const rows = await listPurchasesForReview(user, "PENDING");
+    const [rows, memberships] = await Promise.all([listPurchasesForReview(user, "PENDING"), listMembershipPurchasesForReview(user, "PENDING")]);
     const users = await userNames(rows.map((r) => r.userId));
-    return ready(
-      rows.map((r) => ({
+    const shops = memberships.length ? await db.merchant.findMany({ where: { id: { in: memberships.map((m) => m.merchantId) } }, select: { id: true, name: true } }) : [];
+    const shopName = new Map(shops.map((x): [string, string] => [x.id, x.name]));
+    return ready([
+      ...memberships.map((r): PurchaseReviewRow => ({
         id: r.id,
+        kind: "MEMBERSHIP",
+        buyerName: shopName.get(r.merchantId) ?? "محل",
+        buyerRole: "MERCHANT",
+        planName: `اشتراك ${r.plan.nameAr}`,
+        priceCents: r.priceCentsSnap,
+        stars: 0,
+        method: r.method,
+        referenceNo: r.referenceNo,
+        flagged: r.flagged,
+        flagReason: r.flagReason,
+        createdAt: r.createdAt.toISOString(),
+        receiptUploadId: r.receiptUploadId,
+      })),
+      ...rows.map((r): PurchaseReviewRow => ({
+        id: r.id,
+        kind: "PLAN",
         buyerName: users.get(r.userId)?.name ?? "مستخدم",
         buyerRole: users.get(r.userId)?.role ?? "",
         planName: r.plan.nameAr,
@@ -68,7 +87,7 @@ export async function loadPurchaseReviews(user: U): Promise<Loaded<PurchaseRevie
         createdAt: r.createdAt.toISOString(),
         receiptUploadId: r.receiptUploadId,
       })),
-    );
+    ]);
   } catch {
     return failed("تعذر تحميل الطلبات. تأكد من صلاحية مراجعة المدفوعات.");
   }

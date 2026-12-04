@@ -10,6 +10,7 @@ import { approveAward, listAwards, listMyAwards, markAwardPaid, proposeAward, re
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { createOffer, extendOffer, listOffersForAdmin, listMyOffers, listPublicOffers, stopOffer, updateOffer } from "@/server/offers/service";
 import { applyStarMove, getStarBalance } from "@/server/stars/ledger";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -25,6 +26,7 @@ async function shopOwner(status: "APPROVED" | "PENDING_REVIEW" = "APPROVED", sta
   n += 1;
   const u = await db.user.create({ data: { phone: `+2016${String(n).padStart(8, "0")}`, name: `M${n}`, passwordHash: "x", role: "MERCHANT", status: "ACTIVE" } });
   const m = await db.merchant.create({ data: { ownerId: u.id, name: `shop ${n}`, businessType: "restaurant", status } });
+  if (status === "APPROVED") await subscribeShop(db, m.id);
   if (stars > 0) await db.$transaction((tx) => applyStarMove(tx, { userId: u.id, amount: stars, reason: "PURCHASE", idempotencyKey: `seed:${u.id}` }));
   return { actor: { id: u.id, role: "MERCHANT", isSuperAdmin: false, permissions: [] }, merchantId: m.id };
 }
@@ -40,6 +42,23 @@ beforeEach(async () => {
 });
 
 describe("offers", () => {
+  it("monthly allowance: 2 free on basic, 6 on premium, then 15 from the balance; none without a subscription", async () => {
+    const { actor, merchantId } = await shopOwner("APPROVED", 20);
+    for (const t of ["عرض أول", "عرض تاني"]) expect((await createOffer(actor, { title: t })).ok).toBe(true);
+    expect(await getStarBalance(db, actor.id)).toBe(20);
+    expect((await createOffer(actor, { title: "عرض تالت" })).ok).toBe(true); // paid
+    expect(await getStarBalance(db, actor.id)).toBe(5);
+    expect(await createOffer(actor, { title: "عرض رابع" })).toEqual({ ok: false, error: "INSUFFICIENT_STARS" }); // 5 < 15
+    expect(await db.offer.count({ where: { merchantId } })).toBe(3); // the refused one left nothing behind
+
+    await subscribeShop(db, merchantId, "BUSINESS");
+    expect((await createOffer(actor, { title: "عرض مميز" })).ok).toBe(true); // 4th of 6 free on premium
+    expect(await getStarBalance(db, actor.id)).toBe(5);
+
+    await db.membership.update({ where: { merchantId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await createOffer(actor, { title: "عرض بعد الانتهاء" })).toEqual({ ok: false, error: "NOT_SUBSCRIBED" });
+  });
+
   it("creates an offer for the base duration (24 h) at no cost; only approved shops; text validated", async () => {
     const { actor } = await shopOwner();
     const r = await createOffer(actor, { title: "عرض الجمعة", description: "وصف" });

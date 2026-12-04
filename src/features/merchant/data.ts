@@ -4,11 +4,11 @@ import { db } from "@/lib/db";
 import { cairoMonthKey } from "@/lib/stars/rules";
 import { merchantSalesReport } from "@/server/reports/service";
 import { failed, ready, type Loaded } from "@/features/shared/loaded";
-import { listOrdersForActor, mapNotifications, mapPackages, mapStars } from "@/features/shared/server-mappers";
+import { listOrdersForActor, mapMembership, mapNotifications, mapPackages, mapStars } from "@/features/shared/server-mappers";
 import type { CurrentPackage, NotificationItem, PackageOption, PaymentInstruction, StarsOverview } from "@/features/shared/types";
 import { getSetting } from "@/lib/settings";
 import { listOwnProducts } from "@/server/catalog/products";
-import { listMyOffers } from "@/server/offers/service";
+import { getMyOfferAllowance, listMyOffers, type OfferAllowance } from "@/server/offers/service";
 import { listMyDrivers } from "@/server/drivers/service";
 import { unreadCounts } from "@/server/chat/service";
 import { getOrderForActor } from "@/server/orders/read";
@@ -184,11 +184,14 @@ export interface MerchantPackagesData {
   current: CurrentPackage;
   instructions: PaymentInstruction[];
   stars: StarsOverview;
+  membership: { options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[] };
+  offers: OfferAllowance;
+  feePerOrder: number;
 }
 export async function loadMerchantPackages(user: U): Promise<Loaded<MerchantPackagesData>> {
   return load(async () => {
-    const [pkg, stars] = await Promise.all([mapPackages(user), mapStars(user)]);
-    return { ...pkg, stars };
+    const [pkg, stars, membership, offers, feePerOrder] = await Promise.all([mapPackages(user), mapStars(user), mapMembership(user), getMyOfferAllowance(user), getSetting("orders.merchant_fee_per_order")]);
+    return { ...pkg, stars, membership, offers, feePerOrder };
   });
 }
 /** Real numbers: this month's sales/commission (Cairo month), the last six months for the chart, and the latest delivered orders. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { grantTrialMembership } from "@/server/memberships/service";
 import { randomUUID } from "node:crypto";
 import { Prisma, type MerchantStatus, type MerchantTier } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -164,6 +165,7 @@ export async function reviewMerchant(actor: Actor, merchantId: string, action: E
       where: { id: shop.id },
       data: { status: move.next, rejectionReason: move.next === "REJECTED" ? cleanReason : null, reviewedById: actor.id, reviewedAt: new Date() },
     });
+    if (move.next === "APPROVED") await grantTrialMembership(tx, shop.id, shop.ownerId, actor.id);
     await writeAudit(
       {
         actorId: actor.id,

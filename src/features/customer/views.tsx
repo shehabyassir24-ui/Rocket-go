@@ -11,9 +11,8 @@ import { StarBalance } from "@/components/rocket/star-balance";
 import { NameForm } from "@/features/shared/name-panel";
 import { SectionGate } from "@/features/shared/section-gate";
 import type { Loaded } from "@/features/shared/loaded";
-import { PACKAGE_STATE } from "@/features/shared/status";
 import type { AddressItem, CurrentPackage, MainOrderView, NotificationItem, RewardsOverview, StarsOverview } from "@/features/shared/types";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { deleteAddressAction } from "./actions";
 import { AddressForm, type ZoneOption } from "./address-form";
 
@@ -41,26 +40,16 @@ interface HomeProps {
 }
 
 /** Customer dashboard home. Every block loads independently, so one missing service never blanks the page. */
-export function CustomerHomeView({ base, name, stars, pkg, orders, rewards, notifications }: HomeProps) {
+export function CustomerHomeView({ base, name, stars, orders, rewards, notifications }: HomeProps) {
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">أهلاً {name}</h1>
-        <p className="text-sm text-ink-muted">ملخص حسابك وطلباتك ونجومك.</p>
+        <p className="text-sm text-ink-muted">ملخص حسابك وطلباتك ونقاطك.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <SectionGate result={stars}>{(d) => <StarBalance balance={d.balance} className="md:col-span-1" />}</SectionGate>
-        <SectionGate result={pkg}>
-          {(d) => (
-            <StatCard
-              label="الباقة الحالية"
-              icon="layers"
-              value={d.packageName ?? PACKAGE_STATE[d.state].label}
-              note={d.expiresAt ? `تنتهي ${formatDate(d.expiresAt)}` : PACKAGE_STATE[d.state].label}
-            />
-          )}
-        </SectionGate>
+        <SectionGate result={stars}>{(d) => <StarBalance balance={d.balance} caption="رصيد النقاط" className="md:col-span-2" />}</SectionGate>
         <SectionGate result={orders}>
           {(d) => <StatCard label="الطلبات الجارية" icon="box" tone="warning" value={formatNumber(d.filter((o) => o.subOrders.some((s) => ACTIVE_STATES.has(s.orderStatus))).length)} />}
         </SectionGate>
@@ -71,7 +60,7 @@ export function CustomerHomeView({ base, name, stars, pkg, orders, rewards, noti
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Shortcut href="/explore" icon="search" label="ابحث عن نشاط" />
           <Shortcut href="/offers" icon="tag" label="العروض" />
-          <Shortcut href={`${base}/packages`} icon="layers" label="شحن النجوم" />
+          <Shortcut href={`${base}/stars`} icon="star" label="نقاطي" />
           <Shortcut href={`${base}/orders`} icon="box" label="طلباتي" />
         </div>
       </section>
@@ -136,13 +125,13 @@ export function RewardsView({ data }: { data: RewardsOverview }) {
                   <span className="num text-lg font-bold">{formatNumber(t.threshold)} طلبات</span>
                   {t.granted ? <Badge tone="success">مُنحت</Badge> : reached ? <Badge tone="warning">قيد المنح</Badge> : <Badge>لم تتحقق</Badge>}
                 </div>
-                <p className="text-sm text-ink-muted"><strong className="num text-ink">{formatNumber(t.rewardStars)}</strong> نجمة إضافية</p>
+                <p className="text-sm text-ink-muted"><strong className="num text-ink">{formatNumber(t.rewardStars)}</strong> نقطة إضافية</p>
               </Card>
             </li>
           );
         })}
       </ul>
-      <p className="text-xs text-ink-muted">تُمنح المكافآت من النظام فقط بعد اكتمال الطلبات. المعروض هنا هو ما سجّله النظام، ولا تُمنح أي نجوم من الواجهة.</p>
+      <p className="text-xs text-ink-muted">تُمنح المكافآت من النظام فقط بعد اكتمال الطلبات. المعروض هنا هو ما سجّله النظام، ولا تُمنح أي نقاط من الواجهة.</p>
     </div>
   );
 }

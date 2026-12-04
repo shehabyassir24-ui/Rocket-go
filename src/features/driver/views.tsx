@@ -87,14 +87,14 @@ export function DriverHomeView({ data, base }: { data: DriverHomeData; base: str
         <StatCard label="بانتظار الاستلام" icon="list" value={formatNumber(data.waitingPickup)} />
         <StatCard label="في الطريق" icon="navigation" value={formatNumber(data.onTheRoad)} />
         <StatCard label="سلّمتها اليوم" icon="checkCircle" tone="success" value={formatNumber(data.completedToday)} />
-        <StatCard label="رصيد النجوم" icon="star" tone="warning" value={formatNumber(data.starsBalance)} />
+        <StatCard label="مكافآتك (نجوم)" icon="star" tone="warning" value={formatNumber(data.starsBalance)} />
       </div>
       <div className="flex flex-wrap gap-2">
         <LinkButton href={`${base}/board`}>طلبات متاحة</LinkButton>
         <LinkButton href={`${base}/tasks`} variant="outline">الطلبات المسندة إليّ</LinkButton>
         <LinkButton href={`${base}/trip`} variant="outline">قيد التوصيل</LinkButton>
       </div>
-      <p className="text-xs text-ink-muted">النشاط هو من يُسند لك الطلبات. لا تُخصم نجوم من السائق على الطلبات أو الرحلات.</p>
+      <p className="text-xs text-ink-muted">النشاط هو من يُسند لك الطلبات. Rocket مجاني للسائقين: مفيش اشتراك ولا خصم على الطلبات أو الرحلات.</p>
     </div>
   );
 }

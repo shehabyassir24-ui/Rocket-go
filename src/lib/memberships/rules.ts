@@ -9,11 +9,15 @@ export interface MembershipPlanDefinition {
   durationDays: number;
 }
 
-// Plus 30 EGP / Premium 60 EGP per month. Premium grants the 5% tier. Plus keeps the 8% tier: no Plus benefit was specified.
+// Subscription model: a shop is listed only while subscribed. Basic 100 EGP / Premium 200 EGP a month.
+// Premium = shown first with a "featured" badge and more free offers a month. No commission on either.
 export const DEFAULT_MEMBERSHIP_PLANS: readonly MembershipPlanDefinition[] = [
-  { code: "plus", nameAr: "بلس", priceCents: 3000, tier: "REGULAR", durationDays: 30 },
-  { code: "premium", nameAr: "بريميوم", priceCents: 6000, tier: "BUSINESS", durationDays: 30 },
+  { code: "plus", nameAr: "الباقة الأساسية", priceCents: 10000, tier: "REGULAR", durationDays: 30 },
+  { code: "premium", nameAr: "الباقة المميزة", priceCents: 20000, tier: "BUSINESS", durationDays: 30 },
 ];
+
+/** A newly approved shop gets this many free days on the basic plan. */
+export const TRIAL_DAYS = 30;
 
 const RANK: Record<TierName, number> = { REGULAR: 0, BUSINESS: 1 };
 

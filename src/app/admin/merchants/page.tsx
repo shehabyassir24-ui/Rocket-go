@@ -105,7 +105,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                 <input name="reason" required minLength={3} maxLength={300} placeholder="سبب تغيير العضوية" className={inputClass} />
                 <Button type="submit" size="sm" variant="secondary">تغيير العضوية</Button>
               </form>
-              <p className="text-xs text-ink-muted">تغيير العضوية يسري على الطلبات الجديدة فقط، ولا يغيّر عمولة أي طلب سابق.</p>
+              <p className="text-xs text-ink-muted">الباقة المميزة بتظهر المحل في الأول بعلامة «مميز» وبتديه عروض مجانية أكتر. الاشتراك نفسه بيتجدد من طلبات الاشتراك.</p>
             </div>
           </Card>
         ))}

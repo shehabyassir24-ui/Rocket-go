@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { generateSettlements, getSettlement, listSettlements, markSettlementPaid, previousMonthKey } from "@/server/settlements/service";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -27,6 +28,7 @@ async function shop(): Promise<Shop> {
   n += 1;
   const u = await db.user.create({ data: { phone: `+2014${String(n).padStart(8, "0")}`, name: `S${n}`, passwordHash: "x", role: "MERCHANT", status: "ACTIVE" } });
   const m = await db.merchant.create({ data: { ownerId: u.id, name: `shop ${n}`, businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, m.id);
   return { actor: { id: u.id, role: "MERCHANT", isSuperAdmin: false, permissions: [] }, merchantId: m.id };
 }
 

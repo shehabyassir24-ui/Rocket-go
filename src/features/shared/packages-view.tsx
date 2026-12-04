@@ -14,10 +14,12 @@ interface PackagesViewProps {
   purchaseAction?: (prev: FormState, formData: FormData) => Promise<FormState>;
   /** Extra line under the status, e.g. offer quota for merchants. */
   extra?: ReactNode;
+  /** Replaces the default "nothing is granted before approval" line. */
+  note?: string;
 }
 
 /** Current package status + purchase request. Nothing here grants stars or activates a package; the platform does after approving payment. */
-export function PackagesView({ options, current, instructions, purchaseAction, extra }: PackagesViewProps) {
+export function PackagesView({ options, current, instructions, purchaseAction, extra, note }: PackagesViewProps) {
   const info = PACKAGE_STATE[current.state];
   return (
     <div className="flex flex-col gap-5">
@@ -40,7 +42,7 @@ export function PackagesView({ options, current, instructions, purchaseAction, e
           </dl>
         ) : null}
         {extra}
-        <p className="text-xs text-ink-muted">لا تُمنح النجوم ولا تُفعَّل الباقة إلا بعد أن تعتمد الإدارة عملية الدفع.</p>
+        <p className="text-xs text-ink-muted">{note ?? "لا تُمنح النجوم ولا تُفعَّل الباقة إلا بعد أن تعتمد الإدارة عملية الدفع."}</p>
       </Card>
       <PurchasePanel options={options} current={current} instructions={instructions} action={purchaseAction} />
     </div>

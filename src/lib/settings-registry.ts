@@ -2,7 +2,7 @@
 // Values are always whole numbers. Ranges are enforced on the server for every write AND every read;
 // an invalid stored value is ignored and the default is used, so a bad edit cannot weaken security.
 
-export type SettingGroup = "orders" | "offers" | "contest" | "security";
+export type SettingGroup = "orders" | "points" | "offers" | "contest" | "security";
 
 export interface IntSettingDefinition {
   label: string;
@@ -17,18 +17,54 @@ export interface IntSettingDefinition {
 
 export const SETTING_DEFINITIONS = {
   // ───── orders & stars ─────
-  "orders.stars_charge_per_party": {
-    label: "النجوم المخصومة من كل طرف عن كل طلب فرعي",
-    help: "تُخصم من العميل ومن التاجر معاً عند موافقة التاجر على كل طلب فرعي، وتُسترجع مرة واحدة عند الإلغاء. الحد الأدنى للرصيد إعداد منفصل.",
-    group: "orders", unit: "نجمة", min: 0, max: 50, default: 2,
-  },
-  "stars.min_balance_customer": {
-    label: "الحد الأدنى لرصيد العميل لإرسال طلب",
-    group: "orders", unit: "نجمة", min: 0, max: 50, default: 5,
+  "orders.merchant_fee_per_order": {
+    label: "رسوم الطلب على التاجر",
+    help: "تُخصم من رصيد التاجر المدفوع مقدماً عند موافقته على كل طلب فرعي، وتُسترجع مرة واحدة لو اتلغى. العميل والسائق لا يدفعون شيئاً.",
+    group: "orders", unit: "جنيه", min: 0, max: 50, default: 2,
   },
   "stars.min_balance_merchant": {
     label: "الحد الأدنى لرصيد التاجر لاستقبال الطلبات",
-    group: "orders", unit: "نجمة", min: 0, max: 50, default: 5,
+    help: "لازم يكون على الأقل قد رسوم الطلب.",
+    group: "orders", unit: "جنيه", min: 0, max: 500, default: 5,
+  },
+  "stars.daily_charge_amount": {
+    label: "الخصم اليومي من الأرصدة",
+    help: "0 = متوقف (النظام الحالي: اشتراك شهري للتاجر فقط).",
+    group: "orders", unit: "نجمة", min: 0, max: 5, default: 0,
+  },
+  "points.per_order": {
+    label: "نقاط العميل عن كل طلب مكتمل",
+    group: "points", unit: "نقطة", min: 0, max: 50, default: 2,
+  },
+  "points.min_order_egp": {
+    label: "أقل قيمة منتجات للطلب عشان ياخد نقاط",
+    help: "يمنع الطلبات الصغيرة جداً لجمع النقاط.",
+    group: "points", unit: "جنيه", min: 0, max: 1000, default: 50,
+  },
+  "points.free_delivery_cost": {
+    label: "نقاط التوصيل المجاني",
+    group: "points", unit: "نقطة", min: 1, max: 1000, default: 70,
+  },
+  "points.discount_cost": {
+    label: "نقاط الخصم على المنتجات",
+    group: "points", unit: "نقطة", min: 1, max: 1000, default: 100,
+  },
+  "points.discount_egp": {
+    label: "قيمة خصم النقاط",
+    group: "points", unit: "جنيه", min: 1, max: 500, default: 25,
+  },
+  "offers.free_per_month_basic": {
+    label: "العروض المجانية شهرياً — الباقة الأساسية",
+    group: "offers", unit: "عرض", min: 0, max: 100, default: 2,
+  },
+  "offers.free_per_month_premium": {
+    label: "العروض المجانية شهرياً — الباقة المميزة",
+    group: "offers", unit: "عرض", min: 0, max: 100, default: 6,
+  },
+  "offers.extra_offer_price": {
+    label: "سعر العرض الإضافي بعد المجاني",
+    help: "يُخصم من رصيد التاجر.",
+    group: "offers", unit: "جنيه", min: 0, max: 1000, default: 15,
   },
   "stars.driver_multi_stop_bonus": {
     label: "مكافأة السائق عن كل محل إضافي في نفس الرحلة",

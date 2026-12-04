@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { getMyReviews, getRatingSummaries, listMerchantReviews, listPublicReviews, listReviewsForAdmin, setReviewHidden, submitReview } from "./service";
+import { subscribeShop } from "@/test/subscribe";
 
 process.env.APP_URL ??= "http://localhost:3000";
 process.env.SESSION_SECRET ??= "s".repeat(48);
@@ -26,6 +27,7 @@ async function setup(status: "DELIVERED" | "PREPARING" = "DELIVERED") {
   const owner = await user("MERCHANT");
   const customer = await user("CUSTOMER", "Mona Ali");
   const shop = await db.merchant.create({ data: { ownerId: owner.u.id, name: `shop${n}`, businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, shop.id);
   const order = await db.order.create({ data: { customerId: customer.u.id, merchantId: shop.id, orderStatus: status, subtotalCents: 10_000, deliveryFeeCents: 2_000, totalCents: 12_000, merchantTierSnap: "REGULAR", commissionBp: 800, commissionBaseCents: 10_000, commissionCents: 800, deliveryRuleSnap: {}, addressSnap: {} } });
   return { owner, customer, shop, order };
 }

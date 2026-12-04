@@ -1,4 +1,5 @@
 import "server-only";
+import { settlePointsOnDelivery } from "@/server/points/service";
 import type { DeliveryStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -80,6 +81,7 @@ export async function deliver(actor: Actor, orderId: string, input: DeliverInput
     const now = new Date();
     await moveStatus(tx, order, "DELIVERED", actor.id, null);
     await setDeliveryStatus(tx, order, "DELIVERED", actor.id, null);
+    await settlePointsOnDelivery(tx, order, actor.id);
     await tx.deliveryRecord.update({
       where: { id: record.id },
       data: input.feeCollected ? { deliveredAt: now, collectionStatus: "COLLECTED", collectedAt: now } : { deliveredAt: now, collectionStatus: "EXCEPTION", exceptionNote: note },

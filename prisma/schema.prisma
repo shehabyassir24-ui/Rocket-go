@@ -101,6 +101,10 @@ enum StarReason {
   PLAN_GRANT
   OFFER_EXTENSION
   DELIVERY_BONUS
+  POINTS_EARNED
+  POINTS_REDEEMED
+  POINTS_RETURNED
+  REWARD_COMPENSATION
 }
 
 // ───────────── Users, auth, permissions ─────────────
@@ -454,6 +458,8 @@ model Order {
   deliveryRuleSnap    Json // fee rule used, frozen at order time
   addressSnap         Json // delivery address, frozen at order time
 
+  rewardKind      String? // points reward on this sub-order: FREE_DELIVERY | DISCOUNT (discountCents holds its value)
+  rewardPoints    Int       @default(0) // points the customer spent on it (returned if the order is cancelled)
   starsChargedAt  DateTime? // set once, when the merchant approves
   starsRefundedAt DateTime? // set once, on cancellation after charge
   approvedAt      DateTime?
@@ -658,6 +664,7 @@ model ParentOrder {
   idempotencyKey   String
   subtotalCents    Int
   deliveryFeeCents Int
+  discountCents    Int      @default(0) // points reward used on this checkout
   totalCents       Int
   addressSnap      Json
   createdAt        DateTime @default(now())

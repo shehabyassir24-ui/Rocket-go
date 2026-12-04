@@ -24,10 +24,21 @@ export interface CheckoutAddress {
   feeCents: number | null;
 }
 
+export interface CheckoutPoints {
+  balance: number;
+  perOrder: number;
+  minOrderEgp: number;
+  freeDeliveryCost: number;
+  discountCost: number;
+  discountCents: number;
+}
+
+type Reward = "FREE_DELIVERY" | "DISCOUNT";
+
 interface CheckoutViewProps {
   signedIn: boolean;
-  /** Current admin-configured star rules (minimum balance to start vs. cost per order). Null = unknown, show no numbers. */
-  starRules?: { minBalance: number; chargePerOrder: number } | null;
+  /** The customer's points and reward prices (admin settings). Null = unknown or guest. */
+  points?: CheckoutPoints | null;
   /** The signed-in customer's saved addresses (empty for guests). */
   addresses?: CheckoutAddress[];
 }
@@ -36,11 +47,12 @@ interface CheckoutViewProps {
  * Checkout review. It shows what will be sent (items per merchant) and keeps delivery fees separate.
  * Totals and the delivery fee are decided by the server; the order only exists once the server accepts it.
  */
-export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutViewProps) {
+export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewProps) {
   const { lines, hydrated, dispatch } = useCart();
   const router = useRouter();
   const [addressId, setAddressId] = useState(addresses[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
   const [pending, startTransition] = useTransition();
   const chosenAddress = addresses.find((a) => a.id === addressId);
   // One key per attempt-set: retrying after a network error must not create a second order.
@@ -53,6 +65,7 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
         idempotencyKey,
         addressId,
         lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, expectedUnitPriceCents: l.priceCents })),
+        reward,
       });
       if (result.ok) {
         dispatch({ type: "clear" });
@@ -73,6 +86,11 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
     );
   }
   const groups = groupByMerchant(lines);
+  const fee = chosenAddress?.feeCents ?? null;
+  const biggest = groups.reduce((m, g) => Math.max(m, g.subtotalCents), 0);
+  // Mirrors the server (which decides): the reward goes on the shop with the biggest basket.
+  const rewardCents = reward === "FREE_DELIVERY" ? (fee ?? 0) : reward === "DISCOUNT" && points ? Math.min(points.discountCents, biggest) : 0;
+  const goodsCents = groups.reduce((n, g) => n + g.subtotalCents, 0);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -121,11 +139,31 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
 
       <aside className="flex h-fit flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card lg:sticky lg:top-24">
         <h2 className="text-lg font-bold">قبل التأكيد</h2>
-        {starRules ? (
-          <Notice tone="info">
-            يلزم رصيد لا يقل عن <strong className="num">{formatNumber(starRules.minBalance)}</strong> نجوم لبدء الطلب، وتكلفة كل طلب{" "}
-            <strong className="num">{formatNumber(starRules.chargePerOrder)}</strong> نجمة. هذه تكلفة النجوم فقط، منفصلة عن ثمن المنتجات ورسوم التوصيل، ولا تُخصم إلا بعد موافقة التاجر وتأكيد الخادم.
-          </Notice>
+        {points ? (
+          <div className="flex flex-col gap-2 rounded-control border border-line p-3">
+            <p className="flex items-center justify-between text-sm">
+              <span className="font-bold">نقاطك</span>
+              <span className="num font-bold">{formatNumber(points.balance)} نقطة</span>
+            </p>
+            <RewardOption
+              label="توصيل مجاني"
+              cost={points.freeDeliveryCost}
+              balance={points.balance}
+              checked={reward === "FREE_DELIVERY"}
+              disabled={fee === 0}
+              onChange={(on) => setReward(on ? "FREE_DELIVERY" : null)}
+            />
+            <RewardOption
+              label={`خصم ${formatEgp(points.discountCents)} على المنتجات`}
+              cost={points.discountCost}
+              balance={points.balance}
+              checked={reward === "DISCOUNT"}
+              onChange={(on) => setReward(on ? "DISCOUNT" : null)}
+            />
+            <p className="text-xs text-ink-muted">
+              بتكسب <span className="num">{formatNumber(points.perOrder)}</span> نقطة على كل طلب يوصلك قيمته <span className="num">{formatNumber(points.minOrderEgp)}</span> جنيه أو أكتر. لو الطلب اتلغى نقاطك بترجعلك.
+            </p>
+          </div>
         ) : null}
         <dl className="flex flex-col gap-2 text-sm">
           {groups.map((g) => (
@@ -136,12 +174,18 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
           ))}
           <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
             <dt className="text-ink-muted">رسوم التوصيل (متوقعة)</dt>
-            <dd className="num font-semibold">{chosenAddress && chosenAddress.feeCents !== null ? formatEgp(chosenAddress.feeCents * groups.length) : <span className="text-xs text-ink-muted">اختر عنواناً</span>}</dd>
+            <dd className="num font-semibold">{fee !== null ? formatEgp(fee * groups.length) : <span className="text-xs text-ink-muted">اختر عنواناً</span>}</dd>
           </div>
-          {chosenAddress && chosenAddress.feeCents !== null ? (
+          {rewardCents > 0 ? (
+            <div className="flex items-center justify-between gap-3 text-success">
+              <dt>خصم النقاط</dt>
+              <dd className="num font-semibold">− {formatEgp(rewardCents)}</dd>
+            </div>
+          ) : null}
+          {fee !== null ? (
             <div className="flex items-center justify-between gap-3 text-base">
               <dt className="font-bold">الإجمالي المتوقع</dt>
-              <dd className="num font-bold">{formatEgp(groups.reduce((n, g) => n + g.subtotalCents, 0) + chosenAddress.feeCents * groups.length)}</dd>
+              <dd className="num font-bold">{formatEgp(goodsCents + fee * groups.length - rewardCents)}</dd>
             </div>
           ) : null}
         </dl>
@@ -162,5 +206,17 @@ export function CheckoutView({ signedIn, starRules, addresses = [] }: CheckoutVi
         )}
       </aside>
     </div>
+  );
+}
+
+function RewardOption({ label, cost, balance, checked, disabled, onChange }: { label: string; cost: number; balance: number; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const enough = balance >= cost;
+  const off = !enough || disabled;
+  return (
+    <label className={`flex min-h-11 items-center gap-3 rounded-control px-2 py-1.5 text-sm ${off ? "opacity-60" : "cursor-pointer hover:bg-canvas"}`}>
+      <input type="checkbox" className="size-4 accent-brand" checked={checked} disabled={off} onChange={(e) => onChange(e.target.checked)} />
+      <span className="flex-1 font-semibold">{label}</span>
+      <span className="num text-xs text-ink-muted">{enough ? `${formatNumber(cost)} نقطة` : `محتاج ${formatNumber(cost - balance)} نقطة كمان`}</span>
+    </label>
   );
 }

@@ -12,7 +12,7 @@ export default async function Page() {
   const result = await loadPurchaseReviews(user);
   return (
     <>
-      <PageHeader title="مراجعة طلبات شراء الباقات" description="اعتمد أو ارفض التحويلات اليدوية بعد مراجعة الإيصال. تحويلات الطلبات يؤكدها كل تاجر لنفسه." />
+      <PageHeader title="مراجعة التحويلات: اشتراكات المحلات وشحن الرصيد" description="اعتمد أو ارفض التحويلات اليدوية بعد مراجعة الإيصال. تحويلات الطلبات يؤكدها كل تاجر لنفسه." />
       {result.status === "ready" ? <PurchaseReviewPanel rows={result.data} /> : <ResultState result={result} />}
     </>
   );

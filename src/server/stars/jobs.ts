@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
 import { cairoDayKey, cairoMonthBounds, cairoMonthKey, dailyChargeDecision, ledgerKeys, rewardsDue } from "@/lib/stars/rules";
 import { notifyInTx } from "@/server/notifications/service";
 import { applyStarMove } from "@/server/stars/ledger";
@@ -21,6 +22,8 @@ export interface JobSummary {
 export async function runDailyStarCharge(now = new Date()): Promise<JobSummary> {
   const day = cairoDayKey(now);
   const summary: JobSummary = { processed: 0, applied: 0, skipped: 0, failed: 0 };
+  const amount = await getSetting("stars.daily_charge_amount");
+  if (amount <= 0) return summary; // switched off: merchants pay a monthly subscription instead
   let cursor: string | undefined;
   for (;;) {
     const users = await db.user.findMany({
@@ -40,11 +43,11 @@ export async function runDailyStarCharge(now = new Date()): Promise<JobSummary> 
       try {
         await db.$transaction(async (tx) => {
           const account = await tx.starAccount.findUnique({ where: { userId: user.id } });
-          if (dailyChargeDecision(account?.balance ?? 0) === "SKIP_INSUFFICIENT") {
+          if (dailyChargeDecision(account?.balance ?? 0, amount) === "SKIP_INSUFFICIENT") {
             summary.skipped += 1;
             return;
           }
-          const result = await applyStarMove(tx, { userId: user.id, amount: -1, reason: "DAILY_CHARGE", idempotencyKey: ledgerKeys.daily(user.id, day), note: day });
+          const result = await applyStarMove(tx, { userId: user.id, amount: -amount, reason: "DAILY_CHARGE", idempotencyKey: ledgerKeys.daily(user.id, day), note: day });
           if (result.applied) summary.applied += 1;
           else summary.skipped += 1;
         });

@@ -12,6 +12,7 @@ import { approveLegalPage } from "@/server/legal/service";
 import { createOffer, createOfferAsAdmin, listPublicOffers, stopOffer } from "@/server/offers/service";
 import { placeOrder } from "@/server/orders/checkout";
 import { applyStarMove } from "@/server/stars/ledger";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -58,6 +59,7 @@ beforeEach(async () => {
   await stars(owner.id, 20);
   addressId = (await db.address.create({ data: { userId: customer.id, line: "شارع 9", zoneId: zone.id } })).id;
   const shop = await db.merchant.create({ data: { ownerId: owner.id, name: "متجر", businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, shop.id);
   shopId = shop.id;
   p1 = await db.product.create({ data: { merchantId: shop.id, categoryId: category.id, nameAr: "منتج 1", priceCents: 10_000 } });
   p2 = await db.product.create({ data: { merchantId: shop.id, categoryId: category.id, nameAr: "منتج 2", priceCents: 4_000 } });
@@ -79,6 +81,7 @@ describe("offer discounts", () => {
     expect(await createOffer(owner, { title: "خصم صفر", discount: { type: "FIXED", value: 0 }, productIds: [p2.id] })).toEqual({ ok: false, error: "DISCOUNT_INVALID" });
     const other = await user("MERCHANT");
     const strangerShop = await db.merchant.create({ data: { ownerId: other.id, name: "غريب", businessType: "restaurant", status: "APPROVED" } });
+    await subscribeShop(db, strangerShop.id);
     const foreign = await db.product.create({ data: { merchantId: strangerShop.id, categoryId: (await db.category.findFirstOrThrow()).id, nameAr: "x", priceCents: 1000 } });
     expect(await createOffer(owner, { title: "منتج غيري", discount: { type: "PERCENT", value: 1000 }, productIds: [foreign.id] })).toEqual({ ok: false, error: "INVALID_REQUEST" });
 
@@ -222,6 +225,7 @@ describe("admin creates an offer on behalf of a shop", () => {
     expect(await createOfferAsAdmin(superAdmin, shopId, d(3100, [p1.id]))).toEqual({ ok: false, error: "DISCOUNT_ABOVE_LIMIT" });
     const other = await user("MERCHANT");
     const otherShop = await db.merchant.create({ data: { ownerId: other.id, name: "محل آخر", businessType: "restaurant", status: "APPROVED" } });
+    await subscribeShop(db, otherShop.id);
     expect(await createOfferAsAdmin(superAdmin, otherShop.id, d(1000, [p1.id]))).toEqual({ ok: false, error: "INVALID_REQUEST" }); // another shop's product
     expect((await createOfferAsAdmin(superAdmin, shopId, d(1000, [p1.id]))).ok).toBe(true);
     expect(await createOfferAsAdmin(superAdmin, shopId, d(1000, [p2.id]))).toEqual({ ok: false, error: "TOO_MANY_DISCOUNTED_OFFERS" }); // counts the owner's and admin's offers together

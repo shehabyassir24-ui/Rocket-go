@@ -87,6 +87,13 @@ export default async function MerchantOverviewPage() {
         </Card>
       ) : null}
 
+      {shop.status === "APPROVED" && packages.status === "ready" && packages.data.membership.current.state !== "ACTIVE" ? (
+        <Link href="/merchant/packages" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/5 p-4 font-bold text-ink">
+          <Icon name="alert" className="size-5 shrink-0 text-danger" />
+          اشتراك محلك منتهي، فالمحل مش ظاهر للعملاء. جدّد الاشتراك عشان يرجع يستقبل طلبات.
+          <Icon name="chevronLeft" className="ms-auto size-5" />
+        </Link>
+      ) : null}
       {shop.status === "APPROVED" ? <PushPrompt text="يوصلك تنبيه بكل طلب جديد ورسالة من العميل، حتى والموقع مقفول." /> : null}
       {shop.status === "APPROVED" ? <ShopControls pausedUntil={isPaused(shop.pausedUntil) ? shop.pausedUntil!.toISOString() : null} prepMinutes={shop.prepMinutes} /> : null}
 
@@ -128,7 +135,7 @@ export default async function MerchantOverviewPage() {
         <StatCard label="المنتجات" icon="store" value={formatNumber(products.length)} note={shop.status === "APPROVED" ? `${formatNumber(available)} متاح للطلب` : "تُدار بعد اعتماد النشاط"} />
         <StatCard label="طلبات النهارده" icon="box" tone="warning" value={formatNumber(today?.orders ?? 0)} note={today ? `مبيعات ${formatEgp(today.salesCents)} · ${formatNumber(counts?.active ?? 0)} بيتجهز` : undefined} />
         <SectionGate result={offers}>{(d) => <StatCard label="عروض جارية" icon="tag" tone="success" value={formatNumber(d.offers.filter((o) => o.state === "ACTIVE").length)} />}</SectionGate>
-        <SectionGate result={packages}>{(d) => <StatCard label="رصيد النجوم" icon="star" tone="warning" value={formatNumber(d.stars.balance)} />}</SectionGate>
+        <SectionGate result={packages}>{(d) => <StatCard label="الاشتراك" icon="star" tone={d.membership.current.state === "ACTIVE" ? "success" : "warning"} value={d.membership.current.state === "ACTIVE" ? `${formatNumber(d.membership.current.daysLeft ?? 0)} يوم` : "منتهي"} note={`الرصيد ${formatNumber(d.stars.balance)} جنيه`} />}</SectionGate>
       </div>
 
       {shop.status === "APPROVED" ? (

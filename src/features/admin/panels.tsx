@@ -9,7 +9,7 @@ import { EmptyState, Notice } from "@/components/ui/states";
 import type { FormState } from "@/lib/form-state";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { formatEgp } from "@/lib/money";
-import { adminStopOfferAction, contestAction, handleComplaintAction, reviewPurchaseAction, reviewRefundAction, updatePlanAction } from "./actions";
+import { adminStopOfferAction, contestAction, handleComplaintAction, reviewMembershipAction, reviewPurchaseAction, reviewRefundAction, updateMembershipPlanAction, updatePlanAction } from "./actions";
 import type { ComplaintsAdminData, ContestAdminData, OfferAdminRow, PackageAdminRow, PurchaseReviewRow } from "./types";
 
 const idle: FormState = {};
@@ -28,17 +28,21 @@ function Feedback({ state }: { state: FormState }) {
 // ───────────── payments: plan purchases ─────────────
 
 function PurchaseCard({ row }: { row: PurchaseReviewRow }) {
-  const [state, action, pending] = useActionState(reviewPurchaseAction, idle);
+  const [state, action, pending] = useActionState(row.kind === "MEMBERSHIP" ? reviewMembershipAction : reviewPurchaseAction, idle);
   return (
     <Card className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold">{row.buyerName} <span className="text-xs font-normal text-ink-muted">({ROLE_LABEL[row.buyerRole] ?? row.buyerRole})</span></h3>
+        <h3 className="font-bold">{row.kind === "MEMBERSHIP" ? <Badge tone="info">اشتراك محل</Badge> : null} {row.buyerName} <span className="text-xs font-normal text-ink-muted">({ROLE_LABEL[row.buyerRole] ?? row.buyerRole})</span></h3>
         {row.flagged ? <Badge tone="danger">رقم عملية متكرر</Badge> : null}
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
         <div><dt className="text-ink-muted">الباقة</dt><dd className="font-semibold">{row.planName}</dd></div>
         <div><dt className="text-ink-muted">المبلغ</dt><dd className="num font-bold">{formatEgp(row.priceCents)}</dd></div>
-        <div><dt className="text-ink-muted">النجوم عند الاعتماد</dt><dd className="num font-semibold">{formatNumber(row.stars)}</dd></div>
+        {row.kind === "MEMBERSHIP" ? (
+          <div><dt className="text-ink-muted">عند الاعتماد</dt><dd className="font-semibold">المحل يظهر ويستقبل طلبات 30 يوم إضافية</dd></div>
+        ) : (
+          <div><dt className="text-ink-muted">الرصيد عند الاعتماد</dt><dd className="num font-semibold">{formatNumber(row.stars)}</dd></div>
+        )}
         <div><dt className="text-ink-muted">وسيلة التحويل</dt><dd>{row.method}</dd></div>
         <div><dt className="text-ink-muted">رقم العملية</dt><dd className="ltr-isolate num font-semibold">{row.referenceNo}</dd></div>
         <div><dt className="text-ink-muted">وقت الطلب</dt><dd className="num">{formatDateTime(row.createdAt)}</dd></div>
@@ -88,6 +92,39 @@ function PlanForm({ plan }: { plan: PackageAdminRow }) {
         </div>
       </form>
     </Card>
+  );
+}
+
+export interface MembershipPlanAdminRow { code: string; name: string; priceCents: number; tier: string; isActive: boolean }
+
+function MembershipPlanForm({ plan }: { plan: MembershipPlanAdminRow }) {
+  const [state, action, pending] = useActionState(updateMembershipPlanAction, idle);
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold">{plan.name} <span className="text-xs font-normal text-ink-muted">(اشتراك محل شهري)</span></h3>
+        <Badge tone={plan.isActive ? "success" : "neutral"}>{plan.isActive ? "معروض" : "غير معروض"}</Badge>
+      </div>
+      <form action={action} className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="code" value={plan.code} />
+        <Field label="السعر الشهري (جنيه)" name="priceEgp" type="number" min={1} step="1" defaultValue={plan.priceCents / 100} required />
+        <label className="flex items-center gap-2 pb-2 text-sm font-semibold"><input type="checkbox" name="isActive" defaultChecked={plan.isActive} /> معروض للتجار</label>
+        <Button type="submit" loading={pending}>حفظ</Button>
+        <Feedback state={state} />
+      </form>
+    </Card>
+  );
+}
+
+export function MembershipPlansAdminPanel({ rows, canEdit }: { rows: MembershipPlanAdminRow[]; canEdit: boolean }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-bold">اشتراكات المحلات</h2>
+      <Notice>المحل يظهر للعملاء طول ما اشتراكه شغال. كل محل جديد بياخد أول شهر مجاناً عند اعتماده.</Notice>
+      {rows.map((p) => (canEdit ? <MembershipPlanForm key={p.code} plan={p} /> : (
+        <Card key={p.code} className="flex items-center justify-between gap-2"><span className="font-bold">{p.name}</span><span className="num text-sm">{formatEgp(p.priceCents)} / شهر</span></Card>
+      )))}
+    </section>
   );
 }
 

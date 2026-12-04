@@ -13,6 +13,7 @@ import { assignDriver, deliver, listMyDeliveries, pickUp, reportFailure } from "
 import { claimOrder, listBoard, releaseOrder } from "@/server/orders/driver-board";
 import { advanceOrder, cancelOrder, confirmPayment, decideOrder, requestCancellation, resolveCancellation, submitPayment } from "@/server/orders/lifecycle";
 import { applyStarMove, getStarBalance } from "@/server/stars/ledger";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -59,7 +60,9 @@ beforeEach(async () => {
   const address = await db.address.create({ data: { userId: customer.id, line: "شارع 9", zoneId: zone.id } });
   for (const u of [customer, owner, otherOwner]) await give(u.id, 20);
   const shop = await db.merchant.create({ data: { ownerId: owner.id, name: "A", businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, shop.id);
   const other = await db.merchant.create({ data: { ownerId: otherOwner.id, name: "B", businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, other.id);
   const product = await db.product.create({ data: { merchantId: shop.id, categoryId: category.id, nameAr: "منتج", priceCents: 5000 } });
   w = { customer, stranger, owner, otherOwner, shopId: shop.id, otherShopId: other.id, productId: product.id, addressId: address.id };
 });
@@ -87,7 +90,7 @@ const status = async (id: string) => (await db.order.findUniqueOrThrow({ where: 
 describe("cancellation request", () => {
   it("customer asks, shop accepts: stars go back to both once, refund opens, repeats do nothing", async () => {
     const id = await approvedOrder();
-    expect(await getStarBalance(db, w.customer.id)).toBe(18);
+    expect(await getStarBalance(db, w.customer.id)).toBe(20);
     expect(await cancelOrder(w.customer, id, "غيرت رأيي")).toEqual({ ok: false, error: "WRONG_STATE" }); // direct cancel is closed after acceptance
     expect((await requestCancellation(w.customer, id, "غيرت رأيي")).ok).toBe(true);
     expect(await status(id)).toBe("CANCELLATION_REQUESTED");
@@ -100,7 +103,7 @@ describe("cancellation request", () => {
     expect(await status(id)).toBe("CANCELLED");
     expect(await getStarBalance(db, w.customer.id)).toBe(20);
     expect(await getStarBalance(db, w.owner.id)).toBe(20);
-    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_REFUND" } })).toBe(2);
+    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_REFUND" } })).toBe(1);
     expect(await db.refund.count({ where: { orderId: id } })).toBe(1);
     expect(await resolveCancellation(w.owner, id, "ACCEPT")).toEqual({ ok: false, error: "WRONG_STATE" });
     expect(await cancelOrder(w.owner, id, "تاني")).toEqual({ ok: false, error: "WRONG_STATE" });
@@ -116,7 +119,7 @@ describe("cancellation request", () => {
     expect(await resolveCancellation(w.owner, id, "DECLINE")).toEqual({ ok: false, error: "INVALID_REQUEST" });
     expect((await resolveCancellation(w.owner, id, "DECLINE", "بدأ التجهيز فعلاً")).ok).toBe(true);
     expect(await status(id)).toBe("PREPARING");
-    expect(await getStarBalance(db, w.customer.id)).toBe(18);
+    expect(await getStarBalance(db, w.customer.id)).toBe(20);
     expect(await db.notification.count({ where: { userId: w.customer.id, type: "ORDER_CANCEL_DECLINED" } })).toBe(1);
     expect((await requestCancellation(w.customer, id, "تاني مرة")).ok).toBe(true); // a new request is a new request
     expect(await db.notification.count({ where: { userId: w.owner.id, type: "ORDER_CANCEL_REQUESTED" } })).toBe(2);
@@ -138,7 +141,7 @@ describe("cancellation request", () => {
     await requestCancellation(w.customer, id, "عايز ألغي");
     expect((await cancelOrder(w.owner, id, "تم الاتفاق")).ok).toBe(true);
     expect(await getStarBalance(db, w.customer.id)).toBe(20);
-    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_REFUND" } })).toBe(2);
+    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_REFUND" } })).toBe(1);
   });
 });
 

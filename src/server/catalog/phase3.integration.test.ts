@@ -259,7 +259,7 @@ describe("public catalog (what customers may see)", () => {
 
     const shops = await listPublicMerchants();
     expect(shops.map((s) => s.name)).toEqual(["متجر ظاهر"]);
-    expect(Object.keys(shops[0] ?? {}).sort()).toEqual(["address", "businessType", "busy", "description", "hasImage", "id", "isOpen", "name", "prepMinutes"]);
+    expect(Object.keys(shops[0] ?? {}).sort()).toEqual(["address", "businessType", "busy", "description", "featured", "hasImage", "id", "isOpen", "name", "prepMinutes"]);
     expect(live.id).toBeTruthy();
   });
 

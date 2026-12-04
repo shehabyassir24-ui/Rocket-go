@@ -1,4 +1,5 @@
 import "server-only";
+import { grantTrialMembership } from "@/server/memberships/service";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -71,6 +72,7 @@ export async function createShopByAdmin(actor: Actor, ownerId: string, input: Ad
         reviewedAt: new Date(),
       },
     });
+    await grantTrialMembership(tx, created.id, owner.id, actor.id); // free first month, as for any approved shop
     await writeAudit({ actorId: actor.id, action: "MERCHANT_CREATED_BY_ADMIN", entityType: "Merchant", entityId: created.id, after: { name: base.value.name, businessType: base.value.businessType, ownerId: owner.id } }, tx);
     return { ok: true, id: created.id };
   });

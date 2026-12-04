@@ -35,7 +35,7 @@ const buy = async (who: Actor, planCode: string, referenceNo = `MEM-REF-${(ref +
 const tierOf = async (merchantId: string) => (await db.merchant.findUniqueOrThrow({ where: { id: merchantId } })).tier;
 
 beforeEach(async () => {
-  await db.$executeRawUnsafe('TRUNCATE "MembershipPurchase","Membership","MembershipPlan","PlanPurchase","ReceiptUpload","Payment","PaymentMethodConfig","Notification","AuditLog","Merchant","BusinessType","User" RESTART IDENTITY CASCADE');
+  await db.$executeRawUnsafe('TRUNCATE "MembershipPurchase","Membership","MembershipPlan","PlanPurchase","Plan","ReceiptUpload","Payment","PaymentMethodConfig","Notification","AuditLog","Merchant","BusinessType","User" RESTART IDENTITY CASCADE');
   await db.businessType.create({ data: { code: "restaurant", nameAr: "مطعم" } });
   await db.paymentMethodConfig.create({ data: { code: "instapay", nameAr: "انستا باي", isEnabled: true, receiverNumber: "01000000000" } });
   for (const [i, p] of DEFAULT_MEMBERSHIP_PLANS.entries()) await db.membershipPlan.create({ data: { ...p, sortOrder: i } });
@@ -169,7 +169,7 @@ describe("membership catalog", () => {
     const r = await buy(actor, "premium");
     if (!r.ok) throw new Error("setup");
     expect((await updateMembershipPlan(admin, "premium", { priceCents: 7000 })).ok).toBe(true);
-    expect((await db.membershipPurchase.findUniqueOrThrow({ where: { id: r.purchaseId } })).priceCentsSnap).toBe(6000);
+    expect((await db.membershipPurchase.findUniqueOrThrow({ where: { id: r.purchaseId } })).priceCentsSnap).toBe(20000);
     expect(await updateMembershipPlan(admin, "premium", { priceCents: 0 })).toEqual({ ok: false, error: "INVALID_REQUEST" });
     await expect(updateMembershipPlan(supportOnly, "premium", { priceCents: 7000 })).rejects.toBeInstanceOf(AuthorizationError);
     expect(await db.auditLog.count({ where: { action: "MEMBERSHIP_PLAN_UPDATED" } })).toBe(1);

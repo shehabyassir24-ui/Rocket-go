@@ -16,6 +16,8 @@ export interface PackageOption {
   bonusStars: number;
   /** Merchant packages only: offers a merchant may publish per package cycle. */
   offerQuota?: number;
+  /** Subscription plans: what the plan gives, shown instead of the star counts. */
+  features?: string[];
 }
 
 export interface CurrentPackage {

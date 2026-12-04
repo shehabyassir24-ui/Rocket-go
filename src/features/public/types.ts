@@ -13,6 +13,8 @@ export interface ShopSummary {
   prepMinutes?: number | null;
   /** Average of visible customer reviews; null while the shop has none. */
   rating?: { average: number; count: number } | null;
+  /** Premium subscription: listed first with a badge. */
+  featured?: boolean;
 }
 
 export interface ShopReviewView {

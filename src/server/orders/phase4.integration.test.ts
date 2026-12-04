@@ -14,6 +14,7 @@ import { advanceOrder, cancelOrder, confirmPayment, decideOrder, rejectPayment, 
 import { escalateOverdueRefunds, reviewRefund, submitRefundProof } from "@/server/refunds/service";
 import { applyStarMove, getStarBalance } from "@/server/stars/ledger";
 import { runDailyStarCharge, runMonthlyRewards } from "@/server/stars/jobs";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -32,6 +33,7 @@ async function giveStars(userId: string, amount: number, key: string) {
 
 async function shop(owner: Actor, name: string, price: number) {
   const m = await db.merchant.create({ data: { ownerId: owner.id, name, businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, m.id);
   const category = await db.category.findFirstOrThrow();
   const p = await db.product.create({ data: { merchantId: m.id, categoryId: category.id, nameAr: `منتج ${name}`, priceCents: price } });
   return { merchant: m, product: p };
@@ -104,7 +106,7 @@ describe("placeOrder", () => {
     expect(parent.totalCents).toBe(17000);
     expect(parent.suborders.reduce((s, o) => s + o.totalCents, 0)).toBe(parent.totalCents);
     const subA = parent.suborders.find((o) => o.merchantId === w.a.merchant.id)!;
-    expect(subA.commissionCents).toBe(800); // 8% of 10000
+    expect(subA.commissionCents).toBe(800); // 8% of 10000 (this test world still has the old rates; production is 0%)
     expect(subA.orderStatus).toBe("AWAITING_PAYMENT");
   });
 
@@ -122,18 +124,24 @@ describe("placeOrder", () => {
     expect(await db.parentOrder.count()).toBe(0);
   });
 
-  it("stays closed until the response window is configured, and needs the minimum star balance", async () => {
+  it("stays closed until the response window is configured; a customer needs no balance to order", async () => {
     await db.$executeRawUnsafe('TRUNCATE "PlatformSettingVersion"'); // settings history is append-only (DELETE is blocked by trigger)
     invalidateSettingsCache();
     expect((await place("key-bbbbbbbb"))).toEqual({ ok: false, error: "TRADING_NOT_CONFIGURED" });
     await setting("orders.merchant_response_minutes", 30);
-    await setting("stars.min_balance_customer", 50);
-    expect((await place("key-cccccccc"))).toEqual({ ok: false, error: "CUSTOMER_STARS_TOO_LOW" });
+    await giveStars(w.customer.id, -20, "drain:customer");
+    expect((await place("key-cccccccc")).ok).toBe(true);
+  });
+
+  it("a shop without a running subscription is not orderable", async () => {
+    await db.membership.update({ where: { merchantId: w.a.merchant.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const r = await placeOrder(w.customer, { idempotencyKey: "key-nosub-aaaa", addressId: w.addressId, lines: [{ productId: w.a.product.id, quantity: 1 }] });
+    expect(r).toMatchObject({ ok: false, error: "MERCHANT_UNAVAILABLE", merchantId: w.a.merchant.id });
   });
 });
 
 describe("order lifecycle", () => {
-  it("charges 2 stars to each side exactly once on approval and refunds exactly once on cancel", async () => {
+  it("charges the shop its per-order fee (2) exactly once on approval, the customer nothing, and refunds once on cancel", async () => {
     const r = await place();
     if (!r.ok) throw new Error("setup");
     const id = r.suborderIds[0]!;
@@ -143,17 +151,17 @@ describe("order lifecycle", () => {
     expect((await decideOrder(owner, id, "APPROVE")).ok).toBe(false); // payment not confirmed yet
     await payAndConfirm(id, owner);
     expect((await decideOrder(owner, id, "APPROVE")).ok).toBe(true);
-    expect(await getStarBalance(db, w.customer.id)).toBe(18);
+    expect(await getStarBalance(db, w.customer.id)).toBe(20);
     expect(await getStarBalance(db, owner.id)).toBe(18);
 
     expect(await decideOrder(owner, id, "APPROVE")).toEqual({ ok: false, error: "WRONG_STATE" });
-    expect(await getStarBalance(db, w.customer.id)).toBe(18);
+    expect(await getStarBalance(db, owner.id)).toBe(18);
 
     expect((await cancelOrder(owner, id, "تعذر التجهيز")).ok).toBe(true);
     expect(await getStarBalance(db, w.customer.id)).toBe(20);
     expect(await getStarBalance(db, owner.id)).toBe(20);
     expect((await cancelOrder(owner, id, "مرة ثانية")).ok).toBe(false);
-    expect(await getStarBalance(db, w.customer.id)).toBe(20);
+    expect(await getStarBalance(db, owner.id)).toBe(20);
     expect(await db.refund.count({ where: { orderId: id } })).toBe(1); // confirmed money must be returned
     const types = (await db.notification.findMany({ where: { userId: w.customer.id } })).map((x) => x.type).sort();
     expect(types).toEqual(["ORDER_APPROVED", "ORDER_CANCELLED", "PAYMENT_CONFIRMED"]);
@@ -180,8 +188,8 @@ describe("order lifecycle", () => {
     await payAndConfirm(id, owner);
     const results = await Promise.all([decideOrder(owner, id, "APPROVE"), decideOrder(owner, id, "APPROVE")]);
     expect(results.filter((x) => x.ok).length).toBe(1);
-    expect(await getStarBalance(db, w.customer.id)).toBe(18);
-    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_CHARGE" } })).toBe(2);
+    expect(await getStarBalance(db, owner.id)).toBe(18);
+    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_CHARGE" } })).toBe(1);
   });
 
   it("does not approve when a side cannot afford it, and changes nothing", async () => {
@@ -320,7 +328,13 @@ describe("star ledger", () => {
 });
 
 describe("scheduled star jobs", () => {
-  it("charges one star per active account per Cairo day, never twice, never below zero, never admins", async () => {
+  it("the daily charge is off by default (subscription model)", async () => {
+    expect(await runDailyStarCharge(new Date())).toEqual({ processed: 0, applied: 0, skipped: 0, failed: 0 });
+    expect(await getStarBalance(db, w.customer.id)).toBe(20);
+  });
+
+  it("when switched on: charges per active account per Cairo day, never twice, never below zero, never admins", async () => {
+    await setting("stars.daily_charge_amount", 1);
     const admin = await db.user.create({ data: { phone: "+201000000099", name: "Admin", passwordHash: "x", role: "ADMIN", status: "ACTIVE" } });
     await giveStars(admin.id, 10, "seed:admin");
     const now = new Date();
@@ -346,5 +360,55 @@ describe("scheduled star jobs", () => {
     await runMonthlyRewards();
     expect(await getStarBalance(db, w.customer.id)).toBe(before + 15);
     expect(await db.starLedgerEntry.count({ where: { reason: "MONTHLY_REWARD" } })).toBe(1);
+  });
+});
+
+describe("customer points", () => {
+  it("spends 100 points for 25 EGP off the biggest shop, priced by the server; cancelling gives them back once", async () => {
+    await giveStars(w.customer.id, 80, "points:topup"); // 100 in all
+    const r = await placeOrder(w.customer, { idempotencyKey: "key-points-01", addressId: w.addressId, lines: cart(), reward: "DISCOUNT" });
+    if (!r.ok) throw new Error(`setup ${r.error}`);
+    const parent = await db.parentOrder.findUniqueOrThrow({ where: { id: r.parentOrderId }, include: { suborders: true } });
+    expect(parent.discountCents).toBe(2500);
+    expect(parent.totalCents).toBe(17000 - 2500);
+    expect(parent.suborders.reduce((s, o) => s + o.totalCents, 0)).toBe(parent.totalCents);
+    const subA = parent.suborders.find((o) => o.merchantId === w.a.merchant.id)!;
+    expect(subA).toMatchObject({ discountCents: 2500, totalCents: 9500, rewardKind: "DISCOUNT", rewardPoints: 100 });
+    expect(parent.suborders.find((o) => o.merchantId === w.b.merchant.id)!.discountCents).toBe(0);
+    expect(await getStarBalance(db, w.customer.id)).toBe(0);
+
+    expect((await cancelOrder(w.customer, subA.id, "غيرت رأيي")).ok).toBe(true);
+    expect(await getStarBalance(db, w.customer.id)).toBe(100);
+    expect(await db.starLedgerEntry.count({ where: { orderId: subA.id, reason: "POINTS_RETURNED" } })).toBe(1);
+  });
+
+  it("refuses a reward the customer cannot afford, and stores nothing", async () => {
+    const r = await placeOrder(w.customer, { idempotencyKey: "key-points-02", addressId: w.addressId, lines: cart(), reward: "FREE_DELIVERY" });
+    expect(r).toEqual({ ok: false, error: "POINTS_TOO_LOW" });
+    expect(await db.parentOrder.count()).toBe(0);
+    expect(await getStarBalance(db, w.customer.id)).toBe(20);
+  });
+
+  it("free delivery: the shop is credited the fee on delivery, and the customer earns 2 points per delivered order of 50 EGP+", async () => {
+    await giveStars(w.customer.id, 50, "points:topup"); // 70 in all
+    const r = await placeOrder(w.customer, { idempotencyKey: "key-points-03", addressId: w.addressId, lines: cart(), reward: "FREE_DELIVERY" });
+    if (!r.ok) throw new Error(`setup ${r.error}`);
+    const subs = await db.order.findMany({ where: { parentOrderId: r.parentOrderId } });
+    const subA = subs.find((o) => o.merchantId === w.a.merchant.id)!;
+    const subB = subs.find((o) => o.merchantId === w.b.merchant.id)!;
+    expect(subA).toMatchObject({ discountCents: 2000, totalCents: 10000, rewardKind: "FREE_DELIVERY", rewardPoints: 70 });
+    expect(await getStarBalance(db, w.customer.id)).toBe(0);
+
+    for (const [sub, owner, ref] of [[subA, w.ownerA, "REF-A"], [subB, w.ownerB, "REF-B"]] as const) {
+      await payAndConfirm(sub.id, owner, ref);
+      expect((await decideOrder(owner, sub.id, "APPROVE")).ok).toBe(true);
+      for (const step of ["PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED"] as const) expect((await advanceOrder(owner, sub.id, step)).ok).toBe(true);
+    }
+    // A: 100 EGP of products earns points; B: 30 EGP is below the 50 EGP minimum.
+    expect(await getStarBalance(db, w.customer.id)).toBe(2);
+    expect(await getStarBalance(db, w.ownerA.id)).toBe(20 - 2 + 20); // fee out, reward value back
+    expect(await getStarBalance(db, w.ownerB.id)).toBe(20 - 2);
+    expect(await db.starLedgerEntry.count({ where: { reason: "REWARD_COMPENSATION" } })).toBe(1);
+    expect((await db.notification.findMany({ where: { userId: w.customer.id, type: "POINTS_EARNED" } })).length).toBe(1);
   });
 });

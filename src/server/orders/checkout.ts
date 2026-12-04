@@ -10,7 +10,9 @@ import { AuthorizationError } from "@/server/errors";
 import { buildCommissionSnapshot } from "@/server/commissions/service";
 import { resolveZoneFee, ZoneUnavailableError } from "@/server/delivery/zones";
 import { resolveOfferDiscounts } from "@/server/offers/service";
-import { getStarBalance } from "@/server/stars/ledger";
+import { applyStarMove, getStarBalance, InsufficientStarsError } from "@/server/stars/ledger";
+import { isSubscribed } from "@/server/memberships/active";
+import { pointsRules, type RewardKind } from "@/server/points/service";
 import { isPaused } from "@/server/merchants/availability";
 
 export type PlaceOrderError =
@@ -20,7 +22,8 @@ export type PlaceOrderError =
   | "ADDRESS_NOT_FOUND"
   | "ZONE_UNAVAILABLE"
   | "TRADING_NOT_CONFIGURED"
-  | "CUSTOMER_STARS_TOO_LOW"
+  | "POINTS_TOO_LOW"
+  | "REWARD_NOT_APPLICABLE"
   | "MERCHANT_UNAVAILABLE";
 
 export type PlaceOrderResult =
@@ -32,6 +35,8 @@ export interface PlaceOrderInput {
   idempotencyKey: string;
   addressId: string;
   lines: CartLineInput[];
+  /** Spend points on this checkout (optional). Applied to the biggest shop of the order. */
+  reward?: RewardKind | null;
 }
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
@@ -82,8 +87,8 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       // Trading stays closed until the business sets the merchant response window (docs/PHASE2.md, decision 4).
       if ((await getSetting("orders.merchant_response_minutes")) === null) fail("TRADING_NOT_CONFIGURED");
 
-      const minCustomer = await getSetting("stars.min_balance_customer");
-      if ((await getStarBalance(tx, actor.id)) < minCustomer) fail("CUSTOMER_STARS_TOO_LOW");
+      const reward = input.reward ?? null;
+      if (reward !== null && reward !== "FREE_DELIVERY" && reward !== "DISCOUNT") fail("INVALID_REQUEST");
 
       const address = await tx.address.findFirst({ where: { id: input.addressId, userId: actor.id } }); // owner-scoped (IDOR)
       if (!address) fail("ADDRESS_NOT_FOUND");
@@ -99,7 +104,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       const ids = [...new Set(input.lines.map((l) => (typeof l?.productId === "string" ? l.productId : "")))].filter(Boolean);
       const rows = await tx.product.findMany({
         where: { id: { in: ids } },
-        include: { merchant: { include: { owner: true } }, category: { include: { parent: true } } },
+        include: { merchant: { include: { owner: true, membership: true } }, category: { include: { parent: true } } },
       });
 
       // A product is only purchasable if its shop is approved, open, and its category is visible.
@@ -113,6 +118,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
           ok =
             row.merchant.status === "APPROVED" &&
             row.merchant.owner.status === "ACTIVE" &&
+            isSubscribed(row.merchant.membership, now) && // monthly subscription (or free first month) running
             isOpenAt(hours?.ok ? hours.value : null, now) &&
             !isPaused(row.merchant.pausedUntil, now) && // the shop pressed "busy"
             (await getStarBalance(tx, row.merchant.ownerId)) >= minMerchant;
@@ -146,13 +152,27 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       if (!built.ok) return fail(built.error, built.productId ? { productId: built.productId } : {});
       const quote = built.quote;
 
+      // Points reward: one per checkout, on the shop with the biggest basket. Priced here from settings, never by the client.
+      let rewardFor: { merchantId: string; kind: RewardKind; valueCents: number; cost: number } | null = null;
+      if (reward) {
+        const rules = await pointsRules();
+        const target = [...quote.suborders].sort((a, b) => b.subtotalCents - a.subtotalCents)[0]!;
+        const cost = reward === "FREE_DELIVERY" ? rules.freeDeliveryCost : rules.discountCost;
+        const valueCents = reward === "FREE_DELIVERY" ? target.deliveryFeeCents : Math.min(rules.discountCents, target.subtotalCents);
+        if (valueCents <= 0) fail("REWARD_NOT_APPLICABLE");
+        if ((await getStarBalance(tx, actor.id)) < cost) fail("POINTS_TOO_LOW");
+        rewardFor = { merchantId: target.merchantId, kind: reward, valueCents, cost };
+      }
+      const rewardCents = rewardFor?.valueCents ?? 0;
+
       const parent = await tx.parentOrder.create({
         data: {
           customerId: actor.id,
           idempotencyKey: input.idempotencyKey,
           subtotalCents: quote.subtotalCents,
           deliveryFeeCents: quote.deliveryFeeCents,
-          totalCents: quote.totalCents,
+          discountCents: rewardCents,
+          totalCents: quote.totalCents - rewardCents,
           addressSnap: { label: address!.label, line: address!.line, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
         },
       });
@@ -161,6 +181,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       for (const sub of quote.suborders) {
         const merchant = rows.find((r) => r.merchantId === sub.merchantId)!.merchant;
         const commission = await buildCommissionSnapshot(merchant.tier, sub.subtotalCents, now, tx);
+        const rewarded = rewardFor?.merchantId === sub.merchantId ? rewardFor : null;
         const order = await tx.order.create({
           data: {
             parentOrderId: parent.id,
@@ -168,7 +189,10 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
             merchantId: sub.merchantId,
             subtotalCents: sub.subtotalCents,
             deliveryFeeCents: sub.deliveryFeeCents,
-            totalCents: sub.totalCents,
+            discountCents: rewarded?.valueCents ?? 0,
+            totalCents: sub.totalCents - (rewarded?.valueCents ?? 0),
+            rewardKind: rewarded?.kind ?? null,
+            rewardPoints: rewarded?.cost ?? 0,
             merchantTierSnap: commission.merchantTierSnap,
             commissionBp: commission.commissionBp,
             commissionBaseCents: commission.commissionBaseCents,
@@ -191,13 +215,20 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
           },
         });
         suborderIds.push(order.id);
+        if (rewarded) {
+          await applyStarMove(tx, { userId: actor.id, amount: -rewarded.cost, reason: "POINTS_REDEEMED", orderId: order.id, actorId: actor.id, idempotencyKey: `points-redeemed:${order.id}`, note: rewarded.kind });
+        }
       }
 
-      await writeAudit({ actorId: actor.id, action: "ORDER_PLACED", entityType: "ParentOrder", entityId: parent.id, after: { suborders: suborderIds, totalCents: quote.totalCents } }, tx);
-      return { ok: true, parentOrderId: parent.id, suborderIds, quote, replayed: false };
+      await writeAudit({ actorId: actor.id, action: "ORDER_PLACED", entityType: "ParentOrder", entityId: parent.id, after: { suborders: suborderIds, totalCents: quote.totalCents - rewardCents, reward: rewardFor } }, tx);
+      const finalQuote: CheckoutQuote = rewardFor
+        ? { ...quote, totalCents: quote.totalCents - rewardCents, suborders: quote.suborders.map((q) => (q.merchantId === rewardFor!.merchantId ? { ...q, totalCents: q.totalCents - rewardCents } : q)) }
+        : quote;
+      return { ok: true, parentOrderId: parent.id, suborderIds, quote: finalQuote, replayed: false };
     });
   } catch (error) {
     if (error instanceof Abort) return error.failure; // the transaction was rolled back: nothing was stored
+    if (error instanceof InsufficientStarsError) return { ok: false, error: "POINTS_TOO_LOW" }; // points spent elsewhere meanwhile
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const again = await existingParent(actor.id, input.idempotencyKey); // a concurrent retry won the race
       if (again) return again;

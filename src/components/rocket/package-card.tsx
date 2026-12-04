@@ -28,7 +28,14 @@ export function PackageCard({ option, selected, action, featured }: PackageCardP
         <h3 className="text-lg font-bold">{option.name}</h3>
         {selected ? <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-ink">مختارة</span> : null}
       </div>
-      <p className="num text-3xl font-bold text-ink">{formatEgp(option.priceCents)}</p>
+      <p className="num text-3xl font-bold text-ink">{formatEgp(option.priceCents)}{option.features ? <span className="text-sm font-semibold text-ink-muted"> / شهرياً</span> : null}</p>
+      {option.features ? (
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {option.features.map((f) => (
+            <li key={f} className="flex items-start gap-2"><Icon name="checkCircle" className="mt-0.5 size-4 shrink-0 text-success" /><span>{f}</span></li>
+          ))}
+        </ul>
+      ) : (
       <dl className="grid grid-cols-3 gap-2 text-center text-sm">
         <div className="rounded-control bg-canvas p-2">
           <dt className="text-xs text-ink-muted">أساسية</dt>
@@ -43,6 +50,7 @@ export function PackageCard({ option, selected, action, featured }: PackageCardP
           <dd className="num font-bold">{formatNumber(option.baseStars + option.bonusStars)}</dd>
         </div>
       </dl>
+      )}
       {typeof option.offerQuota === "number" ? (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           <Icon name="tag" className="size-4" />

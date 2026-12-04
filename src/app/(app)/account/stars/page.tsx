@@ -5,15 +5,15 @@ import { ResultState } from "@/features/shared/result-state";
 import { StarsView } from "@/features/shared/shared-views";
 import { requireRole } from "@/server/auth/guards";
 
-export const metadata: Metadata = { title: "النجوم" };
+export const metadata: Metadata = { title: "نقاطي" };
 
 export default async function StarsPage() {
   const { user } = await requireRole("CUSTOMER");
   const result = await loadStars(user);
   return (
     <>
-      <PageHeader title="النجوم" description="رصيدك وسجل كل الحركات." />
-      {result.status === "ready" ? <StarsView data={result.data} /> : <ResultState result={result} />}
+      <PageHeader title="نقاطي" description="نقاطك وسجل كل نقطة كسبتها أو استخدمتها." />
+      {result.status === "ready" ? <StarsView data={result.data} points /> : <ResultState result={result} />}
     </>
   );
 }

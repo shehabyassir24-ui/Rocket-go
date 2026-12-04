@@ -1,10 +1,12 @@
 import "server-only";
+import { subscribedMerchantWhere } from "@/server/memberships/active";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { appliedUnitDiscountCents, checkDiscount, type Discount } from "@/lib/offers/discount";
 import { getSetting } from "@/lib/settings";
+import { cairoMonthBounds } from "@/lib/stars/rules";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
 import { applyStarMove, InsufficientStarsError } from "@/server/stars/ledger";
@@ -21,7 +23,8 @@ export type OfferError =
   | "DISCOUNT_ABOVE_LIMIT"
   | "FINAL_PRICE_NOT_POSITIVE"
   | "TOO_MANY_DISCOUNTED_OFFERS"
-  | "PRODUCT_ALREADY_IN_OFFER";
+  | "PRODUCT_ALREADY_IN_OFFER"
+  | "NOT_SUBSCRIBED";
 export type OfferResult<T = object> = ({ ok: true } & T) | { ok: false; error: OfferError };
 
 const HOUR_MS = 3_600_000;
@@ -81,6 +84,32 @@ export async function createOfferAsAdmin(actor: Actor, merchantId: string, input
   return createOfferForShop(actor, shop, input, true);
 }
 
+export interface OfferAllowance {
+  plan: "BASIC" | "PREMIUM" | null;
+  freePerMonth: number;
+  usedThisMonth: number;
+  freeLeft: number;
+  /** Price of one more offer after the free ones, from the shop balance (1 = 1 EGP). */
+  extraPrice: number;
+}
+
+/** How many free offers the shop has left this Cairo month, by its subscription. */
+export async function offerAllowance(tx: Prisma.TransactionClient, merchantId: string, now = new Date()): Promise<OfferAllowance> {
+  const membership = await tx.membership.findUnique({ where: { merchantId }, select: { expiresAt: true, grantedTier: true } });
+  const active = membership !== null && membership.expiresAt > now;
+  const plan = !active ? null : membership!.grantedTier === "BUSINESS" ? "PREMIUM" : "BASIC";
+  const [basic, premium, extraPrice] = await Promise.all([getSetting("offers.free_per_month_basic"), getSetting("offers.free_per_month_premium"), getSetting("offers.extra_offer_price")]);
+  const freePerMonth = plan === "PREMIUM" ? premium : plan === "BASIC" ? basic : 0;
+  const { start, end } = cairoMonthBounds(now);
+  const usedThisMonth = await tx.offer.count({ where: { merchantId, createdAt: { gte: start, lt: end } } });
+  return { plan, freePerMonth, usedThisMonth, freeLeft: Math.max(0, freePerMonth - usedThisMonth), extraPrice };
+}
+
+export async function getMyOfferAllowance(actor: Actor): Promise<OfferAllowance> {
+  const shop = await ownShop(actor);
+  return offerAllowance(db, shop.id);
+}
+
 async function createOfferForShop(actor: Actor, shop: Awaited<ReturnType<typeof ownShop>>, input: OfferInput, byAdmin: boolean): Promise<OfferResult<{ offerId: string; endsAt: Date }>> {
   if (shop.status !== "APPROVED") return { ok: false, error: "SHOP_NOT_APPROVED" };
   const title = cleanText(input.title, 3, 80);
@@ -97,8 +126,12 @@ async function createOfferForShop(actor: Actor, shop: Awaited<ReturnType<typeof 
   const limits = discount ? { maxPercent: await getSetting("offers.discount.max_percent"), maxFixedCents: (await getSetting("offers.discount.max_fixed_egp")) * 100 } : null;
   const maxActive = discount ? await getSetting("offers.discount.max_active_per_shop") : 0;
   return db.$transaction(async (tx): Promise<OfferResult<{ offerId: string; endsAt: Date }>> => {
+    // Monthly allowance by subscription: free offers first, then each extra offer is paid from the shop balance.
+    await tx.$queryRaw`SELECT "id" FROM "Merchant" WHERE "id" = ${shop.id} FOR UPDATE`;
+    const allowance = await offerAllowance(tx, shop.id, startsAt);
+    if (!allowance.plan) return { ok: false, error: "NOT_SUBSCRIBED" };
+    const paidExtra = allowance.freeLeft === 0 && !byAdmin && allowance.extraPrice > 0;
     if (discount) {
-      await tx.$queryRaw`SELECT "id" FROM "Merchant" WHERE "id" = ${shop.id} FOR UPDATE`; // one discounted offer is created per shop at a time
       const products = await tx.product.findMany({ where: { id: { in: productIds }, merchantId: shop.id, archivedAt: null }, select: { id: true, priceCents: true } });
       if (products.length !== productIds.length) return { ok: false, error: "INVALID_REQUEST" };
       const problem = checkDiscount(discount, products.map((p) => p.priceCents), limits!);
@@ -112,11 +145,24 @@ async function createOfferForShop(actor: Actor, shop: Awaited<ReturnType<typeof 
         ...(discount ? { discountType: discount.type, discountValue: discount.value, products: { create: productIds.map((productId) => ({ productId })) } } : {}),
       },
     });
-    await writeAudit({ actorId: actor.id, action: byAdmin ? "OFFER_CREATED_BY_ADMIN" : "OFFER_CREATED", entityType: "Offer", entityId: created.id, after: { title, hours, ...(byAdmin ? { onBehalfOfMerchantId: shop.id, createdByAdminId: actor.id } : {}), ...(discount ? { discountType: discount.type, discountValue: discount.value, productIds } : {}) } }, tx);
+    if (paidExtra) {
+      try {
+        await applyStarMove(tx, { userId: shop.ownerId, amount: -allowance.extraPrice, reason: "OFFER_EXTENSION", actorId: actor.id, idempotencyKey: `offer-extra:${created.id}`, note: `extra offer beyond ${allowance.freePerMonth} free this month` });
+      } catch (error) {
+        if (error instanceof InsufficientStarsError) throw new ExtraOfferUnpaid();
+        throw error;
+      }
+    }
+    await writeAudit({ actorId: actor.id, action: byAdmin ? "OFFER_CREATED_BY_ADMIN" : "OFFER_CREATED", entityType: "Offer", entityId: created.id, after: { title, hours, paidExtra: paidExtra ? allowance.extraPrice : 0, ...(byAdmin ? { onBehalfOfMerchantId: shop.id, createdByAdminId: actor.id } : {}), ...(discount ? { discountType: discount.type, discountValue: discount.value, productIds } : {}) } }, tx);
     if (byAdmin) await notifyInTx(tx, { userId: shop.ownerId, type: "OFFER_CREATED_BY_ADMIN", title: "أنشأت الإدارة عرضاً لنشاطك", body: `أنشأت الإدارة العرض "${title}" نيابةً عنك.`, data: { offerId: created.id }, dedupeKey: `offer-created-admin:${created.id}` });
     return { ok: true, offerId: created.id, endsAt: created.endsAt };
+  }).catch((error: unknown) => {
+    if (error instanceof ExtraOfferUnpaid) return { ok: false as const, error: "INSUFFICIENT_STARS" as const }; // rolled back: no offer, no charge
+    throw error;
   });
 }
+
+class ExtraOfferUnpaid extends Error {}
 
 /**
  * Discounts that apply right now, per product (used INSIDE the checkout transaction with fresh prices).
@@ -239,7 +285,7 @@ export async function listPublicOffers() {
   const now = new Date();
   const discountsOn = (await getSetting("offers.discount.enabled")) === 1;
   const rows = await db.offer.findMany({
-    where: { status: "ACTIVE", endsAt: { gt: now }, merchant: { status: "APPROVED" } },
+    where: { status: "ACTIVE", endsAt: { gt: now }, merchant: { status: "APPROVED", ...subscribedMerchantWhere(now) } },
     orderBy: { endsAt: "asc" },
     take: 100,
     select: {

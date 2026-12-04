@@ -12,6 +12,7 @@ import { transferConfirmedElsewhere } from "@/server/payments/transfers";
 import { notifyInTx } from "@/server/notifications/service";
 import { applyStarMoves, getStarBalance, InsufficientStarsError, type StarMove } from "@/server/stars/ledger";
 import { joinSiblingDriver } from "@/server/orders/shared-driver";
+import { returnPointsOnCancel, settlePointsOnDelivery } from "@/server/points/service";
 
 export type LifecycleError =
   | "INVALID_REQUEST"
@@ -192,16 +193,14 @@ export async function rejectPayment(actor: Actor, orderId: string, reason: strin
 
 // ───────────────────────── stars + refunds helpers ─────────────────────────
 
+/** The shop's per-order fee, from its prepaid balance. Customers pay nothing per order (points instead). */
 async function chargeStars(tx: Tx, order: OrderRow, actorId: string): Promise<void> {
-  const perParty = await getSetting("orders.stars_charge_per_party");
-  if (perParty === 0) return;
-  const minCustomer = await getSetting("stars.min_balance_customer");
+  const fee = await getSetting("orders.merchant_fee_per_order");
+  if (fee === 0) return;
   const minMerchant = await getSetting("stars.min_balance_merchant");
-  if ((await getStarBalance(tx, order.customerId)) < Math.max(minCustomer, perParty)) fail("INSUFFICIENT_STARS");
-  if ((await getStarBalance(tx, order.merchant.ownerId)) < Math.max(minMerchant, perParty)) fail("INSUFFICIENT_STARS");
+  if ((await getStarBalance(tx, order.merchant.ownerId)) < Math.max(minMerchant, fee)) fail("INSUFFICIENT_STARS");
   const moves: StarMove[] = [
-    { userId: order.customerId, amount: -perParty, reason: "ORDER_CHARGE", orderId: order.id, actorId, idempotencyKey: ledgerKeys.orderCharge(order.customerId, order.id) },
-    { userId: order.merchant.ownerId, amount: -perParty, reason: "ORDER_CHARGE", orderId: order.id, actorId, idempotencyKey: ledgerKeys.orderCharge(order.merchant.ownerId, order.id) },
+    { userId: order.merchant.ownerId, amount: -fee, reason: "ORDER_CHARGE", orderId: order.id, actorId, idempotencyKey: ledgerKeys.orderCharge(order.merchant.ownerId, order.id) },
   ];
   await applyStarMoves(tx, moves);
 }
@@ -253,6 +252,7 @@ export async function decideOrder(actor: Actor, orderId: string, decision: "APPR
 
     } else {
       await moveStatus(tx, order, "REJECTED", actor.id, clean, { cancelledAt: new Date(), cancelledById: actor.id, cancelReason: clean });
+      await returnPointsOnCancel(tx, order, actor.id);
       await openRefundIfPaid(tx, order, actor.id);
       await notifyInTx(tx, { userId: order.customerId, type: "ORDER_REJECTED", title: "تم رفض طلبك", body: `رفض التاجر الطلب رقم ${order.number}: ${clean}.`, data: { orderId: order.id }, dedupeKey: `order-rejected:${order.id}` });
       await writeAudit({ actorId: actor.id, action: "ORDER_REJECTED", entityType: "Order", entityId: order.id, after: { reason: clean } }, tx);
@@ -272,6 +272,7 @@ export async function advanceOrder(actor: Actor, orderId: string, to: "PREPARING
     // With a driver on the way the driver confirms pickup and delivery; the shop cannot skip that step.
     if ((target === "OUT_FOR_DELIVERY" || target === "DELIVERED") && ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(order.deliveryStatus)) fail("WRONG_STATE");
     await moveStatus(tx, order, target, actor.id, null);
+    if (target === "DELIVERED") await settlePointsOnDelivery(tx, order, actor.id);
     await notifyInTx(tx, { userId: order.customerId, type: `ORDER_${target}`, title: "تحديث على طلبك", body: `تغيرت حالة الطلب رقم ${order.number}.`, data: { orderId: order.id, status: target }, dedupeKey: `order-${target}:${order.id}` });
     await writeAudit({ actorId: actor.id, action: "ORDER_ADVANCED", entityType: "Order", entityId: order.id, after: { to } }, tx);
   });
@@ -299,6 +300,7 @@ export async function cancelOrder(actor: Actor, orderId: string, reason: string)
     if (order.starsChargedAt !== null && isCustomer) fail("WRONG_STATE"); // after acceptance the customer must ask (requestCancellation)
 
     await moveStatus(tx, order, "CANCELLED", actor.id, clean, { cancelledAt: new Date(), cancelledById: actor.id, cancelReason: clean });
+    await returnPointsOnCancel(tx, order, actor.id);
     if (approved) {
       await refundStars(tx, order, actor.id);
       await tx.order.update({ where: { id: order.id }, data: { starsRefundedAt: new Date() } });
@@ -355,6 +357,7 @@ export async function resolveCancellation(actor: Actor, orderId: string, decisio
     const { status: before, requestNo } = await statusBeforeRequest(tx, orderId);
     if (decision === "ACCEPT") {
       await moveStatus(tx, order, "CANCELLED", actor.id, clean || null, { cancelledAt: new Date(), cancelledById: actor.id, cancelReason: clean || "طلب العميل" });
+      await returnPointsOnCancel(tx, order, actor.id);
       if (order.starsChargedAt !== null && order.starsRefundedAt === null) {
         await refundStars(tx, order, actor.id);
         await tx.order.update({ where: { id: order.id }, data: { starsRefundedAt: new Date() } });

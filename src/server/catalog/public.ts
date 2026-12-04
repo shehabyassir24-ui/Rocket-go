@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
 import { parseSocialLinks, type SocialLinks } from "@/lib/catalog/shop-contact";
 import { isPaused } from "@/server/merchants/availability";
+import { subscribedMerchantWhere } from "@/server/memberships/active";
 
 /**
  * Customer-facing catalog reads (the browsing UI arrives in Phase 4). Only APPROVED merchants, only products that
@@ -16,22 +17,23 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
     where: {
       status: "APPROVED",
       owner: { status: "ACTIVE" }, // a suspended owner account hides the shop from customers
+      ...subscribedMerchantWhere(at), // listed only while the monthly subscription (or free first month) runs
       ...(filter.businessType ? { businessType: filter.businessType } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
     },
-    orderBy: [{ name: "asc" }],
+    orderBy: [{ membership: { grantedTier: "desc" } }, { name: "asc" }], // premium shops first
     take: 100,
-    select: { id: true, name: true, description: true, businessType: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true },
+    select: { id: true, name: true, description: true, businessType: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } } },
   });
   return rows.map((r) => {
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
     const busy = isPaused(r.pausedUntil, at);
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes };
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
   });
 }
 
 export async function getPublicMenu(merchantId: string, filter: { q?: string; categoryId?: string } = {}) {
-  const shop = await db.merchant.findFirst({ where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" } }, select: { id: true, name: true, description: true } });
+  const shop = await db.merchant.findFirst({ where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere() }, select: { id: true, name: true, description: true } });
   if (!shop) return null;
   const q = (filter.q ?? "").trim().slice(0, 60);
   const products = await db.product.findMany({
@@ -58,7 +60,7 @@ export async function getPublicMenu(merchantId: string, filter: { q?: string; ca
  */
 export async function getPublicShopContact(merchantId: string): Promise<{ phones: string[]; social: SocialLinks } | null> {
   const shop = await db.merchant.findFirst({
-    where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" } },
+    where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere() },
     select: { phone: true, contactPhones: true, socialLinks: true },
   });
   if (!shop) return null;
@@ -70,7 +72,7 @@ export async function getPublicShopContact(merchantId: string): Promise<{ phones
 export async function getPublicShopMeta(merchantId: string): Promise<{ name: string; description: string | null; hasImage: boolean } | null> {
   if (typeof merchantId !== "string" || merchantId.length > 64) return null;
   const shop = await db.merchant.findFirst({
-    where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" } },
+    where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere() },
     select: { name: true, description: true, imageKey: true },
   });
   return shop ? { name: shop.name, description: shop.description, hasImage: shop.imageKey !== null } : null;

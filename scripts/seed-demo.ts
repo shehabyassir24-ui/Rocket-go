@@ -66,6 +66,12 @@ async function main(): Promise<void> {
       });
     }
 
+    // A running subscription, so the demo shop is listed (free first month, as for every approved shop).
+    const basic = await db.membershipPlan.findUnique({ where: { code: "plus" } });
+    if (basic && !(await db.membership.findUnique({ where: { merchantId: shop.id } }))) {
+      await db.membership.create({ data: { merchantId: shop.id, planId: basic.id, grantedTier: "REGULAR", startsAt: new Date(), expiresAt: new Date(Date.now() + 30 * 86_400_000) } });
+    }
+
     // The driver: independent, takes orders from the open board.
     await db.driver.upsert({ where: { userId: driverUser.id }, create: { userId: driverUser.id, isActive: true }, update: { isActive: true } });
     console.log("demo accounts ready");

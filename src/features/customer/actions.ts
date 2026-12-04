@@ -64,6 +64,7 @@ const placeSchema = z.object({
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   addressId: z.string().min(1).max(64),
   lines: z.array(z.object({ productId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(99), expectedUnitPriceCents: z.number().int().min(0).optional() })).min(1).max(60),
+  reward: z.enum(["FREE_DELIVERY", "DISCOUNT"]).nullable().optional(),
 });
 
 export type PlaceOrderActionResult =

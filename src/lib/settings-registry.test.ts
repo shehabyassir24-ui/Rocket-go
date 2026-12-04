@@ -10,10 +10,24 @@ import {
 } from "./settings-registry";
 
 describe("agreed defaults", () => {
-  it("charges 5 stars per party and requires 5 stars to order/accept", () => {
-    expect(SETTING_DEFINITIONS["orders.stars_charge_per_party"].default).toBe(2);
-    expect(SETTING_DEFINITIONS["stars.min_balance_customer"].default).toBe(5);
+  it("subscription model: a small fee per order from the shop only, no daily charge", () => {
+    expect(SETTING_DEFINITIONS["orders.merchant_fee_per_order"].default).toBe(2);
     expect(SETTING_DEFINITIONS["stars.min_balance_merchant"].default).toBe(5);
+    expect(SETTING_DEFINITIONS["stars.daily_charge_amount"].default).toBe(0);
+  });
+
+  it("customer points: 2 per order, free delivery at 70, 25 EGP off at 100", () => {
+    expect(SETTING_DEFINITIONS["points.per_order"].default).toBe(2);
+    expect(SETTING_DEFINITIONS["points.min_order_egp"].default).toBe(50);
+    expect(SETTING_DEFINITIONS["points.free_delivery_cost"].default).toBe(70);
+    expect(SETTING_DEFINITIONS["points.discount_cost"].default).toBe(100);
+    expect(SETTING_DEFINITIONS["points.discount_egp"].default).toBe(25);
+  });
+
+  it("offers: 2 free a month on basic, 6 on premium, then 15 each", () => {
+    expect(SETTING_DEFINITIONS["offers.free_per_month_basic"].default).toBe(2);
+    expect(SETTING_DEFINITIONS["offers.free_per_month_premium"].default).toBe(6);
+    expect(SETTING_DEFINITIONS["offers.extra_offer_price"].default).toBe(15);
   });
 
   it("sets the refund deadline to 24 hours, and it can only be shortened", () => {

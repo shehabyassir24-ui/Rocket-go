@@ -52,6 +52,7 @@ export async function generateSettlements(monthKey: string, actor: Actor | null,
     SELECT DISTINCT o."id" AS "orderId"
     FROM "OrderEvent" e JOIN "Order" o ON o."id" = e."orderId"
     WHERE e."field" = 'orderStatus' AND e."toValue" = 'DELIVERED' AND e."createdAt" >= ${start} AND e."createdAt" < ${end}
+      AND o."commissionBp" > 0 -- no-commission orders (subscription model) owe nothing: no statement
       AND NOT EXISTS (SELECT 1 FROM "CommissionSettlementLine" l WHERE l."orderId" = o."id" AND l."kind" = 'ORDER')`;
   const orders = delivered.length ? await db.order.findMany({ where: { id: { in: delivered.map((d) => d.orderId) } }, select: { id: true, merchantId: true, commissionBaseCents: true, commissionBp: true, totalCents: true } }) : [];
 

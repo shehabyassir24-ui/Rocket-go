@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
-import { canBuyTier, FALLBACK_TIER, type TierName } from "@/lib/memberships/rules";
+import { canBuyTier, DEFAULT_MEMBERSHIP_PLANS, FALLBACK_TIER, TRIAL_DAYS, type TierName } from "@/lib/memberships/rules";
 import { computeNewExpiry } from "@/lib/stars/rules";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
@@ -39,6 +39,22 @@ async function ownShop(tx: Prisma.TransactionClient, actor: Actor) {
   const shop = await tx.merchant.findUnique({ where: { ownerId: actor.id } });
   if (!shop) throw new NotFoundError();
   return shop;
+}
+
+/**
+ * Free first month on the basic plan for a shop that has never had a subscription (called when an admin approves it).
+ * A shop that already had one (e.g. re-approved after a suspension) gets nothing new here.
+ */
+export async function grantTrialMembership(tx: Prisma.TransactionClient, merchantId: string, ownerId: string, actorId: string, now = new Date()): Promise<boolean> {
+  if (await tx.membership.findUnique({ where: { merchantId } })) return false;
+  const basic = DEFAULT_MEMBERSHIP_PLANS.find((p) => p.code === "plus")!;
+  // Normally seeded; created from the defaults if missing so an approved shop is never left unlisted.
+  const plan = await tx.membershipPlan.upsert({ where: { code: "plus" }, update: {}, create: { ...basic, sortOrder: 0 } });
+  const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
+  await tx.membership.create({ data: { merchantId, planId: plan.id, grantedTier: "REGULAR", startsAt: now, expiresAt } });
+  await notifyInTx(tx, { userId: ownerId, type: "MEMBERSHIP_TRIAL", title: "أول شهر مجاناً", body: `محلك ظاهر للعملاء مجاناً لحد ${expiresAt.toISOString().slice(0, 10)}. بعدها جدّد اشتراكك عشان يفضل ظاهر.`, dedupeKey: `membership-trial:${merchantId}` });
+  await writeAudit({ actorId, action: "MEMBERSHIP_TRIAL_GRANTED", entityType: "Merchant", entityId: merchantId, after: { expiresAt: expiresAt.toISOString(), days: TRIAL_DAYS } }, tx);
+  return true;
 }
 
 export async function listMembershipPlans() {
@@ -220,7 +236,7 @@ export async function runMembershipMaintenance(now = new Date()): Promise<Mainte
     await db.$transaction(async (tx) => {
       const claimed = await tx.membership.updateMany({ where: { id: m.id, reminderSentAt: null, expiresAt: m.expiresAt }, data: { reminderSentAt: now } });
       if (claimed.count !== 1) return;
-      await notifyInTx(tx, { userId: m.merchant.ownerId, type: "MEMBERSHIP_EXPIRING", title: "عضويتك على وشك الانتهاء", body: `تنتهي عضويتك بتاريخ ${m.expiresAt.toISOString().slice(0, 10)}. جدّد مبكرًا وتُضاف المدة المتبقية.`, dedupeKey: `membership-expiring:${m.merchantId}:${m.expiresAt.toISOString()}` });
+      await notifyInTx(tx, { userId: m.merchant.ownerId, type: "MEMBERSHIP_EXPIRING", title: "اشتراك محلك على وشك الانتهاء", body: `ينتهي اشتراك محلك بتاريخ ${m.expiresAt.toISOString().slice(0, 10)}. جدّد بدري عشان محلك يفضل ظاهر، والمدة الباقية بتتضاف.`, dedupeKey: `membership-expiring:${m.merchantId}:${m.expiresAt.toISOString()}` });
       summary.reminded += 1;
     });
   }
@@ -231,7 +247,7 @@ export async function runMembershipMaintenance(now = new Date()): Promise<Mainte
       if (m.expiredNotifiedAt === null) {
         const claimed = await tx.membership.updateMany({ where: { id: m.id, expiredNotifiedAt: null, expiresAt: m.expiresAt }, data: { expiredNotifiedAt: now } });
         if (claimed.count === 1) {
-          await notifyInTx(tx, { userId: m.merchant.ownerId, type: "MEMBERSHIP_EXPIRED", title: "انتهت عضويتك", body: "انتهت مدة عضويتك وعادت العمولة إلى النسبة العادية للطلبات الجديدة.", dedupeKey: `membership-expired:${m.merchantId}:${stamp}` });
+          await notifyInTx(tx, { userId: m.merchant.ownerId, type: "MEMBERSHIP_EXPIRED", title: "انتهى اشتراك محلك", body: "انتهى اشتراك محلك ومبقاش ظاهر للعملاء. جدّد الاشتراك من صفحة الاشتراك عشان يرجع يظهر ويستقبل طلبات.", dedupeKey: `membership-expired:${m.merchantId}:${stamp}` });
           summary.expired += 1;
         }
       }

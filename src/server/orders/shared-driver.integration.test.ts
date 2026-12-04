@@ -15,6 +15,7 @@ import { advanceOrder, confirmPayment, decideOrder, submitPayment } from "@/serv
 import { applyStarMove } from "@/server/stars/ledger";
 import { getTracking, shareLocation } from "@/server/tracking/service";
 import { etaForOrders } from "@/server/tracking/eta";
+import { subscribeShop } from "@/test/subscribe";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -55,7 +56,9 @@ beforeEach(async () => {
   addressId = (await db.address.create({ data: { userId: customer.id, line: "شارع 9", lat: 29.96, lng: 31.25, zoneId: zone.id } })).id;
   for (const u of [customer, ownerA, ownerB]) await give(u.id, 20);
   const a = await db.merchant.create({ data: { ownerId: ownerA.id, name: "مطعم أ", businessType: "restaurant", status: "APPROVED", lat: 29.97, lng: 31.26 } });
+  await subscribeShop(db, a.id);
   const b = await db.merchant.create({ data: { ownerId: ownerB.id, name: "صيدلية ب", businessType: "restaurant", status: "APPROVED" } });
+  await subscribeShop(db, b.id);
   productA = (await db.product.create({ data: { merchantId: a.id, categoryId: category.id, nameAr: "أكلة", priceCents: 5000 } })).id;
   productB = (await db.product.create({ data: { merchantId: b.id, categoryId: category.id, nameAr: "دوا", priceCents: 3000 } })).id;
 });

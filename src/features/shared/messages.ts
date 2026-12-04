@@ -35,8 +35,9 @@ export const PLACE_ORDER_MESSAGES: Record<string, string> = {
   ADDRESS_NOT_FOUND: "اختر عنوان توصيل صحيحاً.",
   ZONE_UNAVAILABLE: "منطقة هذا العنوان غير متاحة للتوصيل حالياً.",
   TRADING_NOT_CONFIGURED: "استقبال الطلبات لم يبدأ بعد (الإدارة لم تحدد مهلة رد التاجر).",
-  CUSTOMER_STARS_TOO_LOW: "رصيد نجومك أقل من الحد الأدنى لإرسال طلب. اشحن رصيدك من صفحة الباقات.",
-  MERCHANT_UNAVAILABLE: "أحد الأنشطة في سلتك لا يستقبل طلبات الآن (مغلق أو رصيده غير كافٍ).",
+  POINTS_TOO_LOW: "نقاطك مش كفاية للمكافأة دي. اختار مكافأة تانية أو كمّل من غيرها.",
+  REWARD_NOT_APPLICABLE: "المكافأة دي مش متاحة على الطلب ده (مثلاً التوصيل مجاني أصلاً).",
+  MERCHANT_UNAVAILABLE: "أحد الأنشطة في سلتك لا يستقبل طلبات الآن (مغلق أو متوقف مؤقتاً).",
 };
 
 export const ADDRESS_MESSAGES: Record<string, string> = {
@@ -54,11 +55,21 @@ export const PLAN_MESSAGES: Record<string, string> = {
   CONFLICT: "تم استخدام هذا الإيصال من قبل. ارفع صورة جديدة.",
 };
 
+export const MEMBERSHIP_MESSAGES: Record<string, string> = {
+  ...PLAN_MESSAGES,
+  SHOP_NOT_APPROVED: "الاشتراك متاح بعد اعتماد محلك.",
+  PURCHASE_PENDING: "عندك طلب اشتراك قيد المراجعة بالفعل.",
+  TIER_DOWNGRADE_BLOCKED: "اشتراكك المميز لسه شغال. تقدر تنزل للأساسي بعد ما يخلص.",
+  DUPLICATE_TRANSFER: "رقم العملية ده اتأكد قبل كده على طلب تاني.",
+  WRONG_STATE: "الطلب ده اتراجع خلاص. حدّث الصفحة.",
+};
+
 export const OFFER_MESSAGES: Record<string, string> = {
+  NOT_SUBSCRIBED: "لازم اشتراك محلك يكون شغال عشان تعمل عروض.",
   INVALID_REQUEST: "راجع بيانات العرض: العنوان من 3 أحرف، ولا يُقبل خصم بدون منتجات.",
   SHOP_NOT_APPROVED: "لا يمكن نشر عروض قبل اعتماد النشاط.",
   OFFER_NOT_ACTIVE: "هذا العرض لم يعد ساري المدة.",
-  INSUFFICIENT_STARS: "رصيد النجوم لا يكفي للتمديد.",
+  INSUFFICIENT_STARS: "رصيدك مش كفاية (للتمديد أو للعرض الإضافي بعد العروض المجانية). اشحن رصيدك الأول.",
   WRONG_STATE: "تغيّرت حالة العرض. حدّث الصفحة.",
   CONFLICT: "تغيّر العرض للتو. حدّث الصفحة وحاول مرة أخرى.",
   DISCOUNTS_DISABLED: "الخصومات غير مفعّلة حالياً من الإدارة.",

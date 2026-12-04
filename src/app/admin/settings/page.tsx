@@ -47,8 +47,9 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const { notice } = await searchParams;
   const now = new Date();
 
-  const [orders, security, offers, contest, history, methods, zones] = await Promise.all([
+  const [orders, points, security, offers, contest, history, methods, zones] = await Promise.all([
     listSettingStates(user, "orders"),
+    listSettingStates(user, "points"),
     listSettingStates(user, "security"),
     listSettingStates(user, "offers"),
     listSettingStates(user, "contest"),
@@ -68,6 +69,9 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {/* ───────── Commissions ───────── */}
       <Card className="flex flex-col gap-4">
         <h2 className="text-lg font-bold">عمولة المنصة حسب عضوية التاجر</h2>
+        <p className="rounded-control bg-brand-soft p-3 text-sm">
+          النظام الحالي من غير عمولة: التاجر بيدفع اشتراك شهري ورسوم صغيرة على كل طلب. النسبة 0% لكل العضويات، وسجلها محفوظ هنا للطلبات القديمة.
+        </p>
         <p className="text-sm text-ink-muted">
           تُحسب على قيمة المنتجات فقط (بدون رسوم التوصيل) وتُنسخ داخل كل طلب عند إنشائه، فلا يغيّر أي تعديل لاحق الطلبات القديمة.
         </p>
@@ -115,7 +119,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
       {/* ───────── Orders / stars / refunds ───────── */}
       <Card className="flex flex-col gap-4">
-        <h2 className="text-lg font-bold">الطلبات والنجوم والاسترجاع</h2>
+        <h2 className="text-lg font-bold">الطلبات ورسوم التاجر والاسترجاع</h2>
         {merchantResponseUnset ? (
           <p role="status" className="rounded-control bg-warning-soft p-3 text-sm font-medium text-warning-ink">
             مهلة رد التاجر غير محددة بعد. يجب تحديدها قبل تشغيل الطلبات.
@@ -125,6 +129,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       </Card>
 
       {/* ───────── Offers ───────── */}
+      <Card className="flex flex-col gap-4" id="points">
+        <h2 className="text-lg font-bold">نقاط العملاء</h2>
+        <p className="text-sm text-ink-muted">العميل بيكسب نقاط على كل طلب يوصله، ويستبدلها وقت الطلب بتوصيل مجاني أو خصم. قيمة المكافأة بترجع للتاجر رصيد لما الطلب يتسلّم.</p>
+        <SettingsForm group="points" fields={toFields(points)} canEdit={canEdit} />
+      </Card>
+
       <Card className="flex flex-col gap-4" id="offers">
         <h2 className="text-lg font-bold">العروض والخصومات</h2>
         <p className="text-sm text-ink-muted">

@@ -19,6 +19,11 @@ export function ShopCard({ shop, typeLabel }: { shop: ShopSummary; typeLabel?: s
           <span className={cn("size-1.5 rounded-full", shop.isOpen ? "bg-success" : "bg-ink-faint")} />
           {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}
         </span>
+        {shop.featured ? (
+          <span className="absolute end-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-navy-950 shadow-gold">
+            <Icon name="award" className="size-3.5" />مميز
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-start justify-between gap-2">

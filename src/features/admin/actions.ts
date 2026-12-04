@@ -8,8 +8,9 @@ import { handleComplaint } from "@/server/complaints/service";
 import { approveAward, excludeParticipant, markAwardPaid, proposeFromStandings, rejectAward, restoreParticipant } from "@/server/contest/service";
 import { stopOffer } from "@/server/offers/service";
 import { decidePlanPurchase, updatePlan } from "@/server/plans/service";
+import { decideMembershipPurchase, updateMembershipPlan } from "@/server/memberships/service";
 import { reviewRefund } from "@/server/refunds/service";
-import { ADMIN_MESSAGES, DENIED_ERROR, GENERIC_ERROR, NOT_FOUND_ERROR, PLAN_MESSAGES } from "@/features/shared/messages";
+import { ADMIN_MESSAGES, DENIED_ERROR, GENERIC_ERROR, NOT_FOUND_ERROR, MEMBERSHIP_MESSAGES } from "@/features/shared/messages";
 
 type AnyResult = { ok: true } | { ok: false; error: string };
 
@@ -27,7 +28,7 @@ async function run(work: (user: Awaited<ReturnType<typeof requireUser>>["user"])
   const { user } = await requireUser();
   try {
     const result = await work(user);
-    if (!result.ok) return { error: ADMIN_MESSAGES[result.error] ?? PLAN_MESSAGES[result.error] ?? GENERIC_ERROR };
+    if (!result.ok) return { error: ADMIN_MESSAGES[result.error] ?? MEMBERSHIP_MESSAGES[result.error] ?? GENERIC_ERROR };
     for (const p of paths) revalidatePath(p);
     return { message: success };
   } catch (error) {
@@ -41,6 +42,23 @@ async function run(work: (user: Awaited<ReturnType<typeof requireUser>>["user"])
 export async function reviewPurchaseAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const decision = get(formData, "decision") === "APPROVE" ? "APPROVE" : "REJECT";
   return run((u) => decidePlanPurchase(u, get(formData, "id"), decision, get(formData, "reason")), ["/admin/payments"], decision === "APPROVE" ? "تم اعتماد الدفع وتفعيل الباقة." : "تم رفض الطلب.");
+}
+
+export async function reviewMembershipAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const decision = get(formData, "decision") === "APPROVE" ? "APPROVE" : "REJECT";
+  return run(async (u) => {
+    const r = await decideMembershipPurchase(u, get(formData, "id"), decision, get(formData, "reason"));
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }, ["/admin/payments"], decision === "APPROVE" ? "تم اعتماد الدفع وتفعيل اشتراك المحل." : "تم رفض الطلب.");
+}
+
+export async function updateMembershipPlanAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const price = Number(get(formData, "priceEgp"));
+  if (!Number.isFinite(price)) return { error: ADMIN_MESSAGES.INVALID_REQUEST! };
+  return run(async (u) => {
+    const r = await updateMembershipPlan(u, get(formData, "code"), { priceCents: Math.round(price * 100), isActive: get(formData, "isActive") === "on" });
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }, ["/admin/packages", "/merchant/packages"], "تم حفظ سعر الاشتراك. اللي اشترك قبل كده محتفظ بسعره.");
 }
 
 export async function reviewRefundAction(_prev: FormState, formData: FormData): Promise<FormState> {

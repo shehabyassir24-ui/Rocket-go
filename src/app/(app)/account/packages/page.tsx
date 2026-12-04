@@ -1,20 +1,6 @@
-import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui/page-header";
-import { loadPackages } from "@/features/customer/data";
-import { purchasePlanAction } from "@/features/shared/actions";
-import { PackagesView } from "@/features/shared/packages-view";
-import { ResultState } from "@/features/shared/result-state";
-import { requireRole } from "@/server/auth/guards";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "الباقات والشحن" };
-
-export default async function PackagesPage() {
-  const { user } = await requireRole("CUSTOMER");
-  const result = await loadPackages(user);
-  return (
-    <>
-      <PageHeader title="الباقات والشحن" description="اختر باقة، حوّل المبلغ، وارفع الإيصال للمراجعة." />
-      {result.status === "ready" ? <PackagesView {...result.data}  purchaseAction={purchasePlanAction} /> : <ResultState result={result} />}
-    </>
-  );
+// Customers no longer buy stars: they earn points on delivered orders. Old links land on the points page.
+export default function PackagesPage(): never {
+  redirect("/account/stars");
 }

@@ -3,6 +3,8 @@ import { etaForOrders } from "@/server/tracking/eta";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { listPlansFor, getMyPlanState } from "@/server/plans/service";
+import { getMyMembership, listMembershipPlans } from "@/server/memberships/service";
+import { getSetting } from "@/lib/settings";
 import { listMyNotifications } from "@/server/notifications/service";
 import { getEnabledPaymentMethods } from "@/server/payments/methods";
 import { listOrdersForActor, type getOrderForActor } from "@/server/orders/read";
@@ -24,6 +26,10 @@ const STAR_REASON_LABEL: Record<string, string> = {
   DELIVERY_BONUS: "مكافأة رحلة متعددة",
   OFFER_EXTENSION: "تمديد عرض",
   ADMIN_CORRECTION: "تصحيح إداري",
+  POINTS_EARNED: "نقاط طلب",
+  POINTS_REDEEMED: "استبدال نقاط",
+  POINTS_RETURNED: "رجوع نقاط طلب ملغي",
+  REWARD_COMPENSATION: "تعويض مكافأة نقاط",
 };
 
 export async function mapStars(actor: Actor): Promise<StarsOverview> {
@@ -85,6 +91,37 @@ export async function mapPackages(actor: Actor): Promise<{ options: PackageOptio
     accountLabel: "رقم التحويل",
     ...(m.receiverNumber ? { accountValue: m.receiverNumber } : {}),
   }));
+  return { options, current, instructions };
+}
+
+/** The shop's monthly subscription: plans, where it stands, and how to pay. Same purchase flow as star packages. */
+export async function mapMembership(actor: Actor): Promise<{ options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[] }> {
+  const [plans, mine, methods, basicOffers, premiumOffers] = await Promise.all([listMembershipPlans(), getMyMembership(actor), getEnabledPaymentMethods(), getSetting("offers.free_per_month_basic"), getSetting("offers.free_per_month_premium")]);
+  const options: PackageOption[] = plans.map((p) => ({
+    id: p.code,
+    name: p.nameAr,
+    priceCents: p.priceCents,
+    baseStars: 0,
+    bonusStars: 0,
+    features:
+      p.tier === "BUSINESS"
+        ? ["محلك ظاهر للعملاء ويستقبل طلبات", "بيظهر في أول القائمة بعلامة «مميز»", `${premiumOffers} عروض مجانية كل شهر`, "من غير عمولة على المبيعات"]
+        : ["محلك ظاهر للعملاء ويستقبل طلبات", `${basicOffers} عروض مجانية كل شهر`, "من غير عمولة على المبيعات"],
+  }));
+  let current: CurrentPackage = { state: "NONE" };
+  const m = mine.membership;
+  const latest = mine.purchases[0];
+  if (m?.isActive) {
+    const trial = mine.purchases.every((x) => x.status !== "APPROVED");
+    current = { state: "ACTIVE", packageName: trial ? "أول شهر مجاناً" : m.plan.nameAr, activatedAt: m.startsAt.toISOString(), expiresAt: m.expiresAt.toISOString(), daysLeft: Math.max(0, Math.ceil((m.expiresAt.getTime() - Date.now()) / 86_400_000)) };
+  } else if (latest?.status === "PENDING") {
+    current = { state: "PENDING_REVIEW", packageName: latest.plan.nameAr };
+  } else if (m) {
+    current = { state: "EXPIRED", packageName: m.plan.nameAr, expiresAt: m.expiresAt.toISOString() };
+  } else if (latest?.status === "REJECTED") {
+    current = { state: "REJECTED", packageName: latest.plan.nameAr };
+  }
+  const instructions: PaymentInstruction[] = methods.map((x) => ({ methodCode: x.code, methodLabel: x.nameAr, accountLabel: "رقم التحويل", ...(x.receiverNumber ? { accountValue: x.receiverNumber } : {}) }));
   return { options, current, instructions };
 }
 

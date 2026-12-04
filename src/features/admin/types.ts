@@ -26,6 +26,8 @@ export interface PackageAdminRow {
 
 export interface PurchaseReviewRow {
   id: string;
+  /** PLAN = star top-up, MEMBERSHIP = a shop's monthly subscription. */
+  kind: "PLAN" | "MEMBERSHIP";
   buyerName: string;
   buyerRole: string;
   planName: string;

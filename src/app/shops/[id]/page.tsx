@@ -122,7 +122,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
               <span className={shop.isOpen ? "inline-flex items-center gap-1.5 rounded-full bg-success px-2.5 py-1 text-white" : "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-silver"}>
                 <span className="size-1.5 rounded-full bg-current" />
-                {shop.isOpen ? "مفتوح الآن" : "مغلق الآن"}
+                {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}
               </span>
               {typeLabel ? <span className="rounded-full bg-white/10 px-2.5 py-1 text-silver">{typeLabel}</span> : null}
             </div>
@@ -138,6 +138,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
                 <span className="inline-flex items-center gap-1.5"><Icon name="star" className="size-4" />لا توجد تقييمات بعد</span>
               )}
               {shop.address ? <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="size-4" />{shop.address}</span> : null}
+              {shop.prepMinutes ? <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="size-4" />التجهيز حوالي <span className="num">{formatNumber(shop.prepMinutes)}</span> دقيقة</span> : null}
             </div>
             {shop.description ? <p className="max-w-2xl whitespace-pre-line leading-relaxed text-silver">{shop.description}</p> : null}
             {contact.phones.length > 0 || Object.keys(contact.social).length > 0 ? (
@@ -156,7 +157,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
 
       <div className="mx-auto grid w-full max-w-page gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {!shop.isOpen ? <Notice tone="warning">النشاط مغلق الآن. يمكنك تصفح القائمة، وقد لا يُقبل الطلب حتى يفتح.</Notice> : null}
+          {!shop.isOpen ? <Notice tone="warning">{shop.busy ? "المحل عنده ضغط ووقّف استقبال الطلبات شوية. تقدر تتصفح القائمة وترجع بعد شوية." : "النشاط مغلق الآن. يمكنك تصفح القائمة، وقد لا يُقبل الطلب حتى يفتح."}</Notice> : null}
 
           <form action={base} role="search" className="flex items-center gap-2 rounded-full border border-line bg-surface p-1.5">
             {categoryId ? <input type="hidden" name="c" value={categoryId} /> : null}

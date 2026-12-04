@@ -7,6 +7,7 @@ import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
 import { setDeliveryStatus } from "@/server/orders/delivery";
 import type { Tx } from "@/server/orders/lifecycle";
+import { joinSiblingDriver } from "@/server/orders/shared-driver";
 
 /** The open board: an order is on it once the shop accepted it and the payment is confirmed, until a driver takes it. */
 const BOARD_ORDER_STATUS: OrderStatus[] = ["APPROVED", "PREPARING", "READY"];
@@ -30,28 +31,56 @@ async function holderName(tx: Tx, orderId: string): Promise<string | undefined> 
   return record?.driver?.user.name;
 }
 
-/** What a driver may see before accepting: the shop and the area, the fee. NOT the customer's name, phone or exact address. */
+/**
+ * What a driver may see before accepting: the shop(s) and the area, the fee. NOT the customer's name, phone or exact
+ * address. Shops of the same customer order are shown as ONE trip (one driver carries all of them); a shop whose
+ * sibling is already carried is left off (it joins that driver when it is ready).
+ */
 export async function listBoard(actor: Actor) {
   if (actor.role !== "DRIVER") throw new AuthorizationError();
   const rows = await db.order.findMany({
     where: { orderStatus: { in: BOARD_ORDER_STATUS }, paymentStatus: "CONFIRMED", deliveryStatus: { in: BOARD_DELIVERY_STATUS } },
     orderBy: { createdAt: "asc" },
     take: 50,
-    select: { id: true, number: true, orderStatus: true, deliveryFeeCents: true, addressSnap: true, createdAt: true, merchant: { select: { name: true, address: true } } },
+    select: { id: true, number: true, parentOrderId: true, orderStatus: true, deliveryFeeCents: true, addressSnap: true, createdAt: true, merchant: { select: { name: true, address: true } } },
   });
+  const parents = [...new Set(rows.map((r) => r.parentOrderId).filter((p): p is string => typeof p === "string"))];
+  const carried = parents.length
+    ? new Set((await db.order.findMany({ where: { parentOrderId: { in: parents }, deliveryStatus: { in: ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"] } }, select: { parentOrderId: true } })).map((o) => o.parentOrderId))
+    : new Set<string | null>();
   const zoneIds = [...new Set(rows.map((r) => (r.addressSnap as { zoneId?: string } | null)?.zoneId).filter((z): z is string => typeof z === "string"))];
   const zones = zoneIds.length ? await db.deliveryZone.findMany({ where: { id: { in: zoneIds } }, select: { id: true, name: true } }) : [];
   const zoneName = new Map(zones.map((z) => [z.id, z.name]));
-  return rows.map((r) => ({
-    orderId: r.id,
-    number: r.number,
-    shop: r.merchant.name,
-    shopAddress: r.merchant.address,
-    zone: zoneName.get((r.addressSnap as { zoneId?: string } | null)?.zoneId ?? "") ?? null,
-    ready: r.orderStatus === "READY",
-    feeCents: r.deliveryFeeCents,
-    createdAt: r.createdAt,
-  }));
+
+  type Card = { orderId: string; number: number; shop: string; shopAddress: string | null; zone: string | null; ready: boolean; feeCents: number; createdAt: Date; stops: { shop: string; shopAddress: string | null; ready: boolean }[] };
+  const cards: Card[] = [];
+  const byParent = new Map<string, Card>();
+  for (const r of rows) {
+    if (r.parentOrderId && carried.has(r.parentOrderId)) continue;
+    const stop = { shop: r.merchant.name, shopAddress: r.merchant.address, ready: r.orderStatus === "READY" };
+    const existing = r.parentOrderId ? byParent.get(r.parentOrderId) : undefined;
+    if (existing) {
+      existing.stops.push(stop);
+      existing.feeCents += r.deliveryFeeCents;
+      existing.ready = existing.ready && stop.ready;
+      existing.shop = existing.stops.map((s) => s.shop).join(" + ");
+      continue;
+    }
+    const card: Card = {
+      orderId: r.id,
+      number: r.number,
+      shop: r.merchant.name,
+      shopAddress: r.merchant.address,
+      zone: zoneName.get((r.addressSnap as { zoneId?: string } | null)?.zoneId ?? "") ?? null,
+      ready: stop.ready,
+      feeCents: r.deliveryFeeCents,
+      createdAt: r.createdAt,
+      stops: [stop],
+    };
+    cards.push(card);
+    if (r.parentOrderId) byParent.set(r.parentOrderId, card);
+  }
+  return cards;
 }
 
 /** First driver wins. Someone else already holding it is answered with that driver's name. */
@@ -83,6 +112,12 @@ export async function claimOrder(actor: Actor, orderId: string): Promise<ClaimRe
     await notifyInTx(tx, { userId: order.merchant.ownerId, type: "DELIVERY_ASSIGNED", title: "سائق قبل الطلب", body: `السائق ${me.name} قبل توصيل الطلب رقم ${order.number}.`, data: { orderId }, dedupeKey: `board-claimed-shop:${orderId}:${now.getTime()}` });
     await notifyInTx(tx, { userId: order.customerId, type: "DELIVERY_ASSIGNED", title: "سائق في طريقه لاستلام طلبك", body: `السائق ${me.name} قبل توصيل طلبك رقم ${order.number}.`, data: { orderId }, dedupeKey: `board-claimed-customer:${orderId}:${now.getTime()}` });
     await writeAudit({ actorId: actor.id, action: "DELIVERY_CLAIMED", entityType: "Order", entityId: orderId, after: { driverId: driver.id } }, tx);
+    // Same customer order from other shops: this driver carries those too (the ones already ready for a driver now,
+    // the others join when their shop accepts, see shared-driver.ts).
+    if (order.parentOrderId) {
+      const siblings = await tx.order.findMany({ where: { parentOrderId: order.parentOrderId, id: { not: order.id }, orderStatus: { in: BOARD_ORDER_STATUS }, paymentStatus: "CONFIRMED", deliveryStatus: { in: BOARD_DELIVERY_STATUS } }, select: { id: true } });
+      for (const s of siblings) await joinSiblingDriver(tx, s.id, actor.id);
+    }
     return { ok: true };
   });
 }
@@ -99,6 +134,16 @@ export async function releaseOrder(actor: Actor, orderId: string): Promise<Relea
     await tx.deliveryRecord.update({ where: { id: record.id }, data: { driverId: null, assignedAt: null } });
     await notifyInTx(tx, { userId: order.merchant.ownerId, type: "DELIVERY_FAILED", title: "السائق تراجع عن الطلب", body: `السائق تراجع عن توصيل الطلب رقم ${order.number} وعاد الطلب لقائمة السائقين.`, data: { orderId }, dedupeKey: `board-released:${orderId}:${Date.now()}` });
     await writeAudit({ actorId: actor.id, action: "DELIVERY_RELEASED", entityType: "Order", entityId: orderId }, tx);
+    // The other shops of the same customer order that this driver has not picked up yet go back with it.
+    if (order.parentOrderId) {
+      const held = await tx.deliveryRecord.findMany({ where: { driverId: driver.id, order: { parentOrderId: order.parentOrderId, id: { not: order.id }, deliveryStatus: "DRIVER_ASSIGNED" } }, select: { id: true, orderId: true } });
+      for (const h of held) {
+        const sib = await tx.order.findUniqueOrThrow({ where: { id: h.orderId }, include: { merchant: true } });
+        await setDeliveryStatus(tx, sib, "AWAITING_DRIVER", actor.id, "released by driver with its sibling");
+        await tx.deliveryRecord.update({ where: { id: h.id }, data: { driverId: null, assignedAt: null } });
+        await notifyInTx(tx, { userId: sib.merchant.ownerId, type: "DELIVERY_FAILED", title: "السائق تراجع عن الطلب", body: `السائق تراجع عن توصيل الطلب رقم ${sib.number} وعاد الطلب لقائمة السائقين.`, data: { orderId: sib.id }, dedupeKey: `board-released:${sib.id}:${Date.now()}` });
+      }
+    }
     return { ok: true };
   });
 }

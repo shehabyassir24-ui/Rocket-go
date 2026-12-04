@@ -19,6 +19,8 @@ export interface BoardRow {
   ready: boolean;
   feeCents: number;
   createdAt: string;
+  /** Shops of this customer order, one driver for all of them. */
+  stops: { shop: string; shopAddress: string | null; ready: boolean }[];
 }
 
 const idle: FormState = {};
@@ -31,15 +33,30 @@ function BoardCard({ row }: { row: BoardRow }) {
         <h3 className="font-bold">طلب <span className="num">#{formatNumber(row.number)}</span> — {row.shop}</h3>
         <Badge tone={row.ready ? "success" : "warning"}>{row.ready ? "جاهز للاستلام" : "قيد التجهيز"}</Badge>
       </div>
+      {row.stops.length > 1 ? (
+        <div className="flex flex-col gap-1.5 rounded-control bg-brand-soft p-3 text-sm">
+          <p className="font-bold">رحلة واحدة من {formatNumber(row.stops.length)} محلات لنفس العميل</p>
+          <ol className="flex flex-col gap-1">
+            {row.stops.map((s, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2">
+                <span className="num flex size-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-navy-950">{formatNumber(i + 1)}</span>
+                <span className="font-semibold">{s.shop}</span>
+                {s.shopAddress ? <span className="text-ink-muted">· {s.shopAddress}</span> : null}
+                <Badge tone={s.ready ? "success" : "warning"}>{s.ready ? "جاهز" : "بيتجهز"}</Badge>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
-        <div><dt className="text-ink-muted">عنوان النشاط</dt><dd className="font-semibold">{row.shopAddress ?? "—"}</dd></div>
+        {row.stops.length <= 1 ? <div><dt className="text-ink-muted">عنوان النشاط</dt><dd className="font-semibold">{row.shopAddress ?? "—"}</dd></div> : null}
         <div><dt className="text-ink-muted">منطقة التوصيل</dt><dd className="font-semibold">{row.zone ?? "—"}</dd></div>
         <div><dt className="text-ink-muted">رسوم التوصيل (تُحصَّل نقداً)</dt><dd className="num font-bold">{formatEgp(row.feeCents)}</dd></div>
       </dl>
       <p className="text-xs text-ink-muted">أُضيف {formatDateTime(row.createdAt)} · بيانات العميل تظهر بعد قبولك الطلب.</p>
       <form action={action} className="flex flex-col gap-2">
         <input type="hidden" name="orderId" value={row.orderId} />
-        <Button type="submit" name="command" value="claim" loading={pending}>قبول الطلب</Button>
+        <Button type="submit" name="command" value="claim" loading={pending}>{row.stops.length > 1 ? "قبول الرحلة كلها" : "قبول الطلب"}</Button>
         {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
         {state.message ? <Notice tone="success">{state.message}</Notice> : null}
       </form>

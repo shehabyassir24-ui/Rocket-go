@@ -9,6 +9,9 @@ import type { MainOrderView, SubOrderView } from "@/features/shared/types";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { formatEgp } from "@/lib/money";
 import { Icon } from "@/components/ui/icon";
+import { ChatToggle } from "@/features/chat/chat-toggle";
+import { ReorderButton } from "./reorder-button";
+import { LiveOrderMap } from "@/features/tracking/live-order-map";
 import { CancelControl, ComplaintForm, PayForm, ReviewForm, type PayMethod } from "./order-actions";
 
 export function OrdersListView({ orders, base }: { orders: MainOrderView[]; base: string }) {
@@ -113,6 +116,8 @@ function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; met
           {s.orderStatus === "CANCELLATION_REQUESTED" ? <Notice tone="info">طلب الإلغاء بانتظار رد النشاط.</Notice> : null}
         </div>
       </div>
+      {s.merchantId && ["DELIVERED", "CANCELLED", "REJECTED"].includes(s.orderStatus) ? <ReorderButton merchantId={s.merchantId} merchantName={s.merchantName} items={s.items} /> : null}
+      <ChatToggle orderId={s.id} label={`كلّم ${s.merchantName}`} />
       {s.orderStatus === "DELIVERED" ? <ReviewForm orderId={s.id} merchantName={s.merchantName} initial={review} /> : null}
       <ComplaintForm orderId={s.id} />
       {(complaints ?? []).map((c) => (
@@ -137,6 +142,11 @@ export function OrderDetailView({ order, base, methods = [], complaints = [], re
         <span className="num text-sm text-ink-muted">{formatDateTime(order.createdAt)}</span>
       </div>
       <p className="text-sm text-ink-muted">التوصيل إلى: {order.addressLine}</p>
+      {(() => {
+        // One driver carries every shop of this order, so one map is enough.
+        const moving = order.subOrders.find((s) => ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(s.deliveryStatus));
+        return moving ? <LiveOrderMap orderId={moving.id} /> : null;
+      })()}
 
       {order.subOrders.map((s) => <SubOrderCard key={s.id} s={s} methods={methods} complaints={complaints.filter((c) => c.orderId === s.id)} review={reviews.find((r) => r.orderId === s.id)} />)}
 

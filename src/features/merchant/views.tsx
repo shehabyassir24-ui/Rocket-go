@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
 import { BarChart } from "@/components/ui/bar-chart";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, Notice } from "@/components/ui/states";
@@ -14,9 +16,18 @@ import { OrderControls } from "./order-controls";
 import type { MerchantDriverOption, MerchantOrderRow, MerchantReport } from "./types";
 
 /** Orders table. Action buttons appear only when the server says the merchant may use them. */
-export function MerchantOrdersView({ rows, drivers = [] }: { rows: MerchantOrderRow[]; drivers?: MerchantDriverOption[] }) {
+export function MerchantOrdersView({ rows, drivers = [], tab = "new" }: { rows: MerchantOrderRow[]; drivers?: MerchantDriverOption[]; tab?: "new" | "active" | "done" }) {
   const columns: Column<MerchantOrderRow>[] = [
-    { key: "n", header: "الطلب", cell: (r) => <span className="num font-bold">#{formatNumber(r.number)}</span> },
+    {
+      key: "n",
+      header: "الطلب",
+      cell: (r) => (
+        <span className="flex flex-col gap-0.5">
+          <Link href={`/merchant/orders/${r.id}`} className="num font-bold text-brand underline-offset-2 hover:underline">#{formatNumber(r.number)}</Link>
+          {r.customerName ? <span className="text-xs text-ink-muted">{r.customerName}</span> : null}
+        </span>
+      ),
+    },
     { key: "d", header: "التاريخ", cell: (r) => <span className="num">{formatDateTime(r.createdAt)}</span> },
     { key: "items", header: "المنتجات", cell: (r) => r.items.map((i) => `${i.name} × ${formatNumber(i.quantity)}`).join("، ") },
     { key: "amt", header: "المبلغ", numeric: true, cell: (r) => <span className="num font-bold">{formatEgp(r.subtotalCents)}</span> },
@@ -47,11 +58,23 @@ export function MerchantOrdersView({ rows, drivers = [] }: { rows: MerchantOrder
       ),
     },
     { key: "act", header: "إجراءات", cell: (r) => <OrderControls order={r} drivers={drivers} /> },
+    {
+      key: "open",
+      header: "التفاصيل",
+      cell: (r) => (
+        <Link href={`/merchant/orders/${r.id}`} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:bg-canvas">
+          <Icon name={tab === "new" ? "eye" : "messageCircle"} className="size-4" />
+          {tab === "new" ? "التفاصيل" : "التفاصيل والمحادثة"}
+          {tab !== "new" && r.unreadMessages > 0 ? <span className="num rounded-full bg-danger px-1.5 text-xs text-white">{formatNumber(r.unreadMessages)}</span> : null}
+        </Link>
+      ),
+    },
   ];
+  const empty = { new: "مفيش طلبات جديدة دلوقتي. أول ما عميل يطلب هتظهر هنا.", active: "مفيش طلبات بتتجهز دلوقتي.", done: "لسه مفيش طلبات منتهية." }[tab];
   return (
     <div className="flex flex-col gap-4">
       <Notice>الأزرار تظهر حسب حالة كل طلب. لا يُقبل الطلب قبل تأكيدك استلام التحويل، وتُخصم النجوم بعد قبولك فقط.</Notice>
-      <DataTable caption="طلبات النشاط" columns={columns} rows={rows} rowKey={(r) => r.id} empty={<EmptyState icon="box" title="لا توجد طلبات بعد">ستظهر الطلبات الفرعية الخاصة بنشاطك هنا.</EmptyState>} />
+      <DataTable caption="طلبات النشاط" columns={columns} rows={rows} rowKey={(r) => r.id} empty={<EmptyState icon="box" title="لا توجد طلبات هنا">{empty}</EmptyState>} />
     </div>
   );
 }

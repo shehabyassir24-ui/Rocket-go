@@ -10,6 +10,8 @@ import { getSetting } from "@/lib/settings";
 import { listOwnProducts } from "@/server/catalog/products";
 import { listMyOffers } from "@/server/offers/service";
 import { listMyDrivers } from "@/server/drivers/service";
+import { unreadCounts } from "@/server/chat/service";
+import { getOrderForActor } from "@/server/orders/read";
 import type { MerchantDriverOption, MerchantOffersData, MerchantOrderActions, MerchantOrderRow, MerchantReport } from "./types";
 
 /**
@@ -48,37 +50,100 @@ export function merchantActionsFor(o: { orderStatus: string; paymentStatus: stri
   };
 }
 
-/** Real orders for the signed-in shop (the service scopes them to the owner), with the actions the shop may use now. */
-export async function loadMerchantOrders(user: U): Promise<Loaded<MerchantOrderRow[]>> {
-  return load(async () => {
-    const page = await listOrdersForActor(user, { limit: 50 });
-    const ids = page.items.map((o) => o.id);
-    const [uploads, customers] = await Promise.all([
-      db.receiptUpload.findMany({ where: { orderId: { in: ids }, usedAt: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, orderId: true } }),
-      db.order.findMany({ where: { id: { in: ids } }, select: { id: true, customer: { select: { name: true } } } }),
-    ]);
-    const uploadByOrder = new Map<string, string>();
-    for (const u of uploads) if (u.orderId && !uploadByOrder.has(u.orderId)) uploadByOrder.set(u.orderId, u.id);
-    const nameByOrder = new Map(customers.map((c) => [c.id, c.customer.name]));
-    return page.items.map((o) => {
-      const pay = o.payments[0];
-      const receiptUploadId = uploadByOrder.get(o.id);
-      return {
-        id: o.id,
-        number: o.number,
-        createdAt: o.createdAt.toISOString(),
-        items: o.items.map((i) => ({ id: i.productId ?? `${o.id}:${i.nameSnapshot}`, name: i.nameSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, lineTotalCents: i.lineTotalCents })),
-        subtotalCents: o.subtotalCents,
-        orderStatus: o.orderStatus,
-        paymentStatus: o.paymentStatus,
-        deliveryStatus: o.deliveryStatus,
-        ...(o.driverName ? { driverName: o.driverName } : {}),
-        ...(nameByOrder.get(o.id) ? { customerName: nameByOrder.get(o.id)! } : {}),
-        ...(pay ? { payment: { methodLabel: pay.method, amountCents: pay.amountCents, ...(pay.referenceNo ? { referenceNo: pay.referenceNo } : {}), ...(receiptUploadId ? { receiptUploadId } : {}), ...(pay.rejectedReason ? { rejectedReason: pay.rejectedReason } : {}) } } : {}),
-        actions: merchantActionsFor(o),
-      };
-    });
+/** Tabs of the shop's orders page: new (needs the shop's decision), in progress, finished. */
+export const MERCHANT_ORDER_TABS = {
+  new: ["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "CANCELLATION_REQUESTED"],
+  active: ["APPROVED", "PREPARING", "READY", "OUT_FOR_DELIVERY"],
+  done: ["DELIVERED", "CANCELLED", "REJECTED"],
+} as const;
+export type MerchantOrderTab = keyof typeof MERCHANT_ORDER_TABS;
+
+type ListedOrder = Awaited<ReturnType<typeof listOrdersForActor>>["items"][number];
+
+async function toMerchantRows(user: U, items: ListedOrder[]): Promise<MerchantOrderRow[]> {
+  const ids = items.map((o) => o.id);
+  const [uploads, customers, unread] = await Promise.all([
+    db.receiptUpload.findMany({ where: { orderId: { in: ids }, usedAt: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, orderId: true } }),
+    db.order.findMany({ where: { id: { in: ids } }, select: { id: true, customer: { select: { name: true } } } }),
+    unreadCounts(user, ids),
+  ]);
+  const uploadByOrder = new Map<string, string>();
+  for (const u of uploads) if (u.orderId && !uploadByOrder.has(u.orderId)) uploadByOrder.set(u.orderId, u.id);
+  const nameByOrder = new Map(customers.map((c) => [c.id, c.customer.name]));
+  return items.map((o) => {
+    const pay = o.payments[0];
+    const receiptUploadId = uploadByOrder.get(o.id);
+    return {
+      id: o.id,
+      number: o.number,
+      createdAt: o.createdAt.toISOString(),
+      items: o.items.map((i) => ({ id: i.productId ?? `${o.id}:${i.nameSnapshot}`, name: i.nameSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, lineTotalCents: i.lineTotalCents })),
+      subtotalCents: o.subtotalCents,
+      orderStatus: o.orderStatus,
+      paymentStatus: o.paymentStatus,
+      deliveryStatus: o.deliveryStatus,
+      unreadMessages: unread.get(o.id) ?? 0,
+      ...(o.driverName ? { driverName: o.driverName } : {}),
+      ...(nameByOrder.get(o.id) ? { customerName: nameByOrder.get(o.id)! } : {}),
+      ...(pay ? { payment: { methodLabel: pay.method, amountCents: pay.amountCents, ...(pay.referenceNo ? { referenceNo: pay.referenceNo } : {}), ...(receiptUploadId ? { receiptUploadId } : {}), ...(pay.rejectedReason ? { rejectedReason: pay.rejectedReason } : {}) } } : {}),
+      actions: merchantActionsFor(o),
+    };
   });
+}
+
+/** Real orders for the signed-in shop (the service scopes them to the owner), with the actions the shop may use now. */
+export async function loadMerchantOrders(user: U, tab?: MerchantOrderTab): Promise<Loaded<MerchantOrderRow[]>> {
+  return load(async () => {
+    const page = await listOrdersForActor(user, { limit: 50, ...(tab ? { statuses: [...MERCHANT_ORDER_TABS[tab]] } : {}) });
+    return toMerchantRows(user, page.items);
+  });
+}
+
+/** How many orders sit in each tab (the "new" count is what needs the shop now). */
+export async function countMerchantOrderTabs(user: U): Promise<Record<MerchantOrderTab | "needsAction", number>> {
+  const rows = await db.order.groupBy({ by: ["orderStatus", "paymentStatus"], where: { merchant: { ownerId: user.id } }, _count: { _all: true } });
+  const count = (list: readonly string[]) => rows.filter((r) => list.includes(r.orderStatus)).reduce((n, r) => n + r._count._all, 0);
+  // Waiting for the shop itself: a transfer to confirm, an order to accept, or a cancellation request to answer.
+  const needsAction = rows
+    .filter((r) => (r.orderStatus === "AWAITING_PAYMENT" && r.paymentStatus === "AWAITING_MERCHANT_CONFIRMATION") || r.orderStatus === "AWAITING_MERCHANT_APPROVAL" || r.orderStatus === "CANCELLATION_REQUESTED")
+    .reduce((n, r) => n + r._count._all, 0);
+  return { new: count(MERCHANT_ORDER_TABS.new), active: count(MERCHANT_ORDER_TABS.active), done: count(MERCHANT_ORDER_TABS.done), needsAction };
+}
+
+export interface MerchantOrderDetail {
+  row: MerchantOrderRow;
+  deliveryFeeCents: number;
+  address: { line: string; label: string | null; zone: string | null; lat: number | null; lng: number | null } | null;
+  customerPhone: string | null;
+  events: { field: string; toValue: string; note: string | null; at: string }[];
+  siblingShops: string[];
+}
+
+/** One order of the signed-in shop, for its details page. Null if it is not this shop's order. */
+export async function loadMerchantOrder(user: U, orderId: string): Promise<MerchantOrderDetail | null> {
+  let order: ListedOrder;
+  try {
+    order = await getOrderForActor(user, orderId);
+  } catch {
+    return null;
+  }
+  const [row] = await toMerchantRows(user, [order]);
+  const [extra, events] = await Promise.all([
+    db.order.findUniqueOrThrow({ where: { id: orderId }, select: { customer: { select: { phone: true } }, parentOrder: { select: { suborders: { where: { id: { not: orderId } }, select: { merchant: { select: { name: true } } } } } } } }),
+    db.orderEvent.findMany({ where: { orderId }, orderBy: { createdAt: "asc" }, take: 100, select: { field: true, toValue: true, note: true, createdAt: true } }),
+  ]);
+  const snap = (order.addressSnap ?? null) as { line?: string; label?: string | null; zoneId?: string | null; lat?: number | null; lng?: number | null } | null;
+  const zone = snap?.zoneId ? await db.deliveryZone.findUnique({ where: { id: snap.zoneId }, select: { name: true } }) : null;
+  // The customer's phone and exact address are shared with the shop once it accepted the order.
+  const accepted = !["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "REJECTED"].includes(order.orderStatus);
+  return {
+    row: row!,
+    deliveryFeeCents: order.deliveryFeeCents,
+    address: snap ? { line: accepted ? (snap.line ?? "") : "", label: snap.label ?? null, zone: zone?.name ?? null, lat: accepted ? (snap.lat ?? null) : null, lng: accepted ? (snap.lng ?? null) : null } : null,
+    customerPhone: accepted ? extra.customer.phone : null,
+    events: events.map((e) => ({ field: e.field, toValue: e.toValue, note: e.note, at: e.createdAt.toISOString() })),
+    siblingShops: extra.parentOrder?.suborders.map((s) => s.merchant.name) ?? [],
+  };
 }
 
 export async function loadMerchantDriverOptions(user: U): Promise<MerchantDriverOption[]> {
@@ -153,4 +218,14 @@ export async function loadMerchantReport(user: U): Promise<Loaded<MerchantReport
 }
 export async function loadMerchantNotifications(user: U): Promise<Loaded<NotificationItem[]>> {
   return load(() => mapNotifications(user));
+}
+
+/** Today's numbers (Cairo day): orders placed and the products sold in accepted ones. */
+export async function loadMerchantToday(user: U): Promise<{ orders: number; salesCents: number }> {
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const since = new Date(Date.now() - 27 * 3600_000); // wide enough for any Cairo day; the exact day is checked below
+  const rows = await db.order.findMany({ where: { merchant: { ownerId: user.id }, createdAt: { gte: since } }, select: { createdAt: true, orderStatus: true, subtotalCents: true } });
+  const todays = rows.filter((r) => r.createdAt.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) === day);
+  const sold = todays.filter((r) => !["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "CANCELLED", "REJECTED"].includes(r.orderStatus));
+  return { orders: todays.length, salesCents: sold.reduce((n, r) => n + r.subtotalCents, 0) };
 }

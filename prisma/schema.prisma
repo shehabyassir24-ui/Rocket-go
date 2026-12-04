@@ -136,6 +136,7 @@ model User {
   recoveryCodes AdminRecoveryCode[]
   avatar        UserAvatar?
   reviews       ShopReview[]        @relation("CustomerReviews")
+  orderMessages OrderMessage[]      @relation("OrderMessageSender")
 }
 
 model OtpCode {
@@ -204,6 +205,8 @@ model Merchant {
   lat             Float?
   lng             Float?
   openingHours    Json? // see src/lib/catalog/opening-hours.ts; null = no schedule set
+  pausedUntil     DateTime? // the shop stopped taking orders until this time ("busy"); far future = until it reopens itself
+  prepMinutes     Int? // usual preparation time, shown to customers
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -243,6 +246,17 @@ model Driver {
   user       User             @relation(fields: [userId], references: [id])
   merchant   Merchant?        @relation(fields: [merchantId], references: [id])
   deliveries DeliveryRecord[]
+  location   DriverLocation?
+}
+
+// Last known position of a driver, shared only while they carry an order (see src/server/tracking).
+model DriverLocation {
+  driverId  String   @id
+  lat       Float
+  lng       Float
+  accuracyM Float?
+  updatedAt DateTime @updatedAt
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
 }
 
 // ───────────── Catalog ─────────────
@@ -461,6 +475,7 @@ model Order {
   delivery DeliveryRecord?
   stars    StarLedgerEntry[]
   review   ShopReview?
+  messages OrderMessage[]
 
   @@index([parentOrderId])
   @@index([customerId, createdAt])
@@ -1016,4 +1031,19 @@ model ShopReview {
 
   @@index([merchantId, hiddenAt, createdAt])
   @@index([customerId])
+}
+
+// Chat between the customer and the shop about one sub-order.
+model OrderMessage {
+  id         String    @id @default(cuid())
+  orderId    String
+  senderId   String
+  senderRole Role
+  body       String
+  readAt     DateTime? // when the other side first saw it
+  createdAt  DateTime  @default(now())
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sender     User      @relation("OrderMessageSender", fields: [senderId], references: [id])
+
+  @@index([orderId, createdAt])
 }

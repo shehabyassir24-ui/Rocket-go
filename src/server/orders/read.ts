@@ -52,10 +52,10 @@ export interface Page<T> {
 }
 
 /** Newest first, cursor = id of the last row of the previous page. */
-export async function listOrdersForActor(actor: Actor, opts: { cursor?: string; limit?: number; status?: string } = {}): Promise<Page<Awaited<ReturnType<typeof getOrderForActor>>>> {
+export async function listOrdersForActor(actor: Actor, opts: { cursor?: string; limit?: number; status?: string; statuses?: string[] } = {}): Promise<Page<Awaited<ReturnType<typeof getOrderForActor>>>> {
   const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
   const rows = await db.order.findMany({
-    where: { ...visibility(actor), ...(opts.status ? { orderStatus: opts.status as never } : {}) },
+    where: { ...visibility(actor), ...(opts.status ? { orderStatus: opts.status as never } : opts.statuses ? { orderStatus: { in: opts.statuses as never[] } } : {}) },
     select: orderSelect,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,

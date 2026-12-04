@@ -16,7 +16,7 @@ export function buildCsp({ nonce, isDev }: CspOptions): string {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],
     "style-src": isDev ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`],
-    "img-src": ["'self'", "data:", "blob:"],
+    "img-src": ["'self'", "data:", "blob:", "https://tile.openstreetmap.org"], // map tiles for live delivery tracking
     "font-src": ["'self'"],
     "connect-src": ["'self'", CAPTCHA_ORIGIN, ...(isDev ? ["ws:", "wss:"] : [])],
     "frame-src": [CAPTCHA_ORIGIN], // the "not a robot" widget (Cloudflare Turnstile) is the only thing we embed

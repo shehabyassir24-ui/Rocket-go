@@ -110,12 +110,13 @@ export async function listMyDeliveries(actor: Actor, scope: "ACTIVE" | "HISTORY"
     where: { driverId: driver.id, order: { deliveryStatus: scope === "ACTIVE" ? { in: ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"] } : { in: ["DELIVERED", "FAILED"] } } },
     orderBy: { assignedAt: "desc" },
     take: 50,
-    include: { order: { select: { id: true, number: true, orderStatus: true, deliveryStatus: true, totalCents: true, deliveryFeeCents: true, addressSnap: true, merchant: { select: { name: true } }, customer: { select: { name: true, phone: true } } } } },
+    include: { order: { select: { id: true, number: true, orderStatus: true, deliveryStatus: true, totalCents: true, deliveryFeeCents: true, addressSnap: true, merchant: { select: { name: true, address: true, lat: true, lng: true } }, customer: { select: { name: true, phone: true } } } } },
   });
   return rows.map((r) => ({
     orderId: r.orderId,
     number: r.order.number,
     shop: r.order.merchant.name,
+    shopPlace: { address: r.order.merchant.address, lat: r.order.merchant.lat, lng: r.order.merchant.lng },
     orderStatus: r.order.orderStatus,
     deliveryStatus: r.order.deliveryStatus,
     feeToCollectCents: r.feeExpectedCents,

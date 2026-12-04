@@ -9,6 +9,7 @@ import { requireRole } from "@/server/auth/guards";
 import { archiveProduct, createProduct, setProductAvailability, updateProduct } from "@/server/catalog/products";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { resubmitOwnMerchant, saveOwnMerchant } from "@/server/merchants/service";
+import { PAUSE_CHOICES, setPrepMinutes, setShopPause } from "@/server/merchants/availability";
 
 const GENERIC = "حدث خطأ غير متوقع. حاول مرة أخرى.";
 const DENIED = "غير مسموح. تأكد أن نشاطك معتمد.";
@@ -135,4 +136,25 @@ export async function toggleAvailabilityAction(formData: FormData): Promise<void
 
 export async function archiveProductAction(formData: FormData): Promise<void> {
   await productCommand(formData, (user, id) => archiveProduct(user, id));
+}
+
+/** Open / busy switch on the shop's dashboard. */
+export async function shopPauseAction(formData: FormData): Promise<void> {
+  const { user } = await requireRole("MERCHANT");
+  const raw = String(formData.get("pause") ?? "");
+  const minutes = Number(raw);
+  const pause = raw === "resume" ? null : raw === "reopen" ? "reopen" : (PAUSE_CHOICES as readonly number[]).includes(minutes) ? (minutes as (typeof PAUSE_CHOICES)[number]) : undefined;
+  if (pause === undefined) return;
+  await setShopPause(user, pause);
+  revalidatePath("/merchant");
+}
+
+export async function prepTimeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole("MERCHANT");
+  const raw = String(formData.get("prepMinutes") ?? "").trim();
+  const minutes = raw === "" ? null : Number(raw);
+  const result = await setPrepMinutes(user, minutes === null || Number.isFinite(minutes) ? minutes : -1);
+  if (!result.ok) return { error: "اكتب وقت من 1 لـ 240 دقيقة، أو سيبه فاضي." };
+  revalidatePath("/merchant");
+  return { message: "اتحفظ وقت التجهيز." };
 }

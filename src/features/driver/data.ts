@@ -31,14 +31,24 @@ export interface DriverDeliveryRow {
   feeToCollectCents: number;
   collectionStatus: string;
   addressLine: string;
+  /** Google Maps directions links (exact point when known, otherwise the written address). */
+  shopMapUrl: string | null;
+  customerMapUrl: string | null;
   customerName: string;
   customerPhone: string;
   assignedAt: string;
   deliveredAt: string | null;
 }
 
+function directions(lat: number | null | undefined, lng: number | null | undefined, text: string | null | undefined): string | null {
+  if (typeof lat === "number" && typeof lng === "number") return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+  if (text && text.trim()) return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(text.trim())}&travelmode=driving`;
+  return null;
+}
+
 function toRow(r: Awaited<ReturnType<typeof listMyDeliveries>>[number]): DriverDeliveryRow {
-  const line = (r.address as { line?: unknown } | null)?.line;
+  const addr = r.address as { line?: unknown; lat?: unknown; lng?: unknown } | null;
+  const line = addr?.line;
   return {
     orderId: r.orderId,
     number: r.number,
@@ -48,6 +58,8 @@ function toRow(r: Awaited<ReturnType<typeof listMyDeliveries>>[number]): DriverD
     feeToCollectCents: r.feeToCollectCents,
     collectionStatus: r.collectionStatus,
     addressLine: typeof line === "string" ? line : "",
+    shopMapUrl: directions(r.shopPlace.lat, r.shopPlace.lng, r.shopPlace.address ? `${r.shop}، ${r.shopPlace.address}` : null),
+    customerMapUrl: directions(typeof addr?.lat === "number" ? addr.lat : null, typeof addr?.lng === "number" ? addr.lng : null, typeof line === "string" ? line : null),
     customerName: r.customer.name,
     customerPhone: r.customer.phone,
     assignedAt: (r.assignedAt ?? new Date(0)).toISOString(),

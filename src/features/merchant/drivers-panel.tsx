@@ -8,6 +8,8 @@ import { Field } from "@/components/ui/field";
 import { EmptyState, Notice } from "@/components/ui/states";
 import type { FormState } from "@/lib/form-state";
 import { formatDate } from "@/lib/format";
+import { VEHICLE_LABELS, VEHICLE_TYPES, type VehicleTypeCode } from "@/lib/vehicles";
+import { Select } from "@/components/ui/select";
 import { createDriverAction, setDriverActiveAction } from "./driver-actions";
 
 export interface DriverRow {
@@ -16,6 +18,7 @@ export interface DriverRow {
   phone: string;
   accountStatus: string;
   isActive: boolean;
+  vehicleType: VehicleTypeCode;
   createdAt: string;
 }
 
@@ -31,6 +34,7 @@ export function DriversPanel({ drivers }: { drivers: DriverRow[] }) {
         <form action={action} className="flex flex-col gap-3">
           <Field label="الاسم" name="name" required minLength={2} maxLength={80} />
           <Field label="رقم الموبايل" name="phone" dir="ltr" inputMode="tel" required />
+          <VehicleSelect />
           <Field label="كلمة مرور مؤقتة" name="password" type="password" autoComplete="new-password" required minLength={8} />
           {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
           {state.message ? <Notice tone="success">{state.message}</Notice> : null}
@@ -49,6 +53,7 @@ export function DriversPanel({ drivers }: { drivers: DriverRow[] }) {
                   <Badge tone={d.isActive ? "success" : "warning"}>{d.isActive ? "نشط" : "موقوف"}</Badge>
                 </div>
                 <p className="ltr-isolate num text-sm text-ink-muted">{d.phone}</p>
+                <p className="text-sm">المركبة: <strong>{VEHICLE_LABELS[d.vehicleType]}</strong></p>
                 {d.accountStatus !== "ACTIVE" ? <p className="text-xs text-ink-muted">الحساب لم يُفعَّل بعد (بانتظار تأكيد الرقم).</p> : null}
                 <p className="text-xs text-ink-muted">أُضيف في <span className="num">{formatDate(d.createdAt)}</span></p>
                 <form action={setDriverActiveAction}>
@@ -62,5 +67,13 @@ export function DriversPanel({ drivers }: { drivers: DriverRow[] }) {
         </ul>
       )}
     </div>
+  );
+}
+
+export function VehicleSelect() {
+  return (
+    <Select label="نوع المركبة" name="vehicleType" defaultValue="MOTORCYCLE">
+      {VEHICLE_TYPES.map((v) => <option key={v} value={v}>{VEHICLE_LABELS[v]}</option>)}
+    </Select>
   );
 }

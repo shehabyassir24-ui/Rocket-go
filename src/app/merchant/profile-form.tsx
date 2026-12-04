@@ -24,6 +24,8 @@ export interface ProfileDefaults {
   instagram: string;
   tiktok: string;
   website: string;
+  payVodafoneCash: string;
+  payInstapay: string;
 }
 
 const initial: FormState = {};
@@ -57,6 +59,15 @@ export function ProfileForm({ defaults, businessTypes, canEdit }: { defaults: Pr
           <Field label="خط العرض (اختياري)" name="lat" inputMode="decimal" dir="ltr" defaultValue={defaults.lat} error={errors.location} />
           <Field label="خط الطول (اختياري)" name="lng" inputMode="decimal" dir="ltr" defaultValue={defaults.lng} />
         </div>
+
+        <fieldset className="flex flex-col gap-3 rounded-control border border-brand/40 bg-brand-soft/30 p-4">
+          <legend className="px-1 text-sm font-semibold">أرقام استلام فلوس الطلبات</legend>
+          <p className="text-xs text-ink-muted">العميل بيحوّل تمن الطلب على الأرقام دي مباشرة وبيرفع الإيصال، وانت بتأكد الاستلام. لو سبتهم فاضيين، العميل هيشوف أرقام التحويل العامة بتاعة المنصة.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="رقم فودافون كاش" name="payVodafoneCash" type="tel" inputMode="tel" dir="ltr" placeholder="01xxxxxxxxx" defaultValue={defaults.payVodafoneCash} error={errors.payVodafoneCash} />
+            <Field label="انستا باي (رقم أو عنوان)" name="payInstapay" dir="ltr" placeholder="01xxxxxxxxx أو name@instapay" defaultValue={defaults.payInstapay} error={errors.payInstapay} />
+          </div>
+        </fieldset>
 
         <fieldset className="flex flex-col gap-3 rounded-control border border-line p-4">
           <legend className="px-1 text-sm font-semibold">التواصل والسوشيال (اختياري، يظهر في صفحة نشاطك)</legend>

@@ -20,7 +20,7 @@ export const SETTING_DEFINITIONS = {
   "orders.merchant_fee_per_order": {
     label: "رسوم الطلب على التاجر",
     help: "تُخصم من رصيد التاجر المدفوع مقدماً عند موافقته على كل طلب فرعي، وتُسترجع مرة واحدة لو اتلغى. العميل والسائق لا يدفعون شيئاً.",
-    group: "orders", unit: "جنيه", min: 0, max: 50, default: 2,
+    group: "orders", unit: "جنيه", min: 0, max: 50, default: 3,
   },
   "stars.min_balance_merchant": {
     label: "الحد الأدنى لرصيد التاجر لاستقبال الطلبات",

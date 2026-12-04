@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/form-state";
+import { parseVehicleType } from "@/lib/vehicles";
 import { requireRole } from "@/server/auth/guards";
 import { createDriver, setDriverActive } from "@/server/drivers/service";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -15,7 +16,7 @@ const get = (formData: FormData, name: string) => {
 export async function createDriverAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole("MERCHANT");
   try {
-    const result = await createDriver(user, { name: get(formData, "name"), phone: get(formData, "phone"), password: get(formData, "password") });
+    const result = await createDriver(user, { name: get(formData, "name"), phone: get(formData, "phone"), password: get(formData, "password"), vehicleType: parseVehicleType(get(formData, "vehicleType")) ?? "MOTORCYCLE" });
     if (!result.ok) return { error: DRIVER_MESSAGES[result.error] ?? GENERIC_ERROR };
     revalidatePath("/merchant/drivers");
     return { message: "تم إنشاء حساب السائق. سيؤكد رقمه بكود عند أول دخول." };

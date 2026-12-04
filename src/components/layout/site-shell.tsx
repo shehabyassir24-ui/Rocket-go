@@ -6,7 +6,6 @@ import { SiteFooter } from "./site-footer";
 import { getCurrentSession } from "@/server/auth/session";
 import { SiteHeaderControls } from "./site-header-controls";
 import { PublicBottomNav } from "./public-bottom-nav";
-import { InstallBanner } from "@/features/pwa/install-app";
 
 const roleHome = { CUSTOMER: "/account", MERCHANT: "/merchant", DRIVER: "/driver", ADMIN: "/admin" } as const;
 const roleOrders = { CUSTOMER: "/account/orders", MERCHANT: "/merchant/orders", DRIVER: "/driver/tasks", ADMIN: "/admin/orders" } as const;
@@ -44,7 +43,6 @@ export function SiteFrame({ children, accountHref, ordersHref = "/login", signed
       <SiteFooter signedIn={signedIn} />
 
       <PublicBottomNav />
-      <InstallBanner />
     </div>
   );
 }

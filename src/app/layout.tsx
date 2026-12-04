@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
+import { InstallBanner } from "@/features/pwa/install-app";
 import { ToastProvider } from "@/components/ui/toast";
 import { CartProvider } from "@/features/cart/cart-provider";
 import "./globals.css";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </ToastProvider>
         <ScrollReveal />
         <RegisterServiceWorker />
+        <InstallBanner />
       </body>
     </html>
   );

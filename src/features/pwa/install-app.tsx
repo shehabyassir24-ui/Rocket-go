@@ -92,14 +92,13 @@ export function InstallAppRow() {
   );
 }
 
-const DISMISSED = "rocket_install_dismissed_at";
-const QUIET_DAYS = 14;
-const SHOW_AFTER_MS = 6000;
+const DISMISSED = "rocket_install_dismissed";
+const SHOW_AFTER_MS = 1200;
 
 /**
- * A small card above the bottom tab bar inviting the person to install the app. Shown on the storefront only, after a
- * few seconds, when installing is possible (an install offer, or iPhone Safari), and not again for two weeks after
- * "لاحقاً". Never shown inside the installed app.
+ * A small card at the bottom inviting the person to install the app. Shown to everyone on every visit (customers,
+ * merchants, drivers, visitors), a moment after the page opens, until the app is installed. "لاحقاً" hides it for the
+ * rest of this visit only. Never shown inside the installed app, during checkout, or on the one-time setup page.
  */
 export function InstallBanner() {
   const { mode, install, stepsModal } = useInstall();
@@ -109,8 +108,7 @@ export function InstallBanner() {
 
   useEffect(() => {
     try {
-      const at = Number(window.localStorage.getItem(DISMISSED) ?? 0);
-      if (Date.now() - at < QUIET_DAYS * 86_400_000) return;
+      if (window.sessionStorage.getItem(DISMISSED) === "1") return;
     } catch {
       /* no storage: show it */
     }
@@ -122,14 +120,14 @@ export function InstallBanner() {
   function later() {
     setHidden(true);
     try {
-      window.localStorage.setItem(DISMISSED, String(Date.now()));
+      window.sessionStorage.setItem(DISMISSED, "1");
     } catch {
       /* ignore */
     }
   }
 
-  const checkingOut = pathname.startsWith("/checkout") || pathname.startsWith("/cart");
-  const show = ready && !hidden && !checkingOut && (mode === "prompt" || mode === "ios");
+  const excluded = pathname.startsWith("/checkout") || pathname.startsWith("/setup");
+  const show = ready && !hidden && !excluded && mode !== null && mode !== "installed";
   return (
     <>
       {show ? (

@@ -10,6 +10,7 @@ import { SectionTitle } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { countMerchantOrderTabs, loadMerchantOffers, loadMerchantPackages, loadMerchantToday } from "@/features/merchant/data";
 import { ShopControls } from "@/features/merchant/shop-controls";
+import { PushPrompt } from "@/features/pwa/push-toggle";
 import { isPaused } from "@/server/merchants/availability";
 import { formatEgp } from "@/lib/money";
 import { SectionGate } from "@/features/shared/section-gate";
@@ -86,6 +87,7 @@ export default async function MerchantOverviewPage() {
         </Card>
       ) : null}
 
+      {shop.status === "APPROVED" ? <PushPrompt text="يوصلك تنبيه بكل طلب جديد ورسالة من العميل، حتى والموقع مقفول." /> : null}
       {shop.status === "APPROVED" ? <ShopControls pausedUntil={isPaused(shop.pausedUntil) ? shop.pausedUntil!.toISOString() : null} prepMinutes={shop.prepMinutes} /> : null}
 
       {counts && counts.needsAction > 0 ? (

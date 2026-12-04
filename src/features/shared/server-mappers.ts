@@ -1,4 +1,5 @@
 import "server-only";
+import { etaForOrders } from "@/server/tracking/eta";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { listPlansFor, getMyPlanState } from "@/server/plans/service";
@@ -20,6 +21,8 @@ const STAR_REASON_LABEL: Record<string, string> = {
   ORDER_REFUND: "استرداد نجوم طلب",
   DAILY_CHARGE: "خصم يومي",
   MONTHLY_REWARD: "مكافأة شهرية",
+  DELIVERY_BONUS: "مكافأة رحلة متعددة",
+  OFFER_EXTENSION: "تمديد عرض",
   ADMIN_CORRECTION: "تصحيح إداري",
 };
 
@@ -162,7 +165,10 @@ export async function mapCustomerOrders(actor: Actor, limit = 30): Promise<MainO
 
 export async function mapCustomerOrder(actor: Actor, id: string): Promise<MainOrderView | null> {
   const all = await mapCustomerOrders(actor, 50);
-  return all.find((g) => g.id === id) ?? null;
+  const found = all.find((g) => g.id === id) ?? null;
+  if (!found) return null;
+  const etas = await etaForOrders(found.subOrders.map((s) => s.id));
+  return { ...found, subOrders: found.subOrders.map((s) => (etas.has(s.id) ? { ...s, eta: etas.get(s.id)! } : s)) };
 }
 
 export { merchantNames, toSub, listOrdersForActor };

@@ -1,3 +1,4 @@
+import { PushPrompt } from "@/features/pwa/push-toggle";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { loadOrders } from "@/features/customer/data";
@@ -13,6 +14,7 @@ export default async function OrdersPage() {
   return (
     <>
       <PageHeader title="طلباتي" description="كل طلب رئيسي وطلباته الفرعية لكل نشاط." />
+      <PushPrompt text="اعرف أول بأول لما طلبك يتقبل أو يخرج أو يوصل، حتى والموقع مقفول." />
       {result.status === "ready" ? <OrdersListView orders={result.data} base="/account" /> : <ResultState result={result} />}
     </>
   );

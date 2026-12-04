@@ -2,7 +2,7 @@
  * Deliberately minimal and safe: it only serves an offline fallback page when a
  * navigation fails. It never caches API responses, HTML pages, or anything tied
  * to a signed-in user, so private data can never be served from a shared cache. */
-const CACHE = "rocket-offline-v3";
+const CACHE = "rocket-offline-v4";
 const OFFLINE_ASSETS = ["/offline.html", "/offline.css", "/brand/rocket-mark.svg"];
 
 self.addEventListener("install", (event) => {
@@ -22,4 +22,38 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.mode !== "navigate") return;
   event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
+});
+
+// Push notifications: show them even when no page is open, and open the right page on tap.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : "" }; }
+  const title = typeof data.title === "string" ? data.title : "Rocket";
+  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body : "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: typeof data.tag === "string" ? data.tag : undefined,
+      lang: "ar",
+      dir: "rtl",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin && "focus" in w) {
+          return w.focus().then((c) => (c && "navigate" in c ? c.navigate(url) : undefined));
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

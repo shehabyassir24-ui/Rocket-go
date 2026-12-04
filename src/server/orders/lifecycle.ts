@@ -11,6 +11,7 @@ import { assertPaymentMethodEnabled, PaymentMethodDisabledError } from "@/server
 import { transferConfirmedElsewhere } from "@/server/payments/transfers";
 import { notifyInTx } from "@/server/notifications/service";
 import { applyStarMoves, getStarBalance, InsufficientStarsError, type StarMove } from "@/server/stars/ledger";
+import { joinSiblingDriver } from "@/server/orders/shared-driver";
 
 export type LifecycleError =
   | "INVALID_REQUEST"
@@ -248,6 +249,8 @@ export async function decideOrder(actor: Actor, orderId: string, decision: "APPR
       await moveStatus(tx, order, "APPROVED", actor.id, null, { starsChargedAt: new Date(), approvedAt: new Date(), approvedById: actor.id });
       await notifyInTx(tx, { userId: order.customerId, type: "ORDER_APPROVED", title: "تم قبول طلبك", body: `قبل التاجر الطلب رقم ${order.number} وبدأ التجهيز.`, data: { orderId: order.id }, dedupeKey: `order-approved:${order.id}` });
       await writeAudit({ actorId: actor.id, action: "ORDER_APPROVED", entityType: "Order", entityId: order.id }, tx);
+      await joinSiblingDriver(tx, order.id, actor.id); // another shop of this customer order already has a driver: same driver
+
     } else {
       await moveStatus(tx, order, "REJECTED", actor.id, clean, { cancelledAt: new Date(), cancelledById: actor.id, cancelReason: clean });
       await openRefundIfPaid(tx, order, actor.id);

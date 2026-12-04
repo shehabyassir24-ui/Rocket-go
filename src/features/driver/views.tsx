@@ -7,6 +7,7 @@ import { EmptyState, Notice } from "@/components/ui/states";
 import { LinkButton } from "@/components/ui/link-button";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/rocket/status-badge";
+import { Icon } from "@/components/ui/icon";
 import type { FormState } from "@/lib/form-state";
 import { DELIVERY_STATUS } from "@/features/shared/status";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -35,6 +36,20 @@ function DeliveryCard({ d, actionable }: { d: DriverDeliveryRow; actionable: boo
         <div><dt className="text-ink-muted">رسوم التوصيل المطلوب تحصيلها نقداً</dt><dd className="num font-bold">{formatEgp(d.feeToCollectCents)}</dd></div>
         <div><dt className="text-ink-muted">أُسند في</dt><dd className="num">{formatDateTime(d.assignedAt)}</dd></div>
       </dl>
+      {actionable && (d.shopMapUrl || d.customerMapUrl) ? (
+        <div className="flex flex-wrap gap-2">
+          {!picked && d.shopMapUrl ? (
+            <a href={d.shopMapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-navy-900 px-4 py-2 text-sm font-semibold text-white">
+              <Icon name="navigation" className="size-4" /> الطريق للمحل
+            </a>
+          ) : null}
+          {d.customerMapUrl ? (
+            <a href={d.customerMapUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ${picked ? "bg-accent text-navy-950" : "border border-line"}`}>
+              <Icon name="navigation" className="size-4" /> الطريق للعميل
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       {actionable ? (
         <form action={action} className="flex flex-col gap-2 border-t border-line pt-3">
           <input type="hidden" name="orderId" value={d.orderId} />

@@ -15,6 +15,8 @@ export interface MerchantOrderRow {
   /** Cash-transfer proof for the latest payment, shown to the shop so it can confirm the transfer. */
   payment?: { methodLabel: string; referenceNo?: string; receiptUploadId?: string; amountCents: number; rejectedReason?: string };
   customerName?: string;
+  /** Chat messages from the customer the shop has not read yet. */
+  unreadMessages: number;
   /** Which of the shop's own actions make sense now. The service re-checks every rule on submit. */
   actions: MerchantOrderActions;
 }

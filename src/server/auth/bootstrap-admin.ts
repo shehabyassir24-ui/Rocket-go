@@ -6,7 +6,7 @@ import { getEnv } from "@/lib/env";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "@/lib/auth/password";
-import { encryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
+import { encryptStored } from "@/lib/auth/encryption-keys";
 import { base32Encode, generateTotpSecret, otpauthUri } from "@/lib/auth/totp";
 import { normalizeEmail } from "@/lib/auth/email";
 import { cleanDisplayName } from "@/server/auth/change-name";
@@ -32,7 +32,7 @@ export async function isSetupOpen(): Promise<boolean> {
 
 function newAuthenticator(account: string): { enc: string } & AuthenticatorKey {
   const secret = generateTotpSecret();
-  return { enc: encryptSecret(parseEncryptionKey(getEnv().DATA_ENCRYPTION_KEY), secret), key: base32Encode(secret), uri: otpauthUri(account, secret) };
+  return { enc: encryptStored(secret), key: base32Encode(secret), uri: otpauthUri(account, secret) };
 }
 
 function sameToken(given: string, wanted: string): boolean {

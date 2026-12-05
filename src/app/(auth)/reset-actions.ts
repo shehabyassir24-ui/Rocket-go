@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getClientIp } from "@/lib/client-ip";
+import { getEnv } from "@/lib/env";
 import { normalizeEmail } from "@/lib/auth/email";
 import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import type { PasswordProblem } from "@/lib/auth/password";
@@ -38,6 +39,10 @@ function identify(raw: string): { kind: "email" | "phone"; value: string } | nul
 export async function requestResetAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = identify(text(formData, "identifier"));
   if (!id) return { fieldErrors: { identifier: "اكتب رقم موبايل مصرياً صحيحاً أو بريداً إلكترونياً صحيحاً." } };
+  // Without an SMS gateway a phone number cannot receive a code: ask for the email instead (same answer for every number).
+  if (id.kind === "phone" && getEnv().OTP_PROVIDER !== "http") {
+    return { fieldErrors: { identifier: "استرجاع كلمة المرور حالياً بالبريد الإلكتروني. اكتب البريد اللي سجلت بيه." } };
+  }
   const ip = await getClientIp();
   const result = id.kind === "email" ? await requestPasswordResetByEmail(id.value, ip) : await requestPasswordReset(id.value, ip);
   if (!result.ok) return { error: result.error === "RATE_LIMITED" ? RATE : "تعذر إرسال الطلب. راجع البيانات." };

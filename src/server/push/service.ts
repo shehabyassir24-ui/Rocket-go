@@ -3,7 +3,7 @@ import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { getEnv } from "@/lib/env";
-import { decryptSecret, encryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
+import { decryptStored, encryptStored } from "@/lib/auth/encryption-keys";
 
 // Web Push: phone/desktop notifications that arrive even when the site is closed.
 // The signing (VAPID) keys are created on first use and kept in the database (private key encrypted),
@@ -17,16 +17,15 @@ let cachedKeys: VapidKeys | undefined;
 
 export async function getVapidKeys(): Promise<VapidKeys> {
   if (cachedKeys) return cachedKeys;
-  const key = parseEncryptionKey(getEnv().DATA_ENCRYPTION_KEY);
   let row = await db.pushKeys.findUnique({ where: { id: KEY_ROW } });
   if (!row) {
     const webpush = (await import("web-push")).default;
     const fresh = webpush.generateVAPIDKeys();
     // Two servers starting at once: only the first insert wins, both then read the same row.
-    await db.pushKeys.createMany({ data: [{ id: KEY_ROW, publicKey: fresh.publicKey, privateKeyEnc: encryptSecret(key, Buffer.from(fresh.privateKey, "utf8")) }], skipDuplicates: true });
+    await db.pushKeys.createMany({ data: [{ id: KEY_ROW, publicKey: fresh.publicKey, privateKeyEnc: encryptStored(Buffer.from(fresh.privateKey, "utf8")) }], skipDuplicates: true });
     row = await db.pushKeys.findUniqueOrThrow({ where: { id: KEY_ROW } });
   }
-  cachedKeys = { publicKey: row.publicKey, privateKey: decryptSecret(key, row.privateKeyEnc).toString("utf8") };
+  cachedKeys = { publicKey: row.publicKey, privateKey: decryptStored(row.privateKeyEnc).toString("utf8") };
   return cachedKeys;
 }
 

@@ -5,21 +5,28 @@ import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
+import { complaintCategoryLabel, isComplaintCategory, type ComplaintCategoryCode } from "@/lib/complaint-categories";
 
 export type ComplaintError = "INVALID_REQUEST" | "RATE_LIMITED" | "WRONG_STATE";
 export type ComplaintResult<T = object> = ({ ok: true } & T) | { ok: false; error: ComplaintError };
 
 /** The customer files a complaint about one of THEIR suborders. The shop is told; admins review. Refunds stay in the refund flow. */
-export async function fileComplaint(actor: Actor, input: { orderId: string; subject: string; details: string }): Promise<ComplaintResult<{ complaintId: string }>> {
+// With a problem type picked, the title is optional (the type names the problem) and a short detail is enough
+// ("ناقص البيبسي"). Without one ("OTHER"), the customer writes a title and explains.
+export async function fileComplaint(actor: Actor, input: { orderId: string; category?: string; subject?: string; details: string }): Promise<ComplaintResult<{ complaintId: string }>> {
   if (actor.role !== "CUSTOMER") throw new AuthorizationError();
-  const subject = typeof input.subject === "string" ? input.subject.trim() : "";
+  if (input.category !== undefined && input.category !== "" && !isComplaintCategory(input.category)) return { ok: false, error: "INVALID_REQUEST" };
+  const category: ComplaintCategoryCode = isComplaintCategory(input.category) ? input.category : "OTHER";
+  const typed = typeof input.subject === "string" ? input.subject.trim() : "";
+  const subject = typed || (category !== "OTHER" ? complaintCategoryLabel(category) : "");
   const details = typeof input.details === "string" ? input.details.trim() : "";
-  if (subject.length < 3 || subject.length > 100 || details.length < 10 || details.length > 1000) return { ok: false, error: "INVALID_REQUEST" };
+  const minDetails = category === "OTHER" ? 10 : 3;
+  if (subject.length < 3 || subject.length > 100 || details.length < minDetails || details.length > 1000) return { ok: false, error: "INVALID_REQUEST" };
   const order = await db.order.findFirst({ where: { id: String(input.orderId), customerId: actor.id }, include: { merchant: true } }); // owner-scoped
   if (!order) throw new NotFoundError();
   if (!(await consumeRateLimit(`complaint:${actor.id}`, 10, 86_400))) return { ok: false, error: "RATE_LIMITED" }; // technical abuse guard
   return db.$transaction(async (tx) => {
-    const row = await tx.complaint.create({ data: { orderId: order.id, customerId: actor.id, merchantId: order.merchantId, subject, details } });
+    const row = await tx.complaint.create({ data: { orderId: order.id, customerId: actor.id, merchantId: order.merchantId, category, subject, details } });
     await notifyInTx(tx, { userId: order.merchant.ownerId, type: "COMPLAINT_FILED", title: "شكوى على أحد طلباتك", body: `وصلت شكوى على الطلب رقم ${order.number}: ${subject}.`, data: { orderId: order.id, complaintId: row.id }, dedupeKey: `complaint-filed:${row.id}` });
     await writeAudit({ actorId: actor.id, action: "COMPLAINT_FILED", entityType: "Complaint", entityId: row.id, after: { orderId: order.id } }, tx);
     return { ok: true as const, complaintId: row.id };
@@ -28,7 +35,7 @@ export async function fileComplaint(actor: Actor, input: { orderId: string; subj
 
 export async function listMyComplaints(actor: Actor) {
   if (actor.role !== "CUSTOMER") throw new AuthorizationError();
-  return db.complaint.findMany({ where: { customerId: actor.id }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, orderId: true, subject: true, status: true, adminResponse: true, createdAt: true, handledAt: true } });
+  return db.complaint.findMany({ where: { customerId: actor.id }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, orderId: true, category: true, subject: true, status: true, adminResponse: true, createdAt: true, handledAt: true } });
 }
 
 export async function listComplaintsForAdmin(actor: Actor, status?: "OPEN" | "IN_REVIEW" | "RESOLVED" | "DISMISSED") {

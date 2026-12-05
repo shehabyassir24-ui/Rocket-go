@@ -106,6 +106,8 @@ export interface SubOrderView {
   deliveryStatus: DeliveryStatus;
   /** Set once a driver accepted the delivery. */
   driverName?: string;
+  /** Customer only, while on the way: the 4-digit code they read to the driver at the door. */
+  handoffCode?: string;
   /** Expected arrival window (minutes from when the page was loaded). */
   eta?: { fromMinutes: number; toMinutes: number };
   refundStatus: RefundStatus;

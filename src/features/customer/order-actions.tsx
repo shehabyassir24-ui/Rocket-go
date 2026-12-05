@@ -10,6 +10,7 @@ import type { FormState } from "@/lib/form-state";
 import { formatEgp } from "@/lib/money";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import { COMPLAINT_CATEGORIES, COMPLAINT_REPLY_HOURS } from "@/lib/complaint-categories";
 import { cancelOrderAction, fileComplaintAction, payOrderAction, submitReviewAction } from "./actions";
 
 export interface PayMethod {
@@ -85,11 +86,22 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
   const [state, action, pending] = useActionState(fileComplaintAction, idle);
   return (
     <details className="rounded-control border border-line p-3">
-      <summary className="cursor-pointer text-sm font-semibold">تقديم شكوى على هذا الطلب</summary>
+      <summary className="cursor-pointer text-sm font-semibold">في مشكلة في الطلب؟</summary>
       <form action={action} className="mt-3 flex flex-col gap-3">
         <input type="hidden" name="orderId" value={orderId} />
-        <Field label="عنوان الشكوى" name="subject" required minLength={3} maxLength={100} />
-        <Textarea label="التفاصيل" name="details" required minLength={10} maxLength={1000} rows={4} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-semibold">إيه اللي حصل؟</legend>
+          <div className="flex flex-wrap gap-2">
+            {COMPLAINT_CATEGORIES.map((c, i) => (
+              <label key={c.code} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent/15 has-[:checked]:font-bold">
+                <input type="radio" name="category" value={c.code} defaultChecked={i === 0} className="sr-only" /> {c.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field label="عنوان (اختياري)" name="subject" maxLength={100} />
+        <Textarea label="التفاصيل" name="details" required minLength={3} maxLength={1000} rows={3} placeholder="مثلاً: ناقص علبة البيبسي" />
+        <p className="text-xs text-ink-muted">بنرد على كل شكوى خلال {COMPLAINT_REPLY_HOURS} ساعة بالكتير، والرد بيوصلك هنا وفي الإشعارات.</p>
         {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
         {state.message ? <Notice tone="success">{state.message}</Notice> : null}
         <Button type="submit" variant="outline" loading={pending} className="w-fit">إرسال الشكوى</Button>

@@ -4,6 +4,9 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+
+// The 4-digit handoff code the customer reads to the driver (generated at pick-up).
+const codeOf = async (orderId: string) => (await db.deliveryRecord.findUnique({ where: { orderId } }))?.handoffCode ?? "0000";
 import type { Actor } from "@/lib/auth/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { NotFoundError } from "@/server/errors";
@@ -140,9 +143,9 @@ describe("multi-shop driver bonus", () => {
     const onTheWay = await etaForOrders([a, b]);
     expect(onTheWay.get(a)).toEqual(onTheWay.get(b)); // same driver, same arrival
     expect(onTheWay.size).toBe(2);
-    expect((await deliver(driver, a, { feeCollected: true })).ok).toBe(true);
+    expect((await deliver(driver, a, { code: await codeOf(a), feeCollected: true })).ok).toBe(true);
     expect(await bonuses()).toHaveLength(0); // one shop still on the way
-    expect((await deliver(driver, b, { feeCollected: true })).ok).toBe(true);
+    expect((await deliver(driver, b, { code: await codeOf(b), feeCollected: true })).ok).toBe(true);
     const paid = await bonuses();
     expect(paid).toHaveLength(1);
     expect(paid[0]!.amount).toBe(1); // default: 1 star per extra shop
@@ -154,8 +157,8 @@ describe("multi-shop driver bonus", () => {
     await db.platformSettingVersion.create({ data: { key: "stars.driver_multi_stop_bonus", value: { v: 0 }, effectiveFrom: past, createdById: "test" } });
     invalidateSettingsCache();
     const [a, b] = await carryBoth();
-    await deliver(driver, a, { feeCollected: true });
-    await deliver(driver, b, { feeCollected: true });
+    await deliver(driver, a, { code: await codeOf(a), feeCollected: true });
+    await deliver(driver, b, { code: await codeOf(b), feeCollected: true });
     expect(await bonuses()).toHaveLength(0);
   });
 });
@@ -208,7 +211,7 @@ describe("live tracking", () => {
     await advanceOrder(ownerA, a, "PREPARING");
     await advanceOrder(ownerA, a, "READY");
     expect((await pickUp(driver, a)).ok).toBe(true);
-    expect((await deliver(driver, a, { feeCollected: true })).ok).toBe(true);
+    expect((await deliver(driver, a, { code: await codeOf(a), feeCollected: true })).ok).toBe(true);
     expect((await getTracking(customer, a)).driver).toBeNull(); // delivered: no more live position
     expect((await getTracking(customer, a)).eta).toBeNull();
     expect(await shareLocation(driver, { lat: 29.99, lng: 31.28 })).toEqual({ ok: true, sharing: false });

@@ -25,7 +25,7 @@ export async function driverDeliveryAction(_prev: FormState, formData: FormData)
     let result: LifecycleResult;
     switch (get("command")) {
       case "pickUp": result = await pickUp(user, orderId); break;
-      case "deliver": result = await deliver(user, orderId, { feeCollected: get("feeCollected") === "yes", note: get("note") }); break;
+      case "deliver": result = await deliver(user, orderId, { code: get("code"), feeCollected: get("feeCollected") === "yes", note: get("note") }); break;
       case "fail": result = await reportFailure(user, orderId, get("note")); break;
       default: return { error: DRIVER_MESSAGES.INVALID_REQUEST! };
     }

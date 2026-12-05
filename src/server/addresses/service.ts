@@ -13,6 +13,10 @@ export const MAX_ADDRESSES = 20;
 export interface AddressInput {
   label?: string | null;
   line: string;
+  /** A nearby landmark the driver can spot ("جنب صيدلية العزبي"). */
+  landmark?: string | null;
+  /** Instructions for the driver (floor, flat, call before arriving...). */
+  notes?: string | null;
   zoneId: string;
   lat?: number | null;
   lng?: number | null;
@@ -22,8 +26,18 @@ const mustBeCustomer = (actor: Actor): void => {
   if (actor.role !== "CUSTOMER") throw new AuthorizationError();
 };
 
-function clean(input: Partial<AddressInput>): { ok: true; data: { label?: string | null; line?: string; lat?: number | null; lng?: number | null } } | { ok: false } {
-  const data: { label?: string | null; line?: string; lat?: number | null; lng?: number | null } = {};
+type CleanData = { label?: string | null; line?: string; landmark?: string | null; notes?: string | null; lat?: number | null; lng?: number | null };
+
+function clean(input: Partial<AddressInput>): { ok: true; data: CleanData } | { ok: false } {
+  const data: CleanData = {};
+  for (const [k, max] of [["landmark", 100], ["notes", 200]] as const) {
+    const v = input[k];
+    if (v === undefined) continue;
+    if (v === null || v === "") { data[k] = null; continue; }
+    const t = typeof v === "string" ? v.trim() : "";
+    if (t.length > max) return { ok: false };
+    data[k] = t || null;
+  }
   if (input.line !== undefined) {
     const line = typeof input.line === "string" ? input.line.trim() : "";
     if (line.length < 5 || line.length > 200) return { ok: false };
@@ -47,7 +61,7 @@ function clean(input: Partial<AddressInput>): { ok: true; data: { label?: string
   return { ok: true, data };
 }
 
-const select = { id: true, label: true, line: true, lat: true, lng: true, zoneId: true, zone: { select: { name: true } } } as const;
+const select = { id: true, label: true, line: true, landmark: true, notes: true, lat: true, lng: true, zoneId: true, zone: { select: { name: true } } } as const;
 
 export async function listMyAddresses(actor: Actor) {
   mustBeCustomer(actor);
@@ -67,7 +81,7 @@ export async function createAddress(actor: Actor, input: AddressInput): Promise<
   if (!(await usableZone(input.zoneId))) return { ok: false, error: "ZONE_UNAVAILABLE" };
   return db.$transaction(async (tx): Promise<AddressResult<{ addressId: string }>> => {
     if ((await tx.address.count({ where: { userId: actor.id } })) >= MAX_ADDRESSES) return { ok: false, error: "TOO_MANY_ADDRESSES" };
-    const row = await tx.address.create({ data: { userId: actor.id, zoneId: input.zoneId, line: parsed.data.line!, label: parsed.data.label ?? null, lat: parsed.data.lat ?? null, lng: parsed.data.lng ?? null } });
+    const row = await tx.address.create({ data: { userId: actor.id, zoneId: input.zoneId, line: parsed.data.line!, label: parsed.data.label ?? null, landmark: parsed.data.landmark ?? null, notes: parsed.data.notes ?? null, lat: parsed.data.lat ?? null, lng: parsed.data.lng ?? null } });
     await writeAudit({ actorId: actor.id, action: "ADDRESS_CREATED", entityType: "Address", entityId: row.id }, tx);
     return { ok: true, addressId: row.id };
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -66,6 +67,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
         addressId,
         lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, expectedUnitPriceCents: l.priceCents })),
         reward,
+        expectedTotalCents: fee !== null ? goodsCents + fee * groups.length - rewardCents : null,
       });
       if (result.ok) {
         dispatch({ type: "clear" });
@@ -109,7 +111,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
               <Select label="اختر العنوان" name="addressId" value={addressId} onChange={(e) => setAddressId(e.target.value)}>
                 {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}{a.zoneName ? ` — ${a.zoneName}` : ""} — {a.line}</option>)}
               </Select>
-              {chosenAddress && chosenAddress.feeCents === null ? <Notice tone="danger">منطقة هذا العنوان غير متاحة للتوصيل الآن. اختر عنواناً آخر.</Notice> : <p className="text-xs text-ink-muted">رسم التوصيل لكل نشاط حسب المنطقة. المبلغ النهائي يحدده الخادم عند التأكيد.</p>}
+              {chosenAddress && chosenAddress.feeCents === null ? <Notice tone="danger">منطقة هذا العنوان غير متاحة للتوصيل الآن. اختر عنواناً آخر.</Notice> : <p className="text-xs text-ink-muted">رسم التوصيل لكل نشاط حسب المنطقة.</p>}
             </>
           )}
         </Card>
@@ -173,7 +175,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
             </div>
           ))}
           <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
-            <dt className="text-ink-muted">رسوم التوصيل (متوقعة)</dt>
+            <dt className="text-ink-muted">رسوم التوصيل</dt>
             <dd className="num font-semibold">{fee !== null ? formatEgp(fee * groups.length) : <span className="text-xs text-ink-muted">اختر عنواناً</span>}</dd>
           </div>
           {rewardCents > 0 ? (
@@ -184,11 +186,16 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
           ) : null}
           {fee !== null ? (
             <div className="flex items-center justify-between gap-3 text-base">
-              <dt className="font-bold">الإجمالي المتوقع</dt>
+              <dt className="font-bold">الإجمالي</dt>
               <dd className="num font-bold">{formatEgp(goodsCents + fee * groups.length - rewardCents)}</dd>
             </div>
           ) : null}
         </dl>
+        <ul className="flex flex-col gap-1.5 rounded-control bg-success-soft/60 p-3 text-xs text-success-ink">
+          <li className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-3.5 shrink-0" /> السعر اللي شايفه هو اللي هتدفعه: مفيش رسوم خدمة ولا رسوم مخفية، ولو أي رقم زاد قبل التأكيد هنوقف الطلب ونوريك الجديد.</li>
+          <li className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-3.5 shrink-0" /> كود استلام سري يظهر لك بس، والطلب مايتقفلش «اتسلّم» غير لما تقوله للسائق.</li>
+          <li className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-3.5 shrink-0" /> لو الطلب اتأخر عن الوقت المتوقع، نقاط تعويض بتتضافلك لوحدها.</li>
+        </ul>
 
         {!signedIn ? (
           <>

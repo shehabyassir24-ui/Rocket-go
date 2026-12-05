@@ -4,11 +4,17 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+
+// The 4-digit handoff code the customer reads to the driver (generated at pick-up).
+const codeOf = async (orderId: string) => (await db.deliveryRecord.findUnique({ where: { orderId } }))?.handoffCode ?? "0000";
 import type { Actor } from "@/lib/auth/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { createDriver, listMyDrivers, setDriverActive } from "@/server/drivers/service";
 import { placeOrder } from "@/server/orders/checkout";
+import { getOrderForActor } from "@/server/orders/read";
+import { fileComplaint } from "@/server/complaints/service";
+import { createAddress } from "@/server/addresses/service";
 import { assignDriver, deliver, listMyDeliveries, pickUp, reportFailure } from "@/server/orders/delivery";
 import { claimOrder, listBoard, releaseOrder } from "@/server/orders/driver-board";
 import { advanceOrder, cancelOrder, confirmPayment, decideOrder, requestCancellation, resolveCancellation, submitPayment } from "@/server/orders/lifecycle";
@@ -186,9 +192,9 @@ describe("delivery", () => {
     expect(await status(id)).toBe("OUT_FOR_DELIVERY");
     expect(await pickUp(d.actor, id)).toEqual({ ok: false, error: "WRONG_STATE" });
     expect(await advanceOrder(w.owner, id, "DELIVERED")).toEqual({ ok: false, error: "WRONG_STATE" }); // only the driver confirms delivery now
-    expect(await deliver(d.actor, id, { feeCollected: false })).toEqual({ ok: false, error: "INVALID_REQUEST" });
+    expect(await deliver(d.actor, id, { code: await codeOf(id), feeCollected: false })).toEqual({ ok: false, error: "INVALID_REQUEST" });
 
-    const both = await Promise.all([deliver(d.actor, id, { feeCollected: true }), deliver(d.actor, id, { feeCollected: true })]);
+    const both = await Promise.all([deliver(d.actor, id, { code: await codeOf(id), feeCollected: true }), deliver(d.actor, id, { code: await codeOf(id), feeCollected: true })]);
     expect(both.filter((r) => r.ok).length).toBe(1);
     expect(await status(id)).toBe("DELIVERED");
     const rec = await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: id } });
@@ -207,7 +213,7 @@ describe("delivery", () => {
     await advanceOrder(w.owner, id, "PREPARING");
     await advanceOrder(w.owner, id, "READY");
     await pickUp(d.actor, id);
-    expect((await deliver(d.actor, id, { feeCollected: false, note: "العميل رفض الدفع" })).ok).toBe(true);
+    expect((await deliver(d.actor, id, { code: await codeOf(id), feeCollected: false, note: "العميل رفض الدفع" })).ok).toBe(true);
     expect(await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: id } })).toMatchObject({ collectionStatus: "EXCEPTION", exceptionNote: "العميل رفض الدفع" });
   });
 
@@ -247,12 +253,12 @@ describe("delivery", () => {
     expect(await reportFailure(d1.actor, id, "")).toEqual({ ok: false, error: "INVALID_REQUEST" });
     expect((await reportFailure(d1.actor, id, "العميل مش بيرد")).ok).toBe(true);
     expect(await db.notification.count({ where: { userId: w.owner.id, type: "DELIVERY_FAILED" } })).toBe(1);
-    expect(await deliver(d1.actor, id, { feeCollected: true })).toEqual({ ok: false, error: "WRONG_STATE" });
+    expect(await deliver(d1.actor, id, { code: await codeOf(id), feeCollected: true })).toEqual({ ok: false, error: "WRONG_STATE" });
     expect((await assignDriver(w.owner, id, d2.driverId)).ok).toBe(true);
     await expect(pickUp(d1.actor, id)).rejects.toBeInstanceOf(NotFoundError); // no longer theirs
     expect((await pickUp(d2.actor, id)).ok).toBe(true);
     expect(await status(id)).toBe("OUT_FOR_DELIVERY"); // moved once, not again
-    expect((await deliver(d2.actor, id, { feeCollected: true })).ok).toBe(true);
+    expect((await deliver(d2.actor, id, { code: await codeOf(id), feeCollected: true })).ok).toBe(true);
     expect(await db.orderEvent.count({ where: { orderId: id, field: "orderStatus", toValue: "OUT_FOR_DELIVERY" } })).toBe(1);
   });
 });
@@ -345,8 +351,118 @@ describe("open driver board", () => {
     expect((await pickUp(a, id)).ok).toBe(true);
     const mine = await listMyDeliveries(a, "ACTIVE");
     expect(mine[0]).toMatchObject({ orderId: id, address: expect.objectContaining({ line: "شارع 9" }) });
-    expect((await deliver(a, id, { feeCollected: true })).ok).toBe(true);
+    expect((await deliver(a, id, { code: await codeOf(id), feeCollected: true })).ok).toBe(true);
     expect((await db.order.findUniqueOrThrow({ where: { id } })).orderStatus).toBe("DELIVERED");
     expect((await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: id } })).collectionStatus).toBe("COLLECTED");
+  });
+});
+
+// ───────────── what people complain about in delivery apps (reviews pack) ─────────────
+
+async function onTheWay(): Promise<{ id: string; d: { actor: Actor; driverId: string } }> {
+  const id = await approvedOrder();
+  const d = await driverOf(w.owner, w.shopId);
+  expect((await assignDriver(w.owner, id, d.driverId)).ok).toBe(true);
+  await advanceOrder(w.owner, id, "PREPARING");
+  await advanceOrder(w.owner, id, "READY");
+  expect((await pickUp(d.actor, id)).ok).toBe(true);
+  return { id, d };
+}
+
+describe("handoff code (no more fake 'delivered')", () => {
+  beforeEach(async () => {
+    await db.$executeRawUnsafe('TRUNCATE "RateLimitHit","Complaint" RESTART IDENTITY CASCADE');
+  });
+
+  it("is made at pick-up, shown only to the customer, and required to close the order", async () => {
+    const { id, d } = await onTheWay();
+    const code = await codeOf(id);
+    expect(code).toMatch(/^[1-9]\d{3}$/);
+    expect((await getOrderForActor(w.customer, id)).handoffCode).toBe(code);
+    expect((await getOrderForActor(w.owner, id)).handoffCode).toBeNull(); // the shop never sees it
+    expect(await db.notification.count({ where: { userId: w.customer.id, type: "ORDER_OUT_FOR_DELIVERY", body: { contains: code } } })).toBe(1);
+
+    expect(await deliver(d.actor, id, { feeCollected: true })).toEqual({ ok: false, error: "HANDOFF_CODE_REQUIRED" });
+    const wrong = code === "1234" ? "4321" : "1234";
+    expect(await deliver(d.actor, id, { code: wrong, feeCollected: true })).toEqual({ ok: false, error: "HANDOFF_CODE_WRONG" });
+    expect(await status(id)).toBe("OUT_FOR_DELIVERY");
+    expect((await deliver(d.actor, id, { code, feeCollected: true })).ok).toBe(true);
+    expect(await status(id)).toBe("DELIVERED");
+    expect((await getOrderForActor(w.customer, id)).handoffCode).toBeNull(); // gone once delivered
+  });
+
+  it("cannot be guessed: a few wrong tries per hour, and other drivers learn nothing", async () => {
+    const { id, d } = await onTheWay();
+    const code = await codeOf(id);
+    const other = await driverOf(w.owner, w.shopId);
+    await expect(deliver(other.actor, id, { code: "1111", feeCollected: true })).rejects.toBeInstanceOf(NotFoundError);
+    const wrong = code === "1234" ? "4321" : "1234";
+    for (let i = 0; i < 5; i++) expect(await deliver(d.actor, id, { code: wrong, feeCollected: true })).toEqual({ ok: false, error: "HANDOFF_CODE_WRONG" });
+    expect(await deliver(d.actor, id, { code: wrong, feeCollected: true })).toEqual({ ok: false, error: "RATE_LIMITED" });
+    expect((await deliver(d.actor, id, { code, feeCollected: true })).ok).toBe(true); // the right code still works
+  });
+});
+
+describe("automatic late compensation", () => {
+  it("an order delivered well after the promised time earns the customer points and an apology, once", async () => {
+    const { id, d } = await onTheWay();
+    await db.order.update({ where: { id }, data: { approvedAt: new Date(Date.now() - 3 * 3_600_000) } }); // accepted 3 hours ago
+    const before = await getStarBalance(db, w.customer.id);
+    expect((await deliver(d.actor, id, { code: await codeOf(id), feeCollected: true })).ok).toBe(true);
+    expect(await getStarBalance(db, w.customer.id)).toBe(before + 10 + 2); // 10 compensation + the usual 2 points per delivered order
+    expect(await db.starLedgerEntry.count({ where: { reason: "LATE_COMPENSATION", account: { userId: w.customer.id } } })).toBe(1);
+    const sorry = await db.notification.findFirstOrThrow({ where: { userId: w.customer.id, dedupeKey: `late-compensation:${id}` } });
+    expect(sorry.title).toContain("آسفين");
+    const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: id, action: "DELIVERY_DELIVERED" } });
+    expect(audit.after).toMatchObject({ late: true, handoffConfirmed: true });
+  });
+
+  it("on time pays nothing, and the admin can switch it off", async () => {
+    const { id, d } = await onTheWay();
+    expect((await deliver(d.actor, id, { code: await codeOf(id), feeCollected: true })).ok).toBe(true);
+    expect(await db.starLedgerEntry.count({ where: { reason: "LATE_COMPENSATION" } })).toBe(0);
+
+    await db.platformSettingVersion.create({ data: { key: "points.late_compensation", value: { v: 0 }, effectiveFrom: past, createdById: "test" } });
+    invalidateSettingsCache();
+    const late = await onTheWay();
+    await db.order.update({ where: { id: late.id }, data: { approvedAt: new Date(Date.now() - 3 * 3_600_000) } });
+    expect((await deliver(late.d.actor, late.id, { code: await codeOf(late.id), feeCollected: true })).ok).toBe(true);
+    expect(await db.starLedgerEntry.count({ where: { reason: "LATE_COMPENSATION" } })).toBe(0);
+  });
+});
+
+describe("complaint types and delivery directions", () => {
+  beforeEach(async () => {
+    await db.$executeRawUnsafe('TRUNCATE "RateLimitHit","Complaint" RESTART IDENTITY CASCADE');
+  });
+
+  it("a problem type is enough as a title, a short detail is enough; unknown types are refused", async () => {
+    const id = await approvedOrder();
+    const r = await fileComplaint(w.customer, { orderId: id, category: "MISSING_ITEM", details: "ناقص بيبسي" });
+    expect(r.ok).toBe(true);
+    const row = await db.complaint.findFirstOrThrow({ where: { orderId: id } });
+    expect(row).toMatchObject({ category: "MISSING_ITEM", subject: "صنف ناقص" });
+    expect(await fileComplaint(w.customer, { orderId: id, category: "HACK", details: "xxxxxxxxxxxx" })).toEqual({ ok: false, error: "INVALID_REQUEST" });
+    expect(await fileComplaint(w.customer, { orderId: id, details: "قصير" })).toEqual({ ok: false, error: "INVALID_REQUEST" }); // "other" needs a title and more detail
+    expect((await fileComplaint(w.customer, { orderId: id, subject: "مشكلة", details: "شرح كفاية للمشكلة دي" })).ok).toBe(true);
+    expect((await db.complaint.findFirstOrThrow({ where: { orderId: id, subject: "مشكلة" } })).category).toBe("OTHER");
+  });
+
+  it("a landmark and instructions are saved with the address and travel with the order to the driver", async () => {
+    const zone = await db.deliveryZone.findFirstOrThrow();
+    const made = await createAddress(w.customer, { line: "شارع 10 عمارة 5", landmark: "جنب صيدلية العزبي", notes: "الدور التالت، اتصل قبل ما توصل", zoneId: zone.id });
+    if (!made.ok) throw new Error("address");
+    expect(await createAddress(w.customer, { line: "شارع 11", landmark: "x".repeat(101), zoneId: zone.id })).toEqual({ ok: false, error: "INVALID_REQUEST" });
+    const r = await placeOrder(w.customer, { idempotencyKey: "key-landmark-1", addressId: made.addressId, lines: [{ productId: w.productId, quantity: 1 }] });
+    if (!r.ok) throw new Error("order");
+    const order = await db.order.findUniqueOrThrow({ where: { id: r.suborderIds[0]! } });
+    expect(order.addressSnap).toMatchObject({ landmark: "جنب صيدلية العزبي", notes: "الدور التالت، اتصل قبل ما توصل" });
+  });
+
+  it("the customer never pays more than the total they saw", async () => {
+    const lines = [{ productId: w.productId, quantity: 1 }];
+    expect(await placeOrder(w.customer, { idempotencyKey: "key-total-01", addressId: w.addressId, lines, expectedTotalCents: 6000 })).toMatchObject({ ok: false, error: "TOTAL_CHANGED" }); // 50 + 20 fee = 70
+    expect((await placeOrder(w.customer, { idempotencyKey: "key-total-02", addressId: w.addressId, lines, expectedTotalCents: 7000 })).ok).toBe(true);
+    expect((await placeOrder(w.customer, { idempotencyKey: "key-total-03", addressId: w.addressId, lines, expectedTotalCents: 9000 })).ok).toBe(true); // cheaper than shown is fine
   });
 });

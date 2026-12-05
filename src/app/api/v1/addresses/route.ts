@@ -3,7 +3,7 @@ import { z } from "zod";
 import { apiError, apiOk, checkMutation, currentActor, mapThrown, readJson, statusForCode } from "@/server/api/http";
 import { createAddress, listMyAddresses } from "@/server/addresses/service";
 
-const schema = z.object({ label: z.string().max(40).nullable().optional(), line: z.string().min(5).max(200), zoneId: z.string().min(1).max(64), lat: z.number().min(-90).max(90).nullable().optional(), lng: z.number().min(-180).max(180).nullable().optional() }).strict();
+const schema = z.object({ label: z.string().max(40).nullable().optional(), line: z.string().min(5).max(200), landmark: z.string().max(100).nullable().optional(), notes: z.string().max(200).nullable().optional(), zoneId: z.string().min(1).max(64), lat: z.number().min(-90).max(90).nullable().optional(), lng: z.number().min(-180).max(180).nullable().optional() }).strict();
 
 /** GET /api/v1/addresses — the signed-in customer's saved addresses. */
 export async function GET(): Promise<NextResponse> {

@@ -31,6 +31,7 @@ const STAR_REASON_LABEL: Record<string, string> = {
   POINTS_RETURNED: "رجوع نقاط طلب ملغي",
   REWARD_COMPENSATION: "تعويض مكافأة نقاط",
   REFERRAL_BONUS: "هدية «ادعي صاحبك»",
+  LATE_COMPENSATION: "تعويض تأخير",
 };
 
 export async function mapStars(actor: Actor): Promise<StarsOverview> {
@@ -178,6 +179,7 @@ function toSub(o: OrderRow, names: Map<string, string>): SubOrderView {
     paymentStatus: o.paymentStatus,
     deliveryStatus: o.deliveryStatus,
     ...(o.driverName ? { driverName: o.driverName } : {}),
+    ...("handoffCode" in o && typeof o.handoffCode === "string" ? { handoffCode: o.handoffCode } : {}),
     refundStatus: o.refundStatus,
     ...(pay ? { payment: { methodLabel: pay.method, ...(pay.referenceNo ? { referenceNo: pay.referenceNo } : {}), submittedAt: pay.submittedAt.toISOString(), amountCents: pay.amountCents } } : {}),
     events: timeline(o.orderStatus),

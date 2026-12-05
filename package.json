@@ -25,6 +25,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@prisma/client": "^6.0.0",
     "clsx": "^2.1.1",
     "leaflet": "^1.9.4",

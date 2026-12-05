@@ -57,8 +57,10 @@ export function CustomerHomeView({ base, name, stars, orders, rewards, notificat
 
       <section className="flex flex-col gap-3">
         <SectionTitle>اختصارات</SectionTitle>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Shortcut href="/explore" icon="search" label="ابحث عن نشاط" />
+          <Shortcut href="/budget" icon="wallet" label="اطلب بميزانيتك" />
+          <Shortcut href={`${base}/wanted/new`} icon="search" label="مش لاقي حاجة؟" />
           <Shortcut href="/offers" icon="tag" label="العروض" />
           <Shortcut href={`${base}/stars`} icon="star" label="نقاطي" />
           <Shortcut href={`${base}/orders`} icon="box" label="طلباتي" />

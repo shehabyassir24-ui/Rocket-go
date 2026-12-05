@@ -152,6 +152,7 @@ model User {
   referredBy        User?               @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
   referrals         User[]              @relation("Referrals")
   favoriteShops     FavoriteShop[]
+  wantedRequests    WantedRequest[]     @relation("WantedAuthor")
 
   @@index([referredById])
 }
@@ -240,6 +241,7 @@ model Merchant {
   settlements         CommissionSettlement[]
   reviews             ShopReview[]
   favoritedBy         FavoriteShop[]
+  wantedOffers        WantedOffer[]
 
   @@index([status])
 }
@@ -1182,4 +1184,64 @@ model FavoriteShop {
   @@id([userId, merchantId])
   @@index([userId, createdAt])
   @@index([merchantId])
+}
+
+// «مطلوب»: a customer asks for something they cannot find (a spare part, a rare item), with an optional photo. Shops
+// answer with offers (price, prep time, delivery cost) and the customer picks one, which becomes a normal order.
+// Requests nobody could supply stay on the Wanted list until they expire, so a shop that joins later can still offer.
+enum WantedStatus {
+  OPEN
+  FULFILLED // an offer was accepted and became an order
+  CLOSED // closed by the customer, or hidden by an administrator
+}
+
+enum WantedOfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED // the customer chose another offer, or closed the request
+  WITHDRAWN // the shop took it back
+}
+
+model WantedRequest {
+  id              String       @id @default(cuid())
+  number          Int          @unique @default(autoincrement())
+  customerId      String
+  title           String
+  description     String?
+  quantity        Int          @default(1)
+  businessType    String? // BusinessType.code the customer expects it from; null = any shop
+  imageKey        String? // photo in private storage
+  areaLabel       String? // delivery area (zone name) so shops can price delivery; never the street address
+  status          WantedStatus @default(OPEN)
+  closedByAdminId String?
+  expiresAt       DateTime
+  acceptedOfferId String?      @unique
+  parentOrderId   String? // the order the accepted offer became
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  customer User          @relation("WantedAuthor", fields: [customerId], references: [id])
+  offers   WantedOffer[]
+
+  @@index([status, expiresAt, createdAt])
+  @@index([customerId, createdAt])
+}
+
+model WantedOffer {
+  id               String            @id @default(cuid())
+  requestId        String
+  merchantId       String
+  priceCents       Int // for the whole requested quantity
+  prepMinutes      Int
+  deliveryFeeCents Int
+  note             String?
+  status           WantedOfferStatus @default(PENDING)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  request  WantedRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  merchant Merchant      @relation(fields: [merchantId], references: [id])
+
+  @@unique([requestId, merchantId])
+  @@index([merchantId, status])
 }

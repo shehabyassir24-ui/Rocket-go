@@ -58,6 +58,15 @@ export function targetUrl(role: Role, type: string, ids: { orderId?: string; par
   return "/admin/notifications";
 }
 
+/** A notification can carry its own page (data.href, a path on this site). */
+function hrefOf(data: unknown): string | undefined {
+  if (data && typeof data === "object" && "href" in data) {
+    const href = (data as { href: unknown }).href;
+    if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) return href;
+  }
+  return undefined;
+}
+
 function orderIdOf(data: unknown): string | undefined {
   if (data && typeof data === "object" && "orderId" in data && typeof (data as { orderId: unknown }).orderId === "string") return (data as { orderId: string }).orderId;
   return undefined;
@@ -94,7 +103,7 @@ export async function pushNotifications(dedupeKeys: string[]): Promise<{ sent: n
       const role = roleOf.get(n.userId);
       if (!role) continue;
       const orderId = orderIdOf(n.data);
-      const payload = JSON.stringify({ title: n.title, body: n.body, url: targetUrl(role, n.type, { orderId, parentOrderId: orderId ? parentOf.get(orderId) : null }), tag: n.id });
+      const payload = JSON.stringify({ title: n.title, body: n.body, url: hrefOf(n.data) ?? targetUrl(role, n.type, { orderId, parentOrderId: orderId ? parentOf.get(orderId) : null }), tag: n.id });
       for (const d of devices.filter((x) => x.userId === n.userId)) {
         try {
           await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, options);

@@ -21,7 +21,7 @@ export function customerNav(base = "/account"): { groups: NavGroup[]; mobile: Na
   const notifications = { href: `${base}/notifications`, label: "الإشعارات", icon: "bell" } as const;
   return {
     groups: [
-      { items: [home, orders] },
+      { items: [home, orders, { href: `${base}/wanted`, label: "مطلوب: مش لاقي حاجة؟", icon: "search" }] },
       {
         title: "النقاط والمكافآت",
         items: [stars, { href: `${base}/invite`, label: "ادعي صاحبك واكسب", icon: "users" }, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
@@ -48,7 +48,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
   const offers = { href: `${base}/offers`, label: "العروض", icon: "tag" } as const;
   return {
     groups: [
-      { items: [home, orders, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
+      { items: [home, orders, { href: `${base}/operations`, label: "مركز العمليات الذكي", icon: "zap" }, { href: `${base}/wanted`, label: "قائمة المطلوب", icon: "search" }, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
       { title: "الكتالوج", items: [products, offers] },
       {
         title: "المال",
@@ -127,6 +127,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
           { href: `${base}/catalog`, label: "التصنيفات وأنواع النشاط", icon: "grid", permission: "catalog.manage" },
           { href: `${base}/offers`, label: "العروض", icon: "tag", permission: "offers.manage" },
           { href: `${base}/reviews`, label: "تقييمات العملاء", icon: "star", permission: "complaints.manage" },
+          { href: `${base}/wanted`, label: "قائمة المطلوب", icon: "search", permission: "complaints.manage" },
           { href: `${base}/suggestions`, label: "الاقتراحات", icon: "messageCircle", permission: "complaints.manage" },
           { href: `${base}/contest`, label: "المسابقة الشهرية", icon: "gift", permission: "contest.manage" },
           { href: `${base}/settings`, label: "الإعدادات العامة", icon: "settings", permission: "settings.view" },

@@ -95,6 +95,15 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
           ))}
         </ul>
 
+        <Link href="/budget" className="group flex items-center gap-4 rounded-card border border-accent/40 bg-accent/10 p-4 transition hover:-translate-y-0.5 hover:shadow-card">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-navy-950"><Icon name="wallet" className="size-6" /></span>
+          <span className="flex flex-col">
+            <span className="text-base font-bold">اطلب بميزانيتك</span>
+            <span className="text-sm text-muted">قولنا معاك كام وكام فرد، ونجهزلك أحسن طلب شامل التوصيل.</span>
+          </span>
+          <Icon name="chevronLeft" className="ms-auto size-5 transition-transform group-hover:-translate-x-1" />
+        </Link>
+
         {types.length > 0 ? (
           <section className="flex flex-col gap-5" aria-labelledby="types-title">
             <SectionTitle action={<Link href="/explore" className="text-sm font-bold text-accent-deep hover:underline">كل الأنشطة</Link>}><span id="types-title">ماذا تريد أن تطلب؟</span></SectionTitle>

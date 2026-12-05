@@ -20,6 +20,8 @@ import { formatNumber } from "@/lib/format";
 import { requireRole } from "@/server/auth/guards";
 import { listOwnProducts } from "@/server/catalog/products";
 import { getOwnMerchant } from "@/server/merchants/service";
+import { loadMerchantHub } from "@/server/ops/hub";
+import { loadOpsReport } from "@/server/ops/service";
 import { resubmitMerchantAction } from "./actions";
 
 export const metadata: Metadata = { title: "ملخص النشاط" };
@@ -31,17 +33,18 @@ const statusText = {
   SUSPENDED: "تم إيقاف نشاطك. تواصل مع الدعم.",
 } as const;
 
-const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
-  { href: "/merchant/products/new", label: "إضافة منتج", icon: "plus" },
-  { href: "/merchant/products", label: "إدارة المنتجات", icon: "store" },
-  { href: "/merchant/profile", label: "صورة النشاط وبياناته وساعات العمل", icon: "settings" },
-];
-
 export default async function MerchantOverviewPage() {
   const { user } = await requireRole("MERCHANT");
   const shop = await getOwnMerchant(user);
   const products = shop?.status === "APPROVED" ? await listOwnProducts(user) : [];
-  const [counts, offers, packages, today] = await Promise.all([countMerchantOrderTabs(user).catch(() => null), loadMerchantOffers(user), loadMerchantPackages(user), loadMerchantToday(user).catch(() => null)]);
+  const [counts, offers, packages, today, hub, ops] = await Promise.all([
+    countMerchantOrderTabs(user).catch(() => null),
+    loadMerchantOffers(user),
+    loadMerchantPackages(user),
+    loadMerchantToday(user).catch(() => null),
+    loadMerchantHub(user).catch(() => null),
+    shop?.status === "APPROVED" ? loadOpsReport(user, 30).catch(() => null) : Promise.resolve(null),
+  ]);
 
   if (!shop) {
     return (
@@ -138,14 +141,47 @@ export default async function MerchantOverviewPage() {
         <SectionGate result={packages}>{(d) => <StatCard label="الاشتراك" icon="star" tone={d.membership.current.state === "ACTIVE" ? "success" : "warning"} value={d.membership.current.state === "ACTIVE" ? `${formatNumber(d.membership.current.daysLeft ?? 0)} يوم` : "منتهي"} note={`الرصيد ${formatNumber(d.stars.balance)} جنيه`} />}</SectionGate>
       </div>
 
+      {ops && ops.report.recommendations.length ? (
+        <Card className="flex flex-col gap-3 border-accent/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-bold"><Icon name="zap" className="size-5 text-accent-deep" /> نصايح النهارده من مركز العمليات</h2>
+            <Link href="/merchant/operations" className="text-sm font-semibold text-accent-deep">التحليل الكامل والمساعد الذكي</Link>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {ops.report.recommendations.slice(0, 3).map((x) => (
+              <li key={x.id} className="flex items-start gap-2 text-sm">
+                <span className={`mt-1.5 size-2 shrink-0 rounded-full ${x.priority === "high" ? "bg-danger" : x.priority === "medium" ? "bg-accent" : "bg-line"}`} aria-hidden="true" />
+                <span><b>{x.title}.</b> <span className="text-ink-muted">{x.detail}</span></span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       {shop.status === "APPROVED" ? (
         <section className="flex flex-col gap-3">
-          <SectionTitle>اختصارات</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {SHORTCUTS.map((s) => (
-              <Link key={s.href} href={s.href} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 font-semibold shadow-card hover:border-brand">
-                <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-ink"><Icon name={s.icon} /></span>
-                {s.label}
+          <SectionTitle>إدارة محلك</SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { href: "/merchant/orders", label: "الطلبات", icon: "box" as IconName, value: `${formatNumber(counts?.needsAction ?? 0)} مستني ردك`, alert: (counts?.needsAction ?? 0) > 0 },
+              { href: "/merchant/operations", label: "مركز العمليات الذكي", icon: "zap" as IconName, value: ops ? `${formatNumber(ops.report.recommendations.length)} نصيحة` : "تحليل ونصايح", alert: false },
+              { href: "/merchant/products", label: "المنتجات", icon: "store" as IconName, value: hub && hub.unavailableProducts ? `${formatNumber(hub.unavailableProducts)} مقفول` : `${formatNumber(available)} متاح`, alert: false },
+              { href: "/merchant/offers", label: "العروض", icon: "tag" as IconName, value: offers.status === "ready" ? `${formatNumber(offers.data.offers.filter((o) => o.state === "ACTIVE").length)} جاري` : "—", alert: false },
+              { href: "/merchant/drivers", label: "السائقون", icon: "truck" as IconName, value: hub ? `${formatNumber(hub.activeDrivers)} شغال من ${formatNumber(hub.drivers)}` : "—", alert: false },
+              { href: "/merchant/refunds", label: "الاسترداد", icon: "receipt" as IconName, value: hub ? (hub.overdueRefunds ? `${formatNumber(hub.overdueRefunds)} متأخر!` : `${formatNumber(hub.pendingRefunds)} مفتوح`) : "—", alert: Boolean(hub?.overdueRefunds) },
+              { href: "/merchant/reviews", label: "التقييمات", icon: "star" as IconName, value: hub?.rating ? `${hub.rating}★ · ${formatNumber(hub.reviews30d)} جديد` : "لسه مفيش", alert: Boolean(hub?.rating && hub.rating < 4) },
+              { href: "/merchant/notifications", label: "الإشعارات والشكاوى", icon: "bell" as IconName, value: hub ? `${formatNumber(hub.unreadNotifications)} جديد · ${formatNumber(hub.openComplaints)} شكوى` : "—", alert: Boolean(hub?.openComplaints) },
+              { href: "/merchant/reports", label: "المدفوعات والتقارير", icon: "chart" as IconName, value: today ? `النهارده ${formatEgp(today.salesCents)}` : "—", alert: false },
+              { href: "/merchant/packages", label: "الاشتراك والرصيد", icon: "star" as IconName, value: packages.status === "ready" ? (packages.data.membership.current.state === "ACTIVE" ? `${formatNumber(packages.data.membership.current.daysLeft ?? 0)} يوم باقي` : "منتهي") : "—", alert: packages.status === "ready" && packages.data.membership.current.state !== "ACTIVE" },
+              { href: "/merchant/profile", label: "بيانات المحل والمواعيد", icon: "settings" as IconName, value: `${formatNumber(doneCount)}/${formatNumber(checklist.length)} مكتمل`, alert: false },
+              { href: "/merchant/products/new", label: "إضافة منتج", icon: "plus" as IconName, value: "منتج جديد", alert: false },
+            ].map((s) => (
+              <Link key={s.href} href={s.href} className={`flex items-center gap-3 rounded-card border bg-surface p-4 shadow-card hover:border-brand ${s.alert ? "border-danger/50" : "border-line"}`}>
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-control ${s.alert ? "bg-danger/10 text-danger" : "bg-brand-soft text-ink"}`}><Icon name={s.icon} /></span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{s.label}</span>
+                  <span className={`num block truncate text-xs ${s.alert ? "font-bold text-danger" : "text-ink-muted"}`}>{s.value}</span>
+                </span>
               </Link>
             ))}
           </div>

@@ -48,7 +48,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
   const offers = { href: `${base}/offers`, label: "العروض", icon: "tag" } as const;
   return {
     groups: [
-      { items: [home, orders, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
+      { items: [home, orders, { href: `${base}/operations`, label: "مركز العمليات الذكي", icon: "zap" }, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
       { title: "الكتالوج", items: [products, offers] },
       {
         title: "المال",

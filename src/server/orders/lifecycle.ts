@@ -22,6 +22,7 @@ export type LifecycleError =
   | "PAYMENT_NOT_CONFIRMED"
   | "INSUFFICIENT_STARS"
   | "DRIVER_NOT_AVAILABLE"
+  | "HANDOFF_CODE_REQUIRED" | "HANDOFF_CODE_WRONG" | "RATE_LIMITED"
   | "CONFLICT";
 export type LifecycleResult = { ok: true } | { ok: false; error: LifecycleError };
 

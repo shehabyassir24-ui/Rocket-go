@@ -74,6 +74,18 @@ export function estimateEta(input: EtaInput): Eta | null {
   return { fromMinutes: from, toMinutes: to };
 }
 
+/**
+ * The latest arrival the customer could have expected when the shop accepted the order, in minutes after acceptance:
+ * the high end of the window shown right then (prep or a driver reaching the shop, then the ride and the handover).
+ * Used to decide whether an order came late enough to deserve an automatic apology and compensation.
+ */
+export function promisedMinutes(input: { prepMinutes: number | null; shop: LatLng | null; destination: LatLng | null; extraStops?: number }): number {
+  const prep = input.prepMinutes ?? DEFAULT_PREP_MINUTES;
+  const minutes = Math.max(prep, NO_DRIVER_YET_MINUTES) + rideMinutes(input.shop, input.destination) + HANDOVER_MINUTES + (input.extraStops ?? 0) * PER_EXTRA_STOP_MINUTES;
+  const spread = Math.min(8, Math.max(3, minutes * 0.12));
+  return Math.max(10, Math.round((minutes + spread) / 5) * 5);
+}
+
 /** "15–25 دقيقة" */
 export function formatEta(eta: Eta): string {
   return `${eta.fromMinutes}–${eta.toMinutes} دقيقة`;

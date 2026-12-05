@@ -24,7 +24,8 @@ export type PlaceOrderError =
   | "TRADING_NOT_CONFIGURED"
   | "POINTS_TOO_LOW"
   | "REWARD_NOT_APPLICABLE"
-  | "MERCHANT_UNAVAILABLE";
+  | "MERCHANT_UNAVAILABLE"
+  | "TOTAL_CHANGED";
 
 export type PlaceOrderResult =
   | { ok: true; parentOrderId: string; suborderIds: string[]; quote: CheckoutQuote; replayed: boolean }
@@ -37,6 +38,12 @@ export interface PlaceOrderInput {
   lines: CartLineInput[];
   /** Spend points on this checkout (optional). Applied to the biggest shop of the order. */
   reward?: RewardKind | null;
+  /**
+   * "السعر اللي تشوفه هو اللي تدفعه": the total the customer saw on the confirm screen. If the server's total comes out
+   * HIGHER (a fee or price changed meanwhile), nothing is placed and the customer reviews the new total first. A lower
+   * total (an offer started) is fine. Optional for API clients that don't show a total.
+   */
+  expectedTotalCents?: number | null;
 }
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
@@ -164,6 +171,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
         rewardFor = { merchantId: target.merchantId, kind: reward, valueCents, cost };
       }
       const rewardCents = rewardFor?.valueCents ?? 0;
+      if (typeof input.expectedTotalCents === "number" && quote.totalCents - rewardCents > input.expectedTotalCents) fail("TOTAL_CHANGED");
 
       const parent = await tx.parentOrder.create({
         data: {
@@ -173,7 +181,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
           deliveryFeeCents: quote.deliveryFeeCents,
           discountCents: rewardCents,
           totalCents: quote.totalCents - rewardCents,
-          addressSnap: { label: address!.label, line: address!.line, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
+          addressSnap: { label: address!.label, line: address!.line, landmark: address!.landmark, notes: address!.notes, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
         },
       });
 
@@ -198,7 +206,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
             commissionBaseCents: commission.commissionBaseCents,
             commissionCents: commission.commissionCents,
             deliveryRuleSnap: { zoneId: zone.zoneId, feeVersionId: zone.feeVersionId, feeCents: zone.feeCents },
-            addressSnap: { label: address!.label, line: address!.line, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
+            addressSnap: { label: address!.label, line: address!.line, landmark: address!.landmark, notes: address!.notes, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
             items: {
               create: sub.items.map((i) => ({
                 productId: i.productId,

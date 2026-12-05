@@ -106,6 +106,7 @@ enum StarReason {
   POINTS_RETURNED
   REWARD_COMPENSATION
   REFERRAL_BONUS
+  LATE_COMPENSATION
 }
 
 // ───────────── Users, auth, permissions ─────────────
@@ -134,23 +135,23 @@ model User {
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
-  sessions      Session[]
-  addresses     Address[]
-  admin         AdminPermission[]
-  merchant      Merchant?           @relation("MerchantOwner")
-  driverProfile Driver?
-  starAccount   StarAccount?
-  orders        Order[]             @relation("CustomerOrders")
-  emailCodes    EmailCode[]
-  recoveryCodes AdminRecoveryCode[]
-  avatar        UserAvatar?
-  reviews       ShopReview[]        @relation("CustomerReviews")
+  sessions          Session[]
+  addresses         Address[]
+  admin             AdminPermission[]
+  merchant          Merchant?           @relation("MerchantOwner")
+  driverProfile     Driver?
+  starAccount       StarAccount?
+  orders            Order[]             @relation("CustomerOrders")
+  emailCodes        EmailCode[]
+  recoveryCodes     AdminRecoveryCode[]
+  avatar            UserAvatar?
+  reviews           ShopReview[]        @relation("CustomerReviews")
   pushSubscriptions PushSubscription[]
-  orderMessages OrderMessage[]      @relation("OrderMessageSender")
-  suggestions   Suggestion[]        @relation("SuggestionAuthor")
-  referredBy    User?               @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referrals     User[]              @relation("Referrals")
-  favoriteShops FavoriteShop[]
+  orderMessages     OrderMessage[]      @relation("OrderMessageSender")
+  suggestions       Suggestion[]        @relation("SuggestionAuthor")
+  referredBy        User?               @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals         User[]              @relation("Referrals")
+  favoriteShops     FavoriteShop[]
 
   @@index([referredById])
 }
@@ -269,7 +270,7 @@ model Driver {
   merchantId  String?
   isActive    Boolean     @default(true)
   vehicleType VehicleType @default(MOTORCYCLE)
-  createdAt  DateTime @default(now())
+  createdAt   DateTime    @default(now())
 
   user       User             @relation(fields: [userId], references: [id])
   merchant   Merchant?        @relation(fields: [merchantId], references: [id])
@@ -357,15 +358,17 @@ model DeliveryFeeVersion {
 }
 
 model Address {
-  id     String        @id @default(cuid())
-  userId String
-  label  String?
-  line   String
-  lat    Float?
-  lng    Float?
-  zoneId String?
-  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  zone   DeliveryZone? @relation(fields: [zoneId], references: [id])
+  id       String        @id @default(cuid())
+  userId   String
+  label    String?
+  line     String
+  landmark String? // علامة مميزة جنب المكان (جنب صيدلية..)
+  notes    String? // تعليمات للسائق (الدور، الشقة، اتصل قبل ما توصل..)
+  lat      Float?
+  lng      Float?
+  zoneId   String?
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zone     DeliveryZone? @relation(fields: [zoneId], references: [id])
 
   @@index([userId])
 }
@@ -595,6 +598,7 @@ model DeliveryRecord {
   assignedAt       DateTime?
   pickedUpAt       DateTime?
   deliveredAt      DateTime?
+  handoffCode      String? // 4-digit code only the customer sees; the driver must enter it to mark the order delivered
   order            Order               @relation(fields: [orderId], references: [id])
   driver           Driver?             @relation(fields: [driverId], references: [id])
 }
@@ -992,19 +996,30 @@ model ContestExclusion {
   @@unique([monthKey, userId])
 }
 
+enum ComplaintCategory {
+  MISSING_ITEM
+  WRONG_ITEM
+  LATE
+  COLD_FOOD
+  NOT_DELIVERED
+  DRIVER_BEHAVIOR
+  OTHER
+}
+
 model Complaint {
-  id            String          @id @default(cuid())
+  id            String            @id @default(cuid())
   orderId       String
   customerId    String
   merchantId    String
+  category      ComplaintCategory @default(OTHER)
   subject       String
   details       String
-  status        ComplaintStatus @default(OPEN)
+  status        ComplaintStatus   @default(OPEN)
   adminResponse String?
   handledById   String?
   handledAt     DateTime?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([status, createdAt])
   @@index([customerId, createdAt])

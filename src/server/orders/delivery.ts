@@ -1,4 +1,7 @@
 import "server-only";
+import { randomInt, timingSafeEqual } from "node:crypto";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { compensateIfLate } from "@/server/orders/late-compensation";
 import { settlePointsOnDelivery } from "@/server/points/service";
 import type { DeliveryStatus } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -59,13 +62,29 @@ export async function pickUp(actor: Actor, orderId: string): Promise<LifecycleRe
     if (order.orderStatus === "READY") await moveStatus(tx, order, "OUT_FOR_DELIVERY", actor.id, "picked up by driver");
     else if (order.orderStatus !== "OUT_FOR_DELIVERY") fail("WRONG_STATE"); // the shop has not finished preparing it
     await setDeliveryStatus(tx, order, "PICKED_UP", actor.id, null);
-    await tx.deliveryRecord.update({ where: { id: record.id }, data: { pickedUpAt: new Date() } });
-    await notifyInTx(tx, { userId: order.customerId, type: "ORDER_OUT_FOR_DELIVERY", title: "طلبك في الطريق", body: `خرج الطلب رقم ${order.number} للتوصيل.`, data: { orderId }, dedupeKey: `order-OUT_FOR_DELIVERY:${orderId}` });
+    const handoffCode = newHandoffCode();
+    await tx.deliveryRecord.update({ where: { id: record.id }, data: { pickedUpAt: new Date(), handoffCode } });
+    await notifyInTx(tx, { userId: order.customerId, type: "ORDER_OUT_FOR_DELIVERY", title: "طلبك في الطريق", body: `خرج الطلب رقم ${order.number} للتوصيل. كود الاستلام: ${handoffCode}، قوله للسائق بس لما تستلم الطلب في إيدك.`, data: { orderId }, dedupeKey: `order-OUT_FOR_DELIVERY:${orderId}` });
     await writeAudit({ actorId: actor.id, action: "DELIVERY_PICKED_UP", entityType: "Order", entityId: orderId }, tx);
   });
 }
 
+/** 4 digits, never starting with 0 (easy to say over the door). */
+export function newHandoffCode(): string {
+  return String(randomInt(1000, 10_000));
+}
+
+function sameCode(expected: string | null, given: string): boolean {
+  if (!expected || given.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+}
+
+/** Wrong handoff codes allowed per order per hour before the driver is blocked from trying (stops guessing). */
+const HANDOFF_ATTEMPTS = 5;
+
 export interface DeliverInput {
+  /** The code the customer reads to the driver at the door. Without it the order cannot be marked delivered. */
+  code?: string;
   feeCollected: boolean;
   /** Required when the fee was not collected (what happened). */
   note?: string;
@@ -74,10 +93,20 @@ export interface DeliverInput {
 /** Delivered. The delivery fee is paid in cash to the driver: it is recorded as COLLECTED, or as an EXCEPTION with a note. */
 export async function deliver(actor: Actor, orderId: string, input: DeliverInput): Promise<LifecycleResult> {
   const note = input.note?.trim() ?? "";
+  const code = typeof input.code === "string" ? input.code.replace(/\D/g, "") : "";
   if (typeof input.feeCollected !== "boolean" || note.length > 300 || (!input.feeCollected && note.length < 3)) return { ok: false, error: "INVALID_REQUEST" };
+  if (code.length !== 4) return { ok: false, error: "HANDOFF_CODE_REQUIRED" };
+  const check = await db.deliveryRecord.findUnique({ where: { orderId }, select: { handoffCode: true, driver: { select: { userId: true } } } });
+  if (check?.handoffCode && check.driver?.userId === actor.id && !sameCode(check.handoffCode, code)) {
+    // Only the assigned driver gets told the code is wrong (anyone else gets "not found" from run() below), and
+    // only a few tries per hour, so the code cannot be guessed. Counted outside the transaction so it sticks.
+    if (!(await consumeRateLimit(`handoff:${orderId}`, HANDOFF_ATTEMPTS, 3600))) return { ok: false, error: "RATE_LIMITED" };
+    return { ok: false, error: "HANDOFF_CODE_WRONG" };
+  }
   return run(async (tx) => {
     const { driver, record, order } = await loadMyDelivery(tx, actor, orderId);
     if (order.deliveryStatus !== "PICKED_UP" || order.orderStatus !== "OUT_FOR_DELIVERY") fail("WRONG_STATE");
+    if (record.handoffCode && !sameCode(record.handoffCode, code)) fail("HANDOFF_CODE_WRONG");
     const now = new Date();
     await moveStatus(tx, order, "DELIVERED", actor.id, null);
     await setDeliveryStatus(tx, order, "DELIVERED", actor.id, null);
@@ -87,7 +116,8 @@ export async function deliver(actor: Actor, orderId: string, input: DeliverInput
       data: input.feeCollected ? { deliveredAt: now, collectionStatus: "COLLECTED", collectedAt: now } : { deliveredAt: now, collectionStatus: "EXCEPTION", exceptionNote: note },
     });
     await notifyInTx(tx, { userId: order.customerId, type: "ORDER_DELIVERED", title: "تم توصيل طلبك", body: `تم توصيل الطلب رقم ${order.number}.`, data: { orderId }, dedupeKey: `order-DELIVERED:${orderId}` });
-    await writeAudit({ actorId: actor.id, action: "DELIVERY_DELIVERED", entityType: "Order", entityId: orderId, after: { feeCollected: input.feeCollected } }, tx);
+    const lateness = await compensateIfLate(tx, order, driver.id, now, actor.id);
+    await writeAudit({ actorId: actor.id, action: "DELIVERY_DELIVERED", entityType: "Order", entityId: orderId, after: { feeCollected: input.feeCollected, handoffConfirmed: true, ...(lateness ? { late: lateness.late, promisedMinutes: lateness.promisedMinutes, actualMinutes: lateness.actualMinutes } : {}) } }, tx);
     await grantMultiStopBonus(tx, { parentOrderId: order.parentOrderId, driverId: driver.id, driverUserId: actor.id, actorId: actor.id });
   });
 }

@@ -26,7 +26,9 @@ export function AddressForm({ zones }: { zones: ZoneOption[] }) {
       <h2 className="text-lg font-bold">إضافة عنوان</h2>
       <form action={action} className="flex flex-col gap-3">
         <Field label="اسم العنوان (اختياري)" name="label" maxLength={40} placeholder="البيت، العمل..." />
-        <Field label="العنوان بالتفصيل" name="line" required minLength={5} maxLength={200} error={state.fieldErrors?.line} />
+        <Field label="العنوان بالتفصيل" name="line" required minLength={5} maxLength={200} error={state.fieldErrors?.line} placeholder="الشارع، رقم العمارة، الدور، الشقة" />
+        <Field label="علامة مميزة جنبك (اختياري)" name="landmark" maxLength={100} placeholder="جنب صيدلية...، قدام جامع..." />
+        <Field label="تعليمات للسائق (اختياري)" name="notes" maxLength={200} placeholder="اتصل قبل ما توصل، الجرس بايظ، سيبه مع البواب..." />
         <Select label="المنطقة" name="zoneId" required defaultValue={zones[0]?.id}>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name} — رسوم التوصيل {formatEgp(z.feeCents)}</option>)}
         </Select>

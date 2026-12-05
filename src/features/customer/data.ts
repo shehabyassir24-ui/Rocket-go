@@ -64,7 +64,7 @@ export async function loadRewards(user: U): Promise<Loaded<RewardsOverview>> {
 }
 
 export async function loadAddresses(user: U): Promise<Loaded<AddressItem[]>> {
-  return load(async () => (await listMyAddresses(user)).map((a) => ({ id: a.id, label: a.label ?? "عنوان", line: a.line, zoneName: a.zone?.name })));
+  return load(async () => (await listMyAddresses(user)).map((a) => ({ id: a.id, label: a.label ?? "عنوان", line: a.landmark ? `${a.line} (${a.landmark})` : a.line, zoneName: a.zone?.name })));
 }
 
 export async function loadNotifications(user: U): Promise<Loaded<NotificationItem[]>> {

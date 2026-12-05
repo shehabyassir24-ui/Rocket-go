@@ -116,7 +116,7 @@ export async function loadComplaintsAdmin(user: U): Promise<Loaded<ComplaintsAdm
       const rows = await listComplaintsForAdmin(user);
       const orders = await db.order.findMany({ where: { id: { in: rows.map((c) => c.orderId) } }, select: { id: true, number: true } });
       const numbers = new Map(orders.map((o): [string, number] => [o.id, o.number]));
-      complaints = rows.map((c) => ({ id: c.id, orderNumber: numbers.get(c.orderId) ?? null, subject: c.subject, details: c.details, status: c.status, adminResponse: c.adminResponse, createdAt: c.createdAt.toISOString() }));
+      complaints = rows.map((c) => ({ id: c.id, orderNumber: numbers.get(c.orderId) ?? null, category: c.category, subject: c.subject, details: c.details, status: c.status, adminResponse: c.adminResponse, createdAt: c.createdAt.toISOString() }));
     } catch {
       complaints = null; // no complaints.manage: show the refunds part only
     }

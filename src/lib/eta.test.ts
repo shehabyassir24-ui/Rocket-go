@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceKm, estimateEta, formatEta, type EtaInput } from "./eta";
+import { distanceKm, estimateEta, formatEta, type EtaInput, promisedMinutes } from "./eta";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const shop = { lat: 29.97, lng: 31.26 };
@@ -50,5 +50,17 @@ describe("delivery estimate", () => {
 
   it("formats", () => {
     expect(formatEta({ fromMinutes: 15, toMinutes: 25 })).toBe("15–25 دقيقة");
+  });
+});
+
+describe("promisedMinutes (what the customer could expect at acceptance)", () => {
+  it("covers prep, the ride and the handover, and grows with the distance and extra stops", () => {
+    const shop = { lat: 30.0, lng: 31.0 };
+    const near = promisedMinutes({ prepMinutes: 20, shop, destination: { lat: 30.005, lng: 31.0 } });
+    const far = promisedMinutes({ prepMinutes: 20, shop, destination: { lat: 30.08, lng: 31.0 } });
+    expect(near).toBeGreaterThanOrEqual(25);
+    expect(far).toBeGreaterThan(near);
+    expect(promisedMinutes({ prepMinutes: 20, shop, destination: { lat: 30.005, lng: 31.0 }, extraStops: 1 })).toBeGreaterThan(near);
+    expect(promisedMinutes({ prepMinutes: null, shop: null, destination: null }) % 5).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { complaintCategoryLabel, isUrgentComplaint } from "@/lib/complaint-categories";
 import { useActionState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,7 +178,10 @@ function ComplaintCard({ c }: { c: NonNullable<ComplaintsAdminData["complaints"]
     <Card className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">{c.subject}{c.orderNumber !== null ? <span className="text-xs font-normal text-ink-muted"> — طلب #{formatNumber(c.orderNumber)}</span> : null}</h3>
-        <Badge tone={open ? "warning" : "neutral"}>{COMPLAINT_LABEL[c.status]}</Badge>
+        <div className="flex flex-wrap gap-1.5">
+          <Badge tone={open && isUrgentComplaint(c.category) ? "danger" : "info"}>{complaintCategoryLabel(c.category)}</Badge>
+          <Badge tone={open ? "warning" : "neutral"}>{COMPLAINT_LABEL[c.status]}</Badge>
+        </div>
       </div>
       <p className="text-sm">{c.details}</p>
       <p className="text-xs text-ink-muted num">{formatDateTime(c.createdAt)}</p>

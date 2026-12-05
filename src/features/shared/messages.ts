@@ -12,6 +12,8 @@ export const LIFECYCLE_MESSAGES: Record<string, string> = {
   PAYMENT_NOT_CONFIRMED: "يجب تأكيد الدفع أولاً.",
   INSUFFICIENT_STARS: "رصيد النجوم لا يكفي لإتمام هذا الإجراء.",
   DRIVER_NOT_AVAILABLE: "هذا السائق غير متاح.",
+  HANDOFF_CODE_REQUIRED: "اكتب كود الاستلام اللي مع العميل (4 أرقام).",
+  HANDOFF_CODE_WRONG: "كود الاستلام غلط. اطلبه من العميل تاني.",
   CONFLICT: "تغيّرت حالة الطلب للتو. حدّث الصفحة وحاول مرة أخرى.",
 };
 
@@ -28,6 +30,7 @@ export const PLACE_ORDER_MESSAGES: Record<string, string> = {
   INVALID_QUANTITY: "كمية غير صحيحة في السلة.",
   PRODUCT_NOT_FOUND: "أحد المنتجات لم يعد موجوداً.",
   PRODUCT_UNAVAILABLE: "أحد المنتجات غير متاح الآن.",
+  TOTAL_CHANGED: "الإجمالي اتغيّر عن اللي ظاهر قدامك (رسوم التوصيل أو سعر اتعدّل). مش هنطلب منك أكتر من اللي شفته: حدّث الصفحة وراجع الإجمالي الجديد قبل التأكيد.",
   PRICE_CHANGED: "تغيّر سعر منتج أو بدأ عرض عليه. حدّثنا الأسعار في سلتك، راجعها ثم أكّد الطلب مرة أخرى.",
   INVALID_FEE: "تعذر حساب رسوم التوصيل. حاول لاحقاً.",
   INVALID_REQUEST: "بيانات الطلب غير صحيحة.",

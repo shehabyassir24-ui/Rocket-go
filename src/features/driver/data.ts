@@ -32,6 +32,8 @@ export interface DriverDeliveryRow {
   feeToCollectCents: number;
   collectionStatus: string;
   addressLine: string;
+  landmark: string | null;
+  addressNotes: string | null;
   /** Google Maps directions links (exact point when known, otherwise the written address). */
   shopMapUrl: string | null;
   customerMapUrl: string | null;
@@ -48,7 +50,7 @@ function directions(lat: number | null | undefined, lng: number | null | undefin
 }
 
 function toRow(r: Awaited<ReturnType<typeof listMyDeliveries>>[number]): DriverDeliveryRow {
-  const addr = r.address as { line?: unknown; lat?: unknown; lng?: unknown } | null;
+  const addr = r.address as { line?: unknown; landmark?: unknown; notes?: unknown; lat?: unknown; lng?: unknown } | null;
   const line = addr?.line;
   return {
     orderId: r.orderId,
@@ -59,6 +61,8 @@ function toRow(r: Awaited<ReturnType<typeof listMyDeliveries>>[number]): DriverD
     feeToCollectCents: r.feeToCollectCents,
     collectionStatus: r.collectionStatus,
     addressLine: typeof line === "string" ? line : "",
+    landmark: typeof addr?.landmark === "string" && addr.landmark ? addr.landmark : null,
+    addressNotes: typeof addr?.notes === "string" && addr.notes ? addr.notes : null,
     shopMapUrl: directions(r.shopPlace.lat, r.shopPlace.lng, r.shopPlace.address ? `${r.shop}، ${r.shopPlace.address}` : null),
     customerMapUrl: directions(typeof addr?.lat === "number" ? addr.lat : null, typeof addr?.lng === "number" ? addr.lng : null, typeof line === "string" ? line : null),
     customerName: r.customer.name,

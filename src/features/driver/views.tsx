@@ -28,7 +28,12 @@ function DeliveryCard({ d, actionable }: { d: DriverDeliveryRow; actionable: boo
         {status ? <StatusBadge status={status} /> : null}
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div><dt className="text-ink-muted">العنوان</dt><dd className="font-semibold">{d.addressLine || "—"}</dd></div>
+        <div>
+          <dt className="text-ink-muted">العنوان</dt>
+          <dd className="font-semibold">{d.addressLine || "—"}</dd>
+          {d.landmark ? <dd className="text-sm">علامة مميزة: <span className="font-semibold">{d.landmark}</span></dd> : null}
+        </div>
+        {d.addressNotes ? <div className="sm:col-span-2 rounded-control bg-accent/15 px-3 py-2"><dt className="text-ink-muted text-xs">تعليمات العميل</dt><dd className="font-semibold">{d.addressNotes}</dd></div> : null}
         <div>
           <dt className="text-ink-muted">العميل</dt>
           <dd className="font-semibold">{d.customerName} · <a className="ltr-isolate num text-brand underline" href={`tel:${d.customerPhone}`}>{d.customerPhone}</a></dd>
@@ -55,6 +60,10 @@ function DeliveryCard({ d, actionable }: { d: DriverDeliveryRow; actionable: boo
           <input type="hidden" name="orderId" value={d.orderId} />
           {picked ? (
             <>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                كود الاستلام (اطلبه من العميل وهو بيستلم)
+                <input name="code" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} placeholder="••••" aria-label="كود الاستلام" className="num w-32 rounded-control border border-line bg-surface px-3 py-2 text-center text-lg tracking-[0.4em]" />
+              </label>
               <label className="flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" name="feeCollected" value="yes" defaultChecked /> حصّلت رسوم التوصيل نقداً
               </label>

@@ -56,6 +56,7 @@ export interface RefundReviewRow {
 export interface ComplaintAdminRow {
   id: string;
   orderNumber: number | null;
+  category: string;
   subject: string;
   details: string;
   status: "OPEN" | "IN_REVIEW" | "RESOLVED" | "DISMISSED";

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { fileComplaint } from "@/server/complaints/service";
+import { COMPLAINT_REPLY_HOURS } from "@/lib/complaint-categories";
 import { submitReview } from "@/server/reviews/service";
 import { createAddress, deleteAddress } from "@/server/addresses/service";
 import { requireRole } from "@/server/auth/guards";
@@ -37,7 +38,7 @@ function failure(error: unknown): FormState {
 export async function addAddressAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole("CUSTOMER");
   try {
-    const result = await createAddress(user, { label: text(formData, "label") || null, line: text(formData, "line"), zoneId: text(formData, "zoneId") });
+    const result = await createAddress(user, { label: text(formData, "label") || null, line: text(formData, "line"), landmark: text(formData, "landmark") || null, notes: text(formData, "notes") || null, zoneId: text(formData, "zoneId") });
     if (!result.ok) return { error: ADDRESS_MESSAGES[result.error] ?? GENERIC_ERROR };
     revalidatePath("/account/addresses");
     revalidatePath("/checkout");
@@ -65,6 +66,7 @@ const placeSchema = z.object({
   addressId: z.string().min(1).max(64),
   lines: z.array(z.object({ productId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(99), expectedUnitPriceCents: z.number().int().min(0).optional() })).min(1).max(60),
   reward: z.enum(["FREE_DELIVERY", "DISCOUNT"]).nullable().optional(),
+  expectedTotalCents: z.number().int().min(0).nullable().optional(),
 });
 
 export type PlaceOrderActionResult =
@@ -129,7 +131,7 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
 // ───────────── complaints ─────────────
 
 const COMPLAINT_MESSAGES: Record<string, string> = {
-  INVALID_REQUEST: "اكتب عنواناً (3 أحرف على الأقل) وتفاصيل (10 أحرف على الأقل).",
+  INVALID_REQUEST: "اختار نوع المشكلة واكتب تفاصيل بسيطة (أو عنوان وتفاصيل 10 حروف لو اخترت «حاجة تانية»).",
   RATE_LIMITED: "قدّمت شكاوى كثيرة اليوم. حاول لاحقاً.",
   WRONG_STATE: "لا يمكن تقديم شكوى الآن.",
 };
@@ -138,10 +140,10 @@ const COMPLAINT_MESSAGES: Record<string, string> = {
 export async function fileComplaintAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole("CUSTOMER");
   try {
-    const result = await fileComplaint(user, { orderId: text(formData, "orderId"), subject: text(formData, "subject"), details: text(formData, "details") });
+    const result = await fileComplaint(user, { orderId: text(formData, "orderId"), category: text(formData, "category"), subject: text(formData, "subject"), details: text(formData, "details") });
     if (!result.ok) return { error: COMPLAINT_MESSAGES[result.error] ?? GENERIC_ERROR };
     revalidatePath("/account/orders", "layout");
-    return { message: "وصلت شكواك للنشاط وللإدارة وسنرد عليك هنا." };
+    return { message: `وصلت شكواك للنشاط وللإدارة. هنرد عليك هنا وفي الإشعارات خلال ${COMPLAINT_REPLY_HOURS} ساعة بالكتير.` };
   } catch (error) {
     return failure(error);
   }

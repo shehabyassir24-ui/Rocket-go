@@ -59,6 +59,16 @@ export const SETTING_DEFINITIONS = {
     help: "يمنع استغلال البرنامج بحسابات وهمية.",
     group: "points", unit: "دعوة", min: 0, max: 100, default: 10,
   },
+  "points.late_compensation": {
+    label: "نقاط تعويض التأخير",
+    help: "بتتضاف للعميل تلقائياً مع اعتذار لو الطلب وصل بعد الوقت المتوقع بأكتر من مهلة السماح. 0 = متوقف.",
+    group: "points", unit: "نقطة", min: 0, max: 500, default: 10,
+  },
+  "points.late_grace_minutes": {
+    label: "مهلة السماح قبل اعتبار الطلب متأخر",
+    help: "بتتحسب بعد آخر الوقت المتوقع اللي العميل شافه وقت قبول الطلب.",
+    group: "points", unit: "دقيقة", min: 0, max: 120, default: 15,
+  },
   "points.discount_egp": {
     label: "قيمة خصم النقاط",
     group: "points", unit: "جنيه", min: 1, max: 500, default: 25,

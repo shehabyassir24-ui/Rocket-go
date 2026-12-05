@@ -89,6 +89,17 @@ function SubOrderCard({ s, methods, complaints, review }: { s: SubOrderView; met
         </div>
       </div>
 
+      {s.handoffCode ? (
+        <div className="flex flex-wrap items-center gap-4 rounded-control border-2 border-dashed border-accent bg-accent/10 px-4 py-3">
+          <Icon name="shield" className="size-6 shrink-0 text-accent-deep" />
+          <div className="flex-1">
+            <p className="text-sm font-bold">كود الاستلام</p>
+            <p className="text-xs text-ink-muted">قوله للسائق بس لما الطلب يبقى في إيدك. من غيره الطلب مش هيتقفل كـ«اتسلّم»، فمحدش يقدر يقول إنه وصلك وهو موصلش.</p>
+          </div>
+          <b className="num text-3xl tracking-[0.3em] ltr-isolate" aria-label="كود الاستلام">{s.handoffCode}</b>
+        </div>
+      ) : null}
+
       {s.eta ? (
         <div className="flex items-center gap-3 rounded-control bg-brand-soft px-4 py-3">
           <Icon name="clock" className="size-5 shrink-0 text-accent-deep" />

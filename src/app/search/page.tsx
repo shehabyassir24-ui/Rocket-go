@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/layout/site-shell";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,7 +21,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {!term ? (
           <EmptyState icon="search" title="اكتب اسم نشاط للبحث">استخدم خانة البحث في أعلى الصفحة.</EmptyState>
         ) : shops.length === 0 ? (
-          <EmptyState icon="search" title="لا نتائج مطابقة">تأكد من الإملاء أو جرّب جزءاً أقصر من الاسم.</EmptyState>
+          <EmptyState icon="search" title="لا نتائج مطابقة" action={<Link href={`/account/wanted/new?q=${encodeURIComponent(q)}`} className="rounded-full bg-accent px-5 py-2.5 font-bold text-navy-950">اطلبها من المحلات</Link>}>تأكد من الإملاء أو جرّب جزءاً أقصر من الاسم. ولو مش موجودة، اطلبها والمحلات اللي عندها تبعتلك عروض.</EmptyState>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shops.map((s) => (

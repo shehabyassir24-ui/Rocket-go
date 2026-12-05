@@ -174,7 +174,7 @@ export default async function MerchantOverviewPage() {
               { href: "/merchant/reports", label: "المدفوعات والتقارير", icon: "chart" as IconName, value: today ? `النهارده ${formatEgp(today.salesCents)}` : "—", alert: false },
               { href: "/merchant/packages", label: "الاشتراك والرصيد", icon: "star" as IconName, value: packages.status === "ready" ? (packages.data.membership.current.state === "ACTIVE" ? `${formatNumber(packages.data.membership.current.daysLeft ?? 0)} يوم باقي` : "منتهي") : "—", alert: packages.status === "ready" && packages.data.membership.current.state !== "ACTIVE" },
               { href: "/merchant/profile", label: "بيانات المحل والمواعيد", icon: "settings" as IconName, value: `${formatNumber(doneCount)}/${formatNumber(checklist.length)} مكتمل`, alert: false },
-              { href: "/merchant/products/new", label: "إضافة منتج", icon: "plus" as IconName, value: "منتج جديد", alert: false },
+              { href: hub?.wanted.unanswered ? "/merchant/wanted?show=unanswered" : "/merchant/wanted", label: "قائمة المطلوب", icon: "search" as IconName, value: hub ? (hub.wanted.open ? `${formatNumber(hub.wanted.open)} عميل بيدوّر` : "مفيش جديد") : "—", alert: Boolean(hub?.wanted.unanswered) },
             ].map((s) => (
               <Link key={s.href} href={s.href} className={`flex items-center gap-3 rounded-card border bg-surface p-4 shadow-card hover:border-brand ${s.alert ? "border-danger/50" : "border-line"}`}>
                 <span className={`flex size-10 shrink-0 items-center justify-center rounded-control ${s.alert ? "bg-danger/10 text-danger" : "bg-brand-soft text-ink"}`}><Icon name={s.icon} /></span>

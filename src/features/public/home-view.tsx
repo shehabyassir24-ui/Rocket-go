@@ -95,6 +95,7 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
           ))}
         </ul>
 
+<div className="grid gap-3 md:grid-cols-2">
         <Link href="/budget" className="group flex items-center gap-4 rounded-card border border-accent/40 bg-accent/10 p-4 transition hover:-translate-y-0.5 hover:shadow-card">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-navy-950"><Icon name="wallet" className="size-6" /></span>
           <span className="flex flex-col">
@@ -103,6 +104,15 @@ export function HomeView({ types, shops, offers }: { types: BusinessTypeOption[]
           </span>
           <Icon name="chevronLeft" className="ms-auto size-5 transition-transform group-hover:-translate-x-1" />
         </Link>
+        <Link href="/account/wanted/new" className="group flex items-center gap-4 rounded-card border border-navy-900/20 bg-navy-950 p-4 text-white transition hover:-translate-y-0.5 hover:shadow-card">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-accent"><Icon name="search" className="size-6" /></span>
+          <span className="flex flex-col">
+            <span className="text-base font-bold">مش لاقي حاجة؟ اطلبها</span>
+            <span className="text-sm text-silver">قطعة غيار أو أي حاجة نادرة: صوّرها والمحلات تبعتلك عروض.</span>
+          </span>
+          <Icon name="chevronLeft" className="ms-auto size-5 transition-transform group-hover:-translate-x-1" />
+        </Link>
+        </div>
 
         {types.length > 0 ? (
           <section className="flex flex-col gap-5" aria-labelledby="types-title">

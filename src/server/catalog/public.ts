@@ -11,7 +11,7 @@ import { subscribedMerchantWhere } from "@/server/memberships/active";
  * of the owner account, no review or tier data. A shop whose OWNER account is suspended is hidden too, even though
  * its own review status stays APPROVED (reactivating the account brings it back).
  */
-export async function listPublicMerchants(filter: { q?: string; businessType?: string } = {}, at: Date = new Date()) {
+export async function listPublicMerchants(filter: { q?: string; businessType?: string; ids?: string[] } = {}, at: Date = new Date()) {
   const q = (filter.q ?? "").trim().slice(0, 60);
   const rows = await db.merchant.findMany({
     where: {
@@ -19,6 +19,7 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
       owner: { status: "ACTIVE" }, // a suspended owner account hides the shop from customers
       ...subscribedMerchantWhere(at), // listed only while the monthly subscription (or free first month) runs
       ...(filter.businessType ? { businessType: filter.businessType } : {}),
+      ...(filter.ids ? { id: { in: filter.ids } } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
     },
     orderBy: [{ membership: { grantedTier: "desc" } }, { name: "asc" }], // premium shops first

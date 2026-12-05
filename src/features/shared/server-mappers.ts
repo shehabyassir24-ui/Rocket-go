@@ -30,6 +30,7 @@ const STAR_REASON_LABEL: Record<string, string> = {
   POINTS_REDEEMED: "استبدال نقاط",
   POINTS_RETURNED: "رجوع نقاط طلب ملغي",
   REWARD_COMPENSATION: "تعويض مكافأة نقاط",
+  REFERRAL_BONUS: "هدية «ادعي صاحبك»",
 };
 
 export async function mapStars(actor: Actor): Promise<StarsOverview> {

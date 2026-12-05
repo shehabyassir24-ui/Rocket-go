@@ -45,8 +45,9 @@ const isRole = (v: string | undefined): v is Role => v === "CUSTOMER" || v === "
 const SLUG: Record<Role, string> = { CUSTOMER: "customer", MERCHANT: "merchant", DRIVER: "driver" };
 const FROM_SLUG: Record<string, Role> = { customer: "CUSTOMER", merchant: "MERCHANT", driver: "DRIVER" };
 
-export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const { role: raw } = await searchParams;
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ role?: string; ref?: string }> }) {
+  const { role: raw, ref } = await searchParams;
+  const referralCode = typeof ref === "string" ? ref.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) || undefined : undefined;
   const role: Role = FROM_SLUG[raw ?? ""] ?? (isRole(raw) ? raw : "CUSTOMER");
   const c = ROLES[role];
   const nonce = (await headers()).get("x-nonce") ?? undefined; // reading request headers makes the page dynamic: the environment is read per request, never at build time
@@ -73,7 +74,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
             {(Object.keys(ROLES) as Role[]).map((r) => (
               <Link
                 key={r}
-                href={`/register?role=${SLUG[r]}`}
+                href={`/register?role=${SLUG[r]}${referralCode && r === "CUSTOMER" ? `&ref=${referralCode}` : ""}`}
                 role="tab"
                 aria-selected={r === role}
                 className={cn("rounded-full px-3 py-2 text-center text-sm font-bold transition-colors", r === role ? "bg-white text-navy-900" : "text-silver hover:text-white")}
@@ -98,7 +99,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
               <Link href="/login" className="w-fit rounded-control bg-navy-900 px-4 py-2 font-semibold text-white">تسجيل الدخول</Link>
             </div>
           ) : (
-            <RegisterForm role={role} siteKey={siteKey} nonce={nonce} />
+            <RegisterForm role={role} siteKey={siteKey} nonce={nonce} {...(referralCode ? { referralCode } : {})} />
           )}
         </section>
 

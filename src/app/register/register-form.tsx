@@ -11,7 +11,7 @@ import { Turnstile } from "./turnstile";
 
 const initial: FormState = {};
 
-export function RegisterForm({ role, siteKey, nonce }: { role: "CUSTOMER" | "MERCHANT" | "DRIVER"; siteKey: string | null; nonce?: string }) {
+export function RegisterForm({ role, siteKey, nonce, referralCode }: { role: "CUSTOMER" | "MERCHANT" | "DRIVER"; siteKey: string | null; nonce?: string; referralCode?: string }) {
   const [state, formAction, pending] = useActionState(registerAction, initial);
   const errors = state.fieldErrors ?? {};
 
@@ -38,6 +38,18 @@ export function RegisterForm({ role, siteKey, nonce }: { role: "CUSTOMER" | "MER
       <Field label="البريد الإلكتروني" name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" placeholder="name@example.com" hint="سنرسل إليه رمز تفعيل الحساب." required error={errors.email} />
       <PasswordField label="كلمة المرور" name="password" autoComplete="new-password" hint="8 أحرف على الأقل، حروف مع أرقام أو رموز." meter required error={errors.password} />
       <PasswordField label="تأكيد كلمة المرور" name="confirmPassword" autoComplete="new-password" required error={errors.confirmPassword} />
+      {role === "CUSTOMER" ? (
+        <Field
+          label="كود دعوة من صاحبك (اختياري)"
+          name="referralCode"
+          dir="ltr"
+          maxLength={12}
+          autoComplete="off"
+          defaultValue={referralCode}
+          placeholder="مثال: K7M2QX"
+          hint="لو صاحبك بعتلك كود، اكتبه هنا وانتو الاتنين هتاخدوا نقاط هدية مع أول طلب ليك."
+        />
+      ) : null}
 
       <div className="flex flex-col gap-1.5">
         <label className="flex items-start gap-2 text-sm">

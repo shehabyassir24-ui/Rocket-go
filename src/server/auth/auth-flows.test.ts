@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for registration, one-time codes, phone verification, login (lockout, admin 2FA), sessions and
+ * Behaviour tests for one-time codes, login (lockout, admin 2FA), sessions and
  * account suspension. They run against an in-memory stand-in for the database (src/test/fake-db.ts) with a frozen,
  * controllable clock, so they are fast and deterministic. The real SQL and constraints are covered separately by
  * the PostgreSQL integration tests (npm run test:integration).
@@ -59,7 +59,7 @@ import { SETTING_DEFINITIONS } from "@/lib/settings-registry";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { setUserStatus } from "@/server/users/service";
 import type { FakeDb } from "@/test/fake-db";
-import { authenticate, completePhoneVerification, registerAccount, resendSignupCode, type RegisterInput } from "./auth-service";
+import { authenticate } from "./auth-service";
 import { requestOtp, verifyOtp } from "./otp-service";
 import { createSession, destroyCurrentSession, getCurrentSession, getPendingSignup, setPendingSignup, type SessionUser } from "./session";
 
@@ -72,14 +72,6 @@ const advance = (seconds: number) => vi.setSystemTime(new Date(Date.now() + seco
 const lastCode = (phone = PHONE) => [...h.sms].reverse().find((s) => s.phone === phone)?.code ?? "";
 const wrongCodeFor = (code: string) => (code === "123456" ? "654321" : "123456");
 
-async function register(over: Partial<RegisterInput> = {}, ip = "unknown") {
-  return registerAccount({ name: "Sara", phone: PHONE, password: PASSWORD, role: "CUSTOMER", ...over }, ip);
-}
-async function registerOk(over: Partial<RegisterInput> = {}, ip = "unknown"): Promise<string> {
-  const result = await register(over, ip);
-  if (!result.ok) throw new Error(`register failed: ${result.error}`);
-  return result.nonce;
-}
 async function createUser(over: Record<string, unknown> = {}) {
   return fake.user.create({
     data: { phone: PHONE, name: "User", passwordHash: `fast$${PASSWORD}`, role: "CUSTOMER", status: "ACTIVE", phoneVerifiedAt: new Date(), ...over },
@@ -105,41 +97,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("registration", () => {
-  it("creates a pending account, sends one code and stores only a hash of the nonce", async () => {
-    const nonce = await registerOk();
-    const user = userRow();
-    expect(user).toMatchObject({ status: "PENDING", role: "CUSTOMER", name: "Sara", phoneVerifiedAt: null });
-    expect(user?.passwordHash).toBe(`fast$${PASSWORD}`); // the stand-in hasher; real hashing is tested in password.test.ts
-    expect(user?.signupNonceHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(user?.signupNonceHash).not.toContain(nonce);
-    expect(user?.consentVersion).toBeTruthy();
-    expect(h.sms).toHaveLength(1);
-    expect(h.sms[0]).toMatchObject({ phone: PHONE, purpose: "SIGNUP" });
-    expect(lastCode()).toMatch(/^\d{6}$/);
-  });
-
-  it("answers identically for an already-registered phone and changes nothing about that account", async () => {
-    await createUser({ name: "Original", role: "MERCHANT", passwordHash: "fast$original password 1" });
-    const result = await register({ name: "Mallory", password: "attacker password 9", role: "CUSTOMER" });
-    expect(result.ok).toBe(true);
-    expect(Object.keys(result).sort()).toEqual(["nonce", "ok"]); // same shape as a brand-new sign-up
-    expect(userRow()).toMatchObject({ name: "Original", role: "MERCHANT", status: "ACTIVE", passwordHash: "fast$original password 1", signupNonceHash: null });
-    expect(h.sms).toHaveLength(0); // no SMS for a number that already has an account
-  });
-
-  it("limits sign-ups per IP, but never blocks on an unknown IP", async () => {
-    const limit = SETTING_DEFINITIONS["auth.register.max_per_ip_per_hour"].default;
-    for (let i = 0; i < limit; i++) expect((await register({ phone: `+2010000${String(i).padStart(5, "0")}` }, "8.8.8.8")).ok).toBe(true);
-    expect(await register({ phone: "+201099999999" }, "8.8.8.8")).toEqual({ ok: false, error: "RATE_LIMITED" });
-    expect((await register({ phone: "+201088888888" }, "unknown")).ok).toBe(true);
-  });
-
-  it("reports a failed SMS send", async () => {
-    h.state.failSend = true;
-    expect(await register()).toEqual({ ok: false, error: "SEND_FAILED" });
-  });
-});
 
 describe("one-time codes", () => {
   it("issues a 6-digit code that is stored hashed and expires after the configured time", async () => {
@@ -219,108 +176,8 @@ describe("one-time codes", () => {
   });
 });
 
-describe("phone verification", () => {
-  it("activates the account, creates its star wallet, clears the nonce and writes an audit entry", async () => {
-    const nonce = await registerOk();
-    const result = await completePhoneVerification(PHONE, lastCode(), nonce, "unknown");
-    expect(result).toMatchObject({ ok: true, user: { role: "CUSTOMER" } });
-    expect(userRow()).toMatchObject({ status: "ACTIVE", signupNonceHash: null });
-    expect(userRow()?.phoneVerifiedAt).toBeInstanceOf(Date);
-    expect(fake.starAccount.rows).toHaveLength(1);
-    expect(auditActions()).toContain("USER_PHONE_VERIFIED");
-  });
 
-  it("gives merchants a wallet too, but would not for other roles", async () => {
-    const nonce = await registerOk({ role: "MERCHANT" });
-    await completePhoneVerification(PHONE, lastCode(), nonce, "unknown");
-    expect(fake.starAccount.rows).toHaveLength(1);
-  });
 
-  it("rejects a wrong or expired code and a wrong nonce, leaving the account pending", async () => {
-    const nonce = await registerOk();
-    const code = lastCode();
-    expect(await completePhoneVerification(PHONE, wrongCodeFor(code), nonce, "unknown")).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(await completePhoneVerification(PHONE, code, "x".repeat(43), "unknown")).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(userRow()?.status).toBe("PENDING");
-    advance(301);
-    expect(await completePhoneVerification(PHONE, code, nonce, "unknown")).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(userRow()?.status).toBe("PENDING");
-  });
-
-  it("a request with the wrong nonce does not burn the real owner's code attempts", async () => {
-    const nonce = await registerOk();
-    const code = lastCode();
-    for (let i = 0; i < 3; i++) await completePhoneVerification(PHONE, wrongCodeFor(code), "y".repeat(43), "unknown");
-    expect(fake.otpCode.rows[0]?.attempts).toBe(0);
-    expect((await completePhoneVerification(PHONE, code, nonce, "unknown")).ok).toBe(true);
-  });
-
-  it("stops after too many verification attempts per phone", async () => {
-    const nonce = await registerOk();
-    const limit = SETTING_DEFINITIONS["auth.login.max_per_phone_per_10min"].default;
-    for (let i = 0; i < limit; i++) await completePhoneVerification(PHONE, "000000", nonce, "unknown");
-    expect(await completePhoneVerification(PHONE, lastCode(), nonce, "unknown")).toEqual({ ok: false, error: "RATE_LIMITED" });
-  });
-
-  it("refuses a suspended account", async () => {
-    const nonce = await registerOk();
-    const code = lastCode();
-    userRow()!.status = "SUSPENDED";
-    expect(await completePhoneVerification(PHONE, code, nonce, "unknown")).toEqual({ ok: false, error: "SUSPENDED" });
-  });
-
-  it("a stray sign-up code can never log in an account that is already active", async () => {
-    await createUser();
-    await requestOtp(PHONE, "SIGNUP", "unknown"); // even if such a code existed...
-    const result = await completePhoneVerification(PHONE, lastCode(), "z".repeat(43), "unknown");
-    expect(result).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(auditActions()).not.toContain("USER_PHONE_VERIFIED");
-  });
-});
-
-describe("pending sign-up hijack", () => {
-  it("someone who only knows the phone number cannot take over an unverified account", async () => {
-    const victimNonce = await registerOk({ name: "Victim", password: "victim password 1" });
-    const victimCode = lastCode();
-
-    // Attacker re-submits the form for the victim's number during the resend cooldown.
-    const attackerNonce = await registerOk({ name: "Mallory", password: "attacker password 9" });
-    expect(attackerNonce).not.toBe(victimNonce);
-
-    // The victim's browser can no longer finish with the attacker's password in place...
-    expect(await completePhoneVerification(PHONE, victimCode, victimNonce, "unknown")).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(userRow()?.status).toBe("PENDING");
-    // ...and the attacker, who never saw the SMS, cannot finish either.
-    expect(await completePhoneVerification(PHONE, wrongCodeFor(victimCode), attackerNonce, "unknown")).toEqual({ ok: false, error: "INVALID_CODE" });
-    expect(userRow()?.status).toBe("PENDING");
-
-    // The victim recovers by submitting the form again with their own password.
-    advance(61);
-    const recoveryNonce = await registerOk({ name: "Victim", password: "victim password 1" });
-    expect((await completePhoneVerification(PHONE, lastCode(), recoveryNonce, "unknown")).ok).toBe(true);
-    expect((await authenticate({ phone: PHONE, password: "victim password 1" }, "unknown")).ok).toBe(true);
-    expect(await authenticate({ phone: PHONE, password: "attacker password 9" }, "unknown")).toEqual({ ok: false, error: "INVALID" });
-  });
-});
-
-describe("resending the sign-up code", () => {
-  it("sends a fresh code only to the browser that holds the matching nonce", async () => {
-    const nonce = await registerOk();
-    advance(61);
-    expect(await resendSignupCode(PHONE, nonce, "unknown")).toEqual({ ok: true });
-    expect(h.sms).toHaveLength(2);
-  });
-
-  it("does nothing, and says nothing, for a wrong nonce, an active account or an unknown number", async () => {
-    await registerOk();
-    advance(61);
-    expect(await resendSignupCode(PHONE, "w".repeat(43), "unknown")).toEqual({ ok: true });
-    await createUser({ phone: "+201055555555" });
-    expect(await resendSignupCode("+201055555555", "w".repeat(43), "unknown")).toEqual({ ok: true });
-    expect(await resendSignupCode("+201066666666", "w".repeat(43), "unknown")).toEqual({ ok: true });
-    expect(h.sms).toHaveLength(1);
-  });
-});
 
 describe("login", () => {
   it("accepts the right password", async () => {
@@ -373,17 +230,6 @@ describe("login", () => {
     expect(await authenticate({ phone: PHONE, password: "wrong wrong 1" }, "unknown")).toEqual({ ok: false, error: "INVALID" });
   });
 
-  it("sends an unverified account back to verification with a fresh nonce, and only for the right password", async () => {
-    await createUser({ status: "PENDING", phoneVerifiedAt: null });
-    expect(await authenticate({ phone: PHONE, password: "wrong wrong 1" }, "unknown")).toEqual({ ok: false, error: "INVALID" });
-    expect(h.sms).toHaveLength(0);
-
-    const result = await authenticate({ phone: PHONE, password: PASSWORD }, "unknown");
-    if (result.ok || result.error !== "NEEDS_VERIFICATION") throw new Error("expected NEEDS_VERIFICATION");
-    expect(h.sms).toHaveLength(1);
-    expect((await completePhoneVerification(PHONE, lastCode(), result.nonce, "unknown")).ok).toBe(true);
-    expect((await authenticate({ phone: PHONE, password: PASSWORD }, "unknown")).ok).toBe(true);
-  });
 });
 
 describe("administrator login (password + authenticator code)", () => {

@@ -7,31 +7,34 @@ import { consumeRateLimit } from "@/lib/rate-limit";
 import { getSetting } from "@/lib/settings";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { decryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
-import { generateSignupNonce, hashSignupNonce, signupNonceMatches } from "@/lib/auth/tokens";
+import { generateSignupNonce } from "@/lib/auth/tokens";
+import { normalizeEmail } from "@/lib/auth/email";
+import { consumeEmailCode, issueEmailCode } from "./email-codes";
 import { verifyTotp } from "@/lib/auth/totp";
 import { redeemRecoveryCode } from "./admin-recovery";
-import { requestOtp, verifyOtp, type OtpRequestResult } from "./otp-service";
+import { findReferrer } from "@/server/referrals/service";
 
 export const CONSENT_VERSION = "2026-10-v1";
 
-// ───────────── Registration ─────────────
+// ───────────── Registration (activated by a code sent to the email; there is no SMS) ─────────────
 
 export interface RegisterInput {
   name: string;
-  phone: string; // already normalized to E.164
+  phone: string; // already normalized to E.164; a contact number, not proven by a code
+  email: string;
   password: string;
-  role: "CUSTOMER" | "MERCHANT";
+  role: "CUSTOMER" | "MERCHANT" | "DRIVER";
+  referralCode?: string; // optional invite code from a friend ("ادعي صاحبك"); ignored unless valid
 }
 
-/**
- * `nonce` is the secret for the browser that submitted the form. It is returned for EVERY branch (new, pending,
- * already registered) so the response is identical; only the branches that store its hash can ever verify with it.
- */
-export type RegisterResult = { ok: true; nonce: string } | { ok: false; error: "RATE_LIMITED" | "SEND_FAILED" };
+export type RegisterResult = { ok: true } | { ok: false; error: "RATE_LIMITED" | "SEND_FAILED" };
+
+const SELF_SIGNUP_ROLES: readonly Role[] = ["CUSTOMER", "MERCHANT", "DRIVER"];
 
 /**
- * The result is identical whether the phone is new, pending or already registered, so this endpoint
- * cannot be used to discover which numbers have accounts. A code is only sent for new/pending accounts.
+ * The answer is identical whether the phone or email is new, pending or already registered, so this endpoint cannot be
+ * used to discover accounts. A code goes only to the address of a new account, or of a pending account that was itself
+ * created by sign-up (a pending driver account made by a shop has no email and can never be taken over this way).
  */
 export async function registerAccount(input: RegisterInput, ip: string): Promise<RegisterResult> {
   const perHour = await getSetting("auth.register.max_per_ip_per_hour");
@@ -41,96 +44,70 @@ export async function registerAccount(input: RegisterInput, ip: string): Promise
 
   // Hash first so response time is the same for every branch.
   const passwordHash = await hashPassword(input.password);
-  const nonce = generateSignupNonce();
-  const signupNonceHash = hashSignupNonce(nonce);
+  const email = normalizeEmail(input.email);
+  if (!email || !SELF_SIGNUP_ROLES.includes(input.role)) return { ok: true };
   const existing = await db.user.findUnique({ where: { phone: input.phone } });
-  let sendCode = false;
+  // Only new customers can be invited. An invalid or unknown code is silently ignored (no account discovery).
+  const referrer = input.role === "CUSTOMER" && input.referralCode ? await findReferrer(input.referralCode) : null;
+  const referredById = referrer && referrer.id !== existing?.id ? referrer.id : null;
+  const details = { name: input.name, passwordHash, role: input.role, email, consentVersion: CONSENT_VERSION, consentAcceptedAt: new Date(), referredById };
+  let targetId: string | null = null;
 
-  if (!existing) {
-    try {
-      await db.user.create({
-        data: {
-          phone: input.phone,
-          name: input.name,
-          passwordHash,
-          role: input.role,
-          status: "PENDING",
-          consentVersion: CONSENT_VERSION,
-          consentAcceptedAt: new Date(),
-          signupNonceHash,
-        },
-      });
-      sendCode = true;
-    } catch (error) {
-      // A parallel request created the same phone first: treat as already existing.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+  try {
+    if (!existing) {
+      targetId = (await db.user.create({ data: { phone: input.phone, status: "PENDING", ...details }, select: { id: true } })).id;
+    } else if (existing.status === "PENDING" && !existing.emailVerifiedAt && existing.email && SELF_SIGNUP_ROLES.includes(existing.role)) {
+      // The newest submission replaces an unactivated sign-up's details; the code goes to the new address only.
+      await db.user.update({ where: { id: existing.id }, data: details });
+      targetId = existing.id;
     }
-  } else if (existing.status === "PENDING" && !existing.phoneVerifiedAt && (existing.role === "CUSTOMER" || existing.role === "MERCHANT")) {
-    // The newest submission replaces an unverified account's details AND its nonce. Verification later requires the
-    // nonce, so an earlier browser (e.g. the real owner's) can no longer finish with someone else's password, and a
-    // stranger who never receives the SMS code can never finish at all.
-    await db.user.update({
-      where: { id: existing.id },
-      data: {
-        name: input.name,
-        passwordHash,
-        role: input.role,
-        consentVersion: CONSENT_VERSION,
-        consentAcceptedAt: new Date(),
-        signupNonceHash,
-      },
-    });
-    sendCode = true;
+  } catch (error) {
+    // The email (or, in a race, the phone) already belongs to another account: answer the same and send nothing.
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    targetId = null;
   }
 
-  if (sendCode) {
-    const result = await requestOtp(input.phone, "SIGNUP", ip);
-    if (!result.ok) return { ok: false, error: result.reason };
+  if (targetId) {
+    const sent = await issueEmailCode(targetId, email, "VERIFY_EMAIL", ip);
+    if (!sent.ok) return { ok: false, error: sent.reason };
   }
-  return { ok: true, nonce };
+  return { ok: true };
 }
 
-// ───────────── Phone verification ─────────────
+// ───────────── Activation by email code ─────────────
 
 export type VerifyResult =
   | { ok: true; user: { id: string; role: Role } }
   | { ok: false; error: "INVALID_CODE" | "RATE_LIMITED" | "SUSPENDED" };
 
-export async function completePhoneVerification(phone: string, code: string, nonce: string, ip: string): Promise<VerifyResult> {
+export async function completeEmailActivation(phone: string, code: string, ip: string): Promise<VerifyResult> {
   const perPhone = await getSetting("auth.login.max_per_phone_per_10min");
   if (!(await consumeRateLimit(`verify:phone:${phone}`, perPhone, 600))) return { ok: false, error: "RATE_LIMITED" };
 
-  // The nonce is checked BEFORE the code, so a request without it can neither finish a sign-up nor burn the real
-  // owner's code attempts. Accounts that are already active have no nonce, so a stray sign-up code can never
-  // log anyone in without their password.
   const user = await db.user.findUnique({ where: { phone } });
-  if (!user || !signupNonceMatches(user.signupNonceHash, nonce)) return { ok: false, error: "INVALID_CODE" };
+  if (!user) return { ok: false, error: "INVALID_CODE" };
   if (user.status === "SUSPENDED") return { ok: false, error: "SUSPENDED" };
-  if (user.status !== "PENDING") return { ok: false, error: "INVALID_CODE" };
-
-  if (!(await verifyOtp(phone, "SIGNUP", code))) return { ok: false, error: "INVALID_CODE" };
+  if (user.status !== "PENDING" || !user.email) return { ok: false, error: "INVALID_CODE" };
+  if (!(await consumeEmailCode(user.id, "VERIFY_EMAIL", code, user.email))) return { ok: false, error: "INVALID_CODE" };
 
   await db.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: user.id },
-      data: { status: "ACTIVE", phoneVerifiedAt: user.phoneVerifiedAt ?? new Date(), signupNonceHash: null },
-    });
+    await tx.user.update({ where: { id: user.id }, data: { status: "ACTIVE", emailVerifiedAt: new Date(), signupNonceHash: null } });
     if (user.role === "CUSTOMER" || user.role === "MERCHANT") {
       await tx.starAccount.upsert({ where: { userId: user.id }, update: {}, create: { userId: user.id } });
     }
-    await writeAudit({ actorId: user.id, action: "USER_PHONE_VERIFIED", entityType: "User", entityId: user.id, ip }, tx);
+    await writeAudit({ actorId: user.id, action: "USER_EMAIL_VERIFIED", entityType: "User", entityId: user.id, ip }, tx);
   });
   return { ok: true, user: { id: user.id, role: user.role } };
 }
 
-/**
- * Re-send the sign-up code. Only the browser that holds the matching nonce can trigger it, so a stranger cannot make
- * us text arbitrary numbers through this entry point. The result is neutral in every other case.
- */
-export async function resendSignupCode(phone: string, nonce: string, ip: string): Promise<OtpRequestResult> {
+export type ResendResult = { ok: true } | { ok: false; reason: "RATE_LIMITED" | "SEND_FAILED" };
+
+/** Re-send the activation code to the account's own email. Neutral for unknown or already active numbers. */
+export async function resendActivationCode(phone: string, ip: string): Promise<ResendResult> {
   const user = await db.user.findUnique({ where: { phone } });
-  if (!user || user.status !== "PENDING" || !signupNonceMatches(user.signupNonceHash, nonce)) return { ok: true };
-  return requestOtp(phone, "SIGNUP", ip);
+  if (!user || user.status !== "PENDING" || !user.email || user.emailVerifiedAt) return { ok: true };
+  const sent = await issueEmailCode(user.id, user.email, "VERIFY_EMAIL", ip);
+  return sent.ok ? { ok: true } : { ok: false, reason: sent.reason };
 }
 
 // ───────────── Login ─────────────
@@ -182,11 +159,9 @@ export async function authenticate(input: LoginInput, ip: string): Promise<Login
 
   if (user.status === "SUSPENDED") return { ok: false, error: "SUSPENDED" };
   if (user.status === "PENDING") {
-    // The caller just proved they know this account's password, so they get a fresh nonce for the verification step.
-    const nonce = generateSignupNonce();
-    await db.user.update({ where: { id: user.id }, data: { signupNonceHash: hashSignupNonce(nonce) } });
-    await requestOtp(user.phone, "SIGNUP", ip);
-    return { ok: false, error: "NEEDS_VERIFICATION", nonce };
+    // The caller just proved they know this account's password: send a fresh activation code to its email.
+    if (user.email && !user.emailVerifiedAt) await issueEmailCode(user.id, user.email, "VERIFY_EMAIL", ip);
+    return { ok: false, error: "NEEDS_VERIFICATION", nonce: generateSignupNonce() };
   }
 
   // Administrators must also present a second factor: an authenticator code (replay-protected), or one of their

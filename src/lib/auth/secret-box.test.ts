@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
-import { decryptSecret, encryptSecret, parseEncryptionKey } from "./secret-box";
+import { decryptSecret, decryptWithKeys, encryptSecret, parseEncryptionKey } from "./secret-box";
 
 describe("secret box", () => {
   const key = randomBytes(32);
@@ -27,5 +27,12 @@ describe("secret box", () => {
   it("requires a 32-byte key", () => {
     expect(() => parseEncryptionKey(Buffer.alloc(16).toString("base64"))).toThrow();
     expect(parseEncryptionKey(key.toString("base64")).length).toBe(32);
+  });
+
+  it("during a key rotation, reads data written with the previous key", () => {
+    const oldKey = randomBytes(32);
+    const secret = randomBytes(20);
+    expect(decryptWithKeys([key, oldKey], encryptSecret(oldKey, secret)).equals(secret)).toBe(true);
+    expect(() => decryptWithKeys([key], encryptSecret(oldKey, secret))).toThrow();
   });
 });

@@ -25,3 +25,19 @@ export function decryptSecret(key: Buffer, payload: string): Buffer {
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]);
 }
+
+/**
+ * Key rotation: decrypt with the current key first, then with the previous one (DATA_ENCRYPTION_KEY_PREVIOUS).
+ * AES-GCM authenticates, so a wrong key fails loudly instead of returning garbage.
+ */
+export function decryptWithKeys(keys: readonly Buffer[], payload: string): Buffer {
+  let lastError: unknown = new Error("No encryption key configured");
+  for (const key of keys) {
+    try {
+      return decryptSecret(key, payload);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}

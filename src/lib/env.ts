@@ -17,6 +17,11 @@ const schema = z
     APP_URL: z.string().url(),
     SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
     DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must decode to 32 bytes"),
+    /** The key DATA_ENCRYPTION_KEY replaced, kept only while `npm run secrets:reencrypt` moves stored secrets to the new key. */
+    DATA_ENCRYPTION_KEY_PREVIOUS: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+      z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must decode to 32 bytes").optional(),
+    ),
     TRUST_PROXY: flag,
 
     /** Demo deployment on a *.vercel.app address: relaxes the real-provider requirements below. Refused anywhere else. */

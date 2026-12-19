@@ -1,12 +1,11 @@
 import "server-only";
 import { Prisma, type Role } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getEnv } from "@/lib/env";
 import { writeAudit } from "@/lib/audit";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { getSetting } from "@/lib/settings";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "@/lib/auth/password";
-import { decryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
+import { decryptStored } from "@/lib/auth/encryption-keys";
 import { generateSignupNonce } from "@/lib/auth/tokens";
 import { normalizeEmail } from "@/lib/auth/email";
 import { consumeEmailCode, issueEmailCode } from "./email-codes";
@@ -173,7 +172,7 @@ export async function authenticate(input: LoginInput, ip: string): Promise<Login
       if (!user.totpSecretEnc) return { ok: false, error: "INVALID" };
       let secret: Buffer;
       try {
-        secret = decryptSecret(parseEncryptionKey(getEnv().DATA_ENCRYPTION_KEY), user.totpSecretEnc);
+        secret = decryptStored(user.totpSecretEnc);
       } catch {
         return { ok: false, error: "INVALID" };
       }

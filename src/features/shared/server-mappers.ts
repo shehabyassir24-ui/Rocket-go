@@ -132,7 +132,11 @@ export async function mapMembership(actor: Actor): Promise<{ options: PackageOpt
 
 export async function mapNotifications(actor: Actor): Promise<NotificationItem[]> {
   const page = await listMyNotifications(actor, { limit: 30 });
-  return page.items.map((n) => ({ id: n.id, title: n.title, body: n.body, createdAt: n.createdAt.toISOString(), read: n.readAt !== null }));
+  return page.items.map((n) => {
+    const href = n.data && typeof n.data === "object" && "href" in n.data ? n.data.href : null;
+    const open = typeof href === "string" && /^\/(account|merchant)\/(wanted|orders)\/[a-zA-Z0-9_-]+$/.test(href);
+    return { id: n.id, title: n.title, body: n.body, createdAt: n.createdAt.toISOString(), read: n.readAt !== null, ...(open ? { href } : {}) };
+  });
 }
 
 const FLOW: { status: OrderStatus; label: string }[] = [

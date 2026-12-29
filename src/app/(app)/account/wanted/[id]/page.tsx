@@ -1,3 +1,4 @@
+import { OrderChat } from "@/features/chat/order-chat";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -27,30 +28,32 @@ export default async function MyWantedDetail({ params, searchParams }: { params:
   return (
     <div className="flex flex-col gap-5">
       <Link href="/account/wanted" className="flex w-fit items-center gap-1 text-sm font-bold text-ink-muted hover:text-ink"><Icon name="chevronRight" className="size-4" /> طلباتي في «مطلوب»</Link>
-      {sp.new ? <Notice tone="success">اتنشر طلبك وبعتناه للمحلات. هيوصلك إشعار مع كل عرض، ولو محدش لقاه دلوقتي هيفضل في قائمة المطلوب {30} يوم.</Notice> : null}
+      {r.targetName ? <Notice tone="info">طلب خاص مع {r.targetName} بس. {live ? "اتفقوا هنا على الأصناف ومنطقة التوصيل، وأكّد السعر قبل الدفع." : ""}</Notice> : sp.new ? <Notice tone="success">اتنشر طلبك وبعتناه للمحلات. هيوصلك إشعار مع كل عرض، ولو محدش لقاه دلوقتي هيفضل في قائمة المطلوب {30} يوم.</Notice> : null}
 
       <Card className="flex flex-col gap-4 p-5 sm:flex-row">
         <SafeImage src={r.hasImage ? `/api/v1/wanted/${r.id}/image` : null} alt={r.title} className="aspect-square w-full shrink-0 rounded-card sm:w-40" fallbackIcon="search" />
         <div className="flex flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold">{r.title}{r.quantity > 1 ? ` × ${r.quantity}` : ""}</h1>
-            {r.status === "FULFILLED" ? <Badge tone="success">اتطلب</Badge> : r.status === "CLOSED" ? <Badge>مقفول</Badge> : r.expired ? <Badge tone="warning">خلصت مدته</Badge> : <Badge tone="info">مفتوح للعروض</Badge>}
+            {r.status === "FULFILLED" ? <Badge tone="success">اتطلب</Badge> : r.status === "CLOSED" ? <Badge>مقفول</Badge> : r.expired ? <Badge tone="warning">خلصت مدته</Badge> : <Badge tone="info">{r.targetName ? "طلب خاص" : "مفتوح للعروض"}</Badge>}
           </div>
           {r.description ? <p className="whitespace-pre-line text-sm leading-7 text-ink-muted">{r.description}</p> : null}
-          <p className="text-xs text-ink-muted">رقم {r.number} · اتنشر {ageLabel(r.createdAt)}{r.areaLabel ? ` · التوصيل لـ${r.areaLabel}` : ""}{live ? ` · مفتوح لحد ${formatDate(r.expiresAt)}` : ""}</p>
+          <p className="text-xs text-ink-muted">رقم {r.number} · {ageLabel(r.createdAt)}{r.areaLabel ? ` · التوصيل لـ${r.areaLabel}` : ""}{live ? ` · مفتوح لحد ${formatDate(r.expiresAt)}` : ""}</p>
           <div className="mt-auto flex flex-wrap items-center gap-4">
             {live ? <AddPhoto requestId={r.id} has={r.hasImage} /> : null}
-            {live ? <CloseRequest requestId={r.id} /> : null}
-            {r.status === "CLOSED" || r.expired ? <ReopenRequest requestId={r.id} /> : null}
+            {live ? <CloseRequest requestId={r.id} direct={Boolean(r.targetName)} /> : null}
+            {!r.targetName && (r.status === "CLOSED" || r.expired) ? <ReopenRequest requestId={r.id} /> : null}
             {r.status === "FULFILLED" && r.parentOrderId && !r.orderCancelled ? <Link href={`/account/orders/${r.parentOrderId}`} className="rounded-full bg-navy-900 px-4 py-2 text-sm font-bold text-white">تابع طلبك</Link> : null}
-            {r.status === "FULFILLED" && r.orderCancelled ? <ReopenRequest requestId={r.id} label="الطلب اتلغى: رجّعه واختار محل تاني" /> : null}
+            {!r.targetName && r.status === "FULFILLED" && r.orderCancelled ? <ReopenRequest requestId={r.id} label="الطلب اتلغى: رجّعه واختار محل تاني" /> : null}
           </div>
         </div>
       </Card>
 
+      {r.targetName ? <OrderChat orderId={r.id} version={`${r.status}:${r.offers[0]?.updatedAt.toISOString() ?? ""}`} /> : null}
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">العروض {r.offers.length ? `(${r.offers.length})` : ""}</h2>
+        <h2 className="text-lg font-bold">{r.targetName ? "عرض المحل" : "العروض"} {r.offers.length ? `(${r.offers.length})` : ""}</h2>
         {r.offers.length === 0 ? (
+          r.targetName ? <Notice tone="info">{live ? "لما المحل يرد بالسعر هتلاقيه هنا." : "الطلب مقفول."}</Notice> :
           <Card className="flex flex-col items-center gap-2 p-8 text-center">
             <span className="flex size-14 items-center justify-center rounded-full bg-accent/15 text-accent-deep"><Icon name="clock" className="size-7" /></span>
             <p className="font-bold">لسه مفيش عروض</p>
@@ -80,7 +83,7 @@ export default async function MyWantedDetail({ params, searchParams }: { params:
                   </dl>
                   {o.note ? <p className="text-sm leading-6">«{o.note}»</p> : null}
                   <p className="flex items-center justify-between text-sm"><span className="text-ink-muted">الإجمالي</span><span className="num text-lg font-bold">{formatEgp(o.totalCents)}</span></p>
-                  {live && o.status === "PENDING" ? <div className="mt-auto"><AcceptOffer offerId={o.id} totalLabel={formatEgp(o.totalCents)} addresses={addr} /></div> : null}
+                  {live && o.status === "PENDING" ? <div className="mt-auto"><AcceptOffer key={o.updatedAt.toISOString()} version={o.updatedAt.toISOString()} offerId={o.id} totalLabel={formatEgp(o.totalCents)} addresses={addr} /></div> : null}
                 </Card>
               </li>
             ))}

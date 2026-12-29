@@ -1,4 +1,5 @@
 import "server-only";
+import { queueAlert } from "@/server/notifications/whatsapp";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -65,6 +66,51 @@ async function ownShop(actor: Actor) {
 }
 
 // ───────────── customer ─────────────
+
+// A message from a shop page is never broadcast, even if the shop id is invalid.
+export async function createDirectRequest(actor: Actor, merchantId: string, body: string, key: string, now = new Date()): Promise<WantedResult<{ id: string }>> {
+  needCustomer(actor);
+  const text = cleanText(body, DESCRIPTION_MAX);
+  if (!merchantId || merchantId.length > 64 || !/^[a-zA-Z0-9-]{16,64}$/.test(key) || text.length < TITLE_MIN || text.length > DESCRIPTION_MAX)
+    return { ok: false, error: "INVALID_REQUEST" };
+  if (hasContactInfo(text)) return { ok: false, error: "CONTACT_INFO" };
+  const directKey = JSON.stringify([actor.id, merchantId, key]);
+  const find = () => db.wantedRequest.findUnique({ where: { directKey }, select: { id: true } });
+  const existing = await find();
+  if (existing) return { ok: true, id: existing.id };
+  if (!(await consumeRateLimit(`wanted:direct:${actor.id}`, 20, 3600))) return { ok: false, error: "RATE_LIMITED" };
+  try {
+    return await db.$transaction(async (tx): Promise<WantedResult<{ id: string }>> => {
+      const shop = await tx.merchant.findUnique({ where: { id: merchantId }, include: { owner: { select: { status: true } }, membership: true } });
+      const hours = shop?.openingHours ? validateOpeningHours(shop.openingHours) : null;
+      if (!shop || shop.status !== "APPROVED" || shop.owner.status !== "ACTIVE" || !isSubscribed(shop.membership, now)
+        || isPaused(shop.pausedUntil, now) || !isOpenAt(hours?.ok ? hours.value : null, now)
+        || (await getStarBalance(tx, shop.ownerId)) < (await getSetting("stars.min_balance_merchant")))
+        return { ok: false, error: "MERCHANT_UNAVAILABLE" };
+      const request = await tx.wantedRequest.create({
+        data: {
+          customerId: actor.id, targetMerchantId: shop.id, directKey, businessType: shop.businessType, quantity: 1,
+          title: text.length > TITLE_MAX ? text.slice(0, TITLE_MAX - 1) + "…" : text,
+          description: text.length > TITLE_MAX ? text : null, expiresAt: new Date(now.getTime() + WANTED_DAYS * 86400000),
+          messages: { create: { senderId: actor.id, body: text } },
+        },
+      });
+      await notifyInTx(tx, {
+        userId: shop.ownerId, type: "DIRECT_REQUEST", title: `طلب خاص لمحلك رقم ${request.number}`,
+        body: "راجع التفاصيل وردّ على العميل بالسعر والتوصيل.", data: { href: `/merchant/wanted/${request.id}` },
+        dedupeKey: `direct:${request.id}`,
+      });
+      await queueAlert(tx, shop, `wanted/${request.id}`);
+      return { ok: true, id: request.id };
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      const replay = await find();
+      if (replay) return { ok: true, id: replay.id };
+    }
+    throw err;
+  }
+}
 
 export interface NewWantedInput { title: unknown; description?: unknown; quantity?: unknown; businessType?: unknown; addressId?: unknown }
 
@@ -141,9 +187,11 @@ const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", web
  * and the shops that offered on it can still see it.
  */
 export async function readWantedImage(actor: Actor | null, requestId: string, ifNoneMatch?: string | null, now = new Date()) {
-  const r = await db.wantedRequest.findUnique({ where: { id: requestId }, select: { imageKey: true, status: true, expiresAt: true, customerId: true, closedByAdminId: true } });
+  const r = await db.wantedRequest.findUnique({ where: { id: requestId }, select: { targetMerchant: { select: { ownerId: true } }, imageKey: true, status: true, expiresAt: true, customerId: true, closedByAdminId: true } });
   if (!r?.imageKey || r.closedByAdminId) return null;
-  if (!isLive(r, now)) {
+  if (r.targetMerchant) {
+    if (!(actor?.role === "CUSTOMER" && actor.id === r.customerId) && !(actor?.role === "MERCHANT" && actor.id === r.targetMerchant.ownerId)) return null;
+  } else if (!isLive(r, now)) {
     const mine = actor?.role === "CUSTOMER" && actor.id === r.customerId;
     const offered = actor?.role === "MERCHANT" && (await db.wantedOffer.count({ where: { requestId, merchant: { ownerId: actor.id } } })) > 0;
     if (!mine && !offered) return null;
@@ -162,10 +210,11 @@ export async function listMyWanted(actor: Actor) {
     where: { customerId: actor.id, closedByAdminId: null },
     orderBy: { createdAt: "desc" },
     take: 100,
-    include: { offers: { where: { status: { in: ["PENDING", "ACCEPTED"] } }, select: { priceCents: true, deliveryFeeCents: true } } },
+    include: { targetMerchant: { select: { name: true } }, offers: { where: { status: { in: ["PENDING", "ACCEPTED"] } }, select: { priceCents: true, deliveryFeeCents: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
+    targetName: r.targetMerchant?.name ?? null,
     number: r.number,
     title: r.title,
     quantity: r.quantity,
@@ -183,7 +232,7 @@ export async function getMyWanted(actor: Actor, requestId: string, now = new Dat
   needCustomer(actor);
   const r = await db.wantedRequest.findFirst({
     where: { id: requestId, customerId: actor.id, closedByAdminId: null },
-    include: { offers: { where: { status: { in: ["PENDING", "ACCEPTED"] } }, include: { merchant: { select: { id: true, name: true, imageKey: true, address: true } } } } },
+    include: { targetMerchant: { select: { name: true } }, offers: { where: { status: { in: ["PENDING", "ACCEPTED"] } }, include: { merchant: { select: { id: true, name: true, imageKey: true, address: true } } } } },
   });
   if (!r) throw new NotFoundError();
   const ratings = await db.shopReview.groupBy({ by: ["merchantId"], where: { merchantId: { in: r.offers.map((o) => o.merchantId) }, hiddenAt: null }, _avg: { rating: true }, _count: true });
@@ -192,6 +241,7 @@ export async function getMyWanted(actor: Actor, requestId: string, now = new Dat
   if (r.parentOrderId) orderCancelled = (await db.order.count({ where: { parentOrderId: r.parentOrderId, orderStatus: { notIn: ["CANCELLED", "REJECTED"] } } })) === 0;
   return {
     id: r.id,
+    targetName: r.targetMerchant?.name ?? null,
     number: r.number,
     title: r.title,
     description: r.description,
@@ -246,7 +296,7 @@ export async function closeWanted(actor: Actor, requestId: string): Promise<Want
 export async function reopenWanted(actor: Actor, requestId: string, now = new Date()): Promise<WantedResult> {
   needCustomer(actor);
   return db.$transaction(async (tx) => {
-    const r = await tx.wantedRequest.findFirst({ where: { id: requestId, customerId: actor.id, closedByAdminId: null } });
+    const r = await tx.wantedRequest.findFirst({ where: { id: requestId, customerId: actor.id, targetMerchantId: null, closedByAdminId: null } });
     if (!r) throw new NotFoundError();
     const expired = r.status === "OPEN" && r.expiresAt <= now;
     let allowed = expired || r.status === "CLOSED";
@@ -285,7 +335,7 @@ export type AcceptResult = WantedResult<{ parentOrderId: string; replayed: boole
  * offer's price and delivery cost, closes the request and declines the other offers. Safe to retry: the same offer
  * always returns the same order.
  */
-export async function acceptWantedOffer(actor: Actor, input: { offerId: string; addressId: string }, now = new Date()): Promise<AcceptResult> {
+export async function acceptWantedOffer(actor: Actor, input: { offerId: string; addressId: string; version?: string }, now = new Date()): Promise<AcceptResult> {
   needCustomer(actor);
   if (typeof input.offerId !== "string" || typeof input.addressId !== "string") return { ok: false, error: "INVALID_REQUEST" };
   const idempotencyKey = `wanted-${input.offerId}`.slice(0, 64);
@@ -305,6 +355,8 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
       });
       if (!offer) throw new NotFoundError();
       const r = offer.request;
+      if (r.targetMerchantId && r.targetMerchantId !== offer.merchantId) throw new NotFoundError();
+      if ((r.targetMerchantId || input.version) && offer.updatedAt.toISOString() !== input.version) throw new Abort("OFFER_NOT_AVAILABLE");
       if (r.status !== "OPEN" || r.closedByAdminId) throw new Abort("NOT_OPEN");
       if (r.expiresAt <= now) throw new Abort("EXPIRED");
       if (offer.status !== "PENDING") throw new Abort("OFFER_NOT_AVAILABLE");
@@ -343,20 +395,22 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
           commissionCents: commission.commissionCents,
           deliveryRuleSnap: { source: "wanted", wantedRequestId: r.id, wantedOfferId: offer.id, feeCents: fee, prepMinutes: offer.prepMinutes },
           addressSnap,
-          items: { create: [{ productId: null, nameSnapshot: r.quantity > 1 ? `${r.title} × ${r.quantity}` : r.title, unitPriceCents: subtotal, quantity: 1, lineTotalCents: subtotal }] },
+          items: { create: [{ productId: null, nameSnapshot: r.targetMerchantId && r.description ? r.description : r.quantity > 1 ? `${r.title} × ${r.quantity}` : r.title, unitPriceCents: subtotal, quantity: 1, lineTotalCents: subtotal }] },
           events: { create: [{ field: "orderStatus", toValue: "AWAITING_PAYMENT", actorId: actor.id, note: `created from wanted #${r.number}` }] },
         },
       });
       const claimed = await tx.wantedRequest.updateMany({ where: { id: r.id, status: "OPEN" }, data: { status: "FULFILLED", acceptedOfferId: offer.id, parentOrderId: parent.id } });
       if (claimed.count !== 1) throw new Abort("NOT_OPEN"); // another accept won the race
-      await tx.wantedOffer.update({ where: { id: offer.id }, data: { status: "ACCEPTED" } });
+      const accepted = await tx.wantedOffer.updateMany({ where: { id: offer.id, status: "PENDING", updatedAt: offer.updatedAt }, data: { status: "ACCEPTED" } });
+      if (!accepted.count) throw new Abort("OFFER_NOT_AVAILABLE");
       await declinePending(tx, r.id, r.title, offer.id);
+      await queueAlert(tx, m, `orders/${order.id}`);
       await notifyInTx(tx, {
         userId: m.ownerId,
         type: "WANTED_ACCEPTED",
         title: "العميل اختار عرضك",
         body: `طلب «${r.title}» بقى طلب رقم ${order.number}. أول ما العميل يدفع هيوصلك تأكده.`,
-        data: { orderId: order.id },
+        data: { orderId: order.id, href: `/merchant/orders/${order.id}` },
         dedupeKey: `wanted-accepted:${offer.id}`,
       });
       await writeAudit({ actorId: actor.id, action: "WANTED_ACCEPTED", entityType: "WantedRequest", entityId: r.id, after: { offerId: offer.id, merchantId: m.id, parentOrderId: parent.id, totalCents: subtotal + fee } }, tx);
@@ -375,7 +429,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
 
 // ───────────── shops ─────────────
 
-export type BoardFilter = "all" | "mine" | "unanswered" | "offered";
+export type BoardFilter = "direct" | "all" | "mine" | "unanswered" | "offered";
 
 /** The Wanted board: live requests (no customer identity), with how many offers each has and this shop's own offer. */
 export async function listWantedBoard(actor: Actor, filter: BoardFilter = "all", now = new Date()) {
@@ -390,7 +444,7 @@ export async function listWantedBoard(actor: Actor, filter: BoardFilter = "all",
           ...(filter === "unanswered" ? { offers: { none: { status: { in: ["PENDING", "ACCEPTED"] } } }, createdAt: { lte: new Date(now.getTime() - 24 * 3_600_000) } } : {}),
         };
   const rows = await db.wantedRequest.findMany({
-    where: { ...where, closedByAdminId: null },
+    where: { ...where, closedByAdminId: null, AND: filter === "direct" ? { targetMerchantId: shop.id } : { OR: [{ targetMerchantId: null }, { targetMerchantId: shop.id }] } },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { offers: { select: { merchantId: true, status: true, priceCents: true, deliveryFeeCents: true, prepMinutes: true } } },
@@ -414,6 +468,7 @@ export async function listWantedBoard(actor: Actor, filter: BoardFilter = "all",
         live: isLive(r, now),
         status: r.status,
         offerCount: live.length,
+        direct: Boolean(r.targetMerchantId),
         matchesShop: r.businessType === null || r.businessType === shop.businessType,
         myOffer: mine,
       };
@@ -425,7 +480,7 @@ export async function getWantedForShop(actor: Actor, requestId: string, now = ne
   const shop = await ownShop(actor);
   if (!shop) throw new NotFoundError();
   const r = await db.wantedRequest.findFirst({
-    where: { id: requestId, closedByAdminId: null, OR: [liveWhere(now), { offers: { some: { merchantId: shop.id } } }] },
+    where: { id: requestId, closedByAdminId: null, AND: { OR: [{ targetMerchantId: null }, { targetMerchantId: shop.id }] }, OR: [liveWhere(now), { targetMerchantId: shop.id }, { offers: { some: { merchantId: shop.id } } }] },
     include: { offers: { select: { merchantId: true, status: true, priceCents: true, deliveryFeeCents: true, prepMinutes: true, note: true, updatedAt: true } } },
   });
   if (!r) throw new NotFoundError();
@@ -444,6 +499,10 @@ export async function getWantedForShop(actor: Actor, requestId: string, now = ne
     status: r.status,
     offerCount: r.offers.filter((o) => o.status === "PENDING" || o.status === "ACCEPTED").length, // never other shops' prices
     myOffer: r.offers.find((o) => o.merchantId === shop.id) ?? null,
+    direct: Boolean(r.targetMerchantId),
+    orderId: r.parentOrderId ? (await db.order.findFirst({
+      where: { parentOrderId: r.parentOrderId, merchantId: shop.id }, select: { id: true },
+    }))?.id : undefined,
     shopReady: shop.status === "APPROVED" && isSubscribed(shop.membership, now),
     defaultPrepMinutes: shop.prepMinutes,
   };
@@ -473,11 +532,13 @@ export async function submitWantedOffer(actor: Actor, requestId: string, input: 
   if (!(await consumeRateLimit(`wanted:offer:${actor.id}`, 60, 3600))) return { ok: false, error: "RATE_LIMITED" };
 
   return db.$transaction(async (tx) => {
-    const r = await tx.wantedRequest.findFirst({ where: { id: requestId, closedByAdminId: null } });
+    const r = await tx.wantedRequest.findFirst({ where: { id: requestId, closedByAdminId: null, OR: [{ targetMerchantId: null }, { targetMerchantId: shop.id }] } });
     if (!r) throw new NotFoundError();
     if (r.customerId === actor.id) throw new AuthorizationError();
     if (r.status !== "OPEN") return { ok: false, error: "NOT_OPEN" } as const;
     if (r.expiresAt <= now) return { ok: false, error: "EXPIRED" } as const;
+    const active = await tx.wantedRequest.updateMany({ where: { id: r.id, status: "OPEN" }, data: { status: "OPEN" } });
+    if (!active.count) return { ok: false, error: "NOT_OPEN" } as const;
     const before = await tx.wantedOffer.findUnique({ where: { requestId_merchantId: { requestId: r.id, merchantId: shop.id } } });
     const data = { priceCents: price, deliveryFeeCents: fee, prepMinutes: prep, note: note || null, status: "PENDING" as const };
     const offer = before ? await tx.wantedOffer.update({ where: { id: before.id }, data }) : await tx.wantedOffer.create({ data: { requestId: r.id, merchantId: shop.id, ...data } });
@@ -486,7 +547,7 @@ export async function submitWantedOffer(actor: Actor, requestId: string, input: 
       userId: r.customerId,
       type: "WANTED_OFFER",
       title: before ? `${shop.name} عدّل عرضه` : late ? `أخيراً! ${shop.name} لقى طلبك` : `عرض جديد من ${shop.name}`,
-      body: `على «${r.title}»: ${(price / 100).toLocaleString("ar-EG")} جنيه + توصيل ${(fee / 100).toLocaleString("ar-EG")} جنيه. قارن العروض واختار.`,
+      body: `على «${r.title}»: ${(price / 100).toLocaleString("ar-EG")} جنيه + توصيل ${(fee / 100).toLocaleString("ar-EG")} جنيه. راجع التفاصيل وأكّد طلبك.`,
       data: { href: `/account/wanted/${r.id}` },
       dedupeKey: `wanted-offer:${offer.id}:${offer.updatedAt.getTime()}`,
     });
@@ -506,7 +567,7 @@ export async function withdrawWantedOffer(actor: Actor, requestId: string): Prom
 
 /** Live requests a shop could still answer (its kind or "any") that it has not offered on: for the dashboard tile. */
 export async function countWantedForShop(merchantId: string, businessType: string, now = new Date()): Promise<{ open: number; unanswered: number }> {
-  const base: Prisma.WantedRequestWhereInput = { ...liveWhere(now), closedByAdminId: null, OR: [{ businessType: null }, { businessType }], offers: { none: { merchantId } } };
+  const base: Prisma.WantedRequestWhereInput = { ...liveWhere(now), closedByAdminId: null, OR: [{ targetMerchantId: merchantId }, { targetMerchantId: null, OR: [{ businessType: null }, { businessType }] }], offers: { none: { merchantId } } };
   const [open, unanswered] = await Promise.all([
     db.wantedRequest.count({ where: base }),
     db.wantedRequest.count({ where: { ...base, AND: [{ offers: { none: { status: { in: ["PENDING", "ACCEPTED"] } } } }], createdAt: { lte: new Date(now.getTime() - 24 * 3_600_000) } } }),
@@ -520,7 +581,7 @@ export async function countWantedForShop(merchantId: string, businessType: strin
  */
 export async function tellNewShopAboutWanted(tx: Prisma.TransactionClient, merchantId: string, ownerId: string, businessType: string, now = new Date()): Promise<void> {
   const count = await tx.wantedRequest.count({
-    where: { ...liveWhere(now), closedByAdminId: null, OR: [{ businessType: null }, { businessType }], offers: { none: { status: { in: ["PENDING", "ACCEPTED"] } } } },
+    where: { ...liveWhere(now), targetMerchantId: null, closedByAdminId: null, OR: [{ businessType: null }, { businessType }], offers: { none: { status: { in: ["PENDING", "ACCEPTED"] } } } },
   });
   if (count === 0) return;
   await notifyInTx(tx, {
@@ -539,7 +600,7 @@ export async function tellNewShopAboutWanted(tx: Prisma.TransactionClient, merch
 export async function listPublicWanted(opts: { businessType?: string; unansweredOnly?: boolean } = {}, now = new Date()) {
   const rows = await db.wantedRequest.findMany({
     where: {
-      ...liveWhere(now),
+      ...liveWhere(now), targetMerchantId: null,
       closedByAdminId: null,
       ...(opts.businessType ? { businessType: opts.businessType } : {}),
       ...(opts.unansweredOnly ? { offers: { none: { status: { in: ["PENDING", "ACCEPTED"] } } } } : {}),
@@ -555,6 +616,7 @@ export async function listWantedForAdmin(actor: Actor) {
   if (actor.role !== "ADMIN" || !hasPermission(actor, "complaints.manage")) throw new AuthorizationError();
   return db.wantedRequest.findMany({
     orderBy: { createdAt: "desc" },
+    where: { targetMerchantId: null },
     take: 200,
     select: { id: true, number: true, title: true, description: true, status: true, closedByAdminId: true, imageKey: true, createdAt: true, expiresAt: true, customer: { select: { name: true } }, _count: { select: { offers: true } } },
   });
@@ -564,7 +626,7 @@ export async function listWantedForAdmin(actor: Actor) {
 export async function hideWantedByAdmin(actor: Actor, requestId: string): Promise<WantedResult> {
   if (actor.role !== "ADMIN" || !hasPermission(actor, "complaints.manage")) throw new AuthorizationError();
   return db.$transaction(async (tx) => {
-    const r = await tx.wantedRequest.findUnique({ where: { id: requestId } });
+    const r = await tx.wantedRequest.findFirst({ where: { id: requestId, targetMerchantId: null } });
     if (!r) throw new NotFoundError();
     if (r.status === "FULFILLED") return { ok: false, error: "NOT_OPEN" } as const;
     await tx.wantedRequest.update({ where: { id: r.id }, data: { status: "CLOSED", closedByAdminId: actor.id } });

@@ -1,4 +1,6 @@
 import "server-only";
+import { queueAlert } from "@/server/notifications/whatsapp";
+import { notifyInTx } from "@/server/notifications/service";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -223,6 +225,12 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
           },
         });
         suborderIds.push(order.id);
+        await notifyInTx(tx, {
+          userId: merchant.ownerId, type: "ORDER_NEW", title: `طلب جديد رقم ${order.number}`,
+          body: "الطلب في انتظار الدفع. افتح التفاصيل لو محتاج تراجع حاجة مع العميل.",
+          data: { orderId: order.id, href: `/merchant/orders/${order.id}` }, dedupeKey: `order-new:${order.id}`,
+        });
+        await queueAlert(tx, merchant, `orders/${order.id}`);
         if (rewarded) {
           await applyStarMove(tx, { userId: actor.id, amount: -rewarded.cost, reason: "POINTS_REDEEMED", orderId: order.id, actorId: actor.id, idempotencyKey: `points-redeemed:${order.id}`, note: rewarded.kind });
         }

@@ -71,7 +71,7 @@ export function ProfileForm({ defaults, businessTypes, canEdit }: { defaults: Pr
 
         <fieldset className="flex flex-col gap-3 rounded-control border border-line p-4">
           <legend className="px-1 text-sm font-semibold">التواصل والسوشيال (اختياري، يظهر في صفحة نشاطك)</legend>
-          <Field label="رقم واتساب" name="whatsapp" type="tel" inputMode="tel" dir="ltr" defaultValue={defaults.whatsapp} hint="العملاء يقدروا يكلموك ويبعتوا طلب بكلماتهم على واتساب." error={errors.whatsapp} />
+          <Field label="رقم واتساب" name="whatsapp" type="tel" inputMode="tel" dir="ltr" defaultValue={defaults.whatsapp} hint="رقم التواصل العام منفصل عن تنبيهات الطلبات." error={errors.whatsapp} />
           <Textarea label="أرقام تواصل إضافية (رقم في كل سطر، حتى 5)" name="phones" dir="ltr" rows={2} defaultValue={defaults.phones} error={errors.contactPhones} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="فيسبوك (رابط)" name="facebook" dir="ltr" placeholder="https://facebook.com/..." defaultValue={defaults.facebook} error={errors.facebook} />

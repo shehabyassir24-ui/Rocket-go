@@ -1,62 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { createDirectAction } from "@/features/wanted/actions";
+import { DESCRIPTION_MAX, TITLE_MIN } from "@/lib/wanted/rules";
 
-const MAX = 600;
-
-/**
- * "اطلب بكلماتك": for things that are not on the menu, or for people who prefer to just write their list. The text goes
- * to the shop's own WhatsApp (pre-filled message, the customer presses send there). Nothing is stored by Rocket and no
- * order is created; the page says so. Without a WhatsApp number it offers the shop's phone instead.
- */
-export function OrderInWords({ shopName, whatsapp, phone }: { shopName: string; whatsapp?: string; phone?: string }) {
-  const [text, setText] = useState("");
-  if (!whatsapp && !phone) return null;
-  const message = `السلام عليكم، أنا جاي من Rocket وعايز أطلب من ${shopName}:\n${text.trim()}`;
-  const waHref = whatsapp ? `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(message)}` : null;
-
+export function OrderInWords({ shopId, shopName, signedIn, open }: { shopId: string; shopName: string; signedIn: boolean; open: boolean }) {
+  const [body, setBody] = useState("");
+  const requestKey = useRef("");
+  const [state, submit, pending] = useActionState(createDirectAction, {});
+  const button = "flex min-h-12 scroll-mb-24 items-center justify-center gap-2 rounded-control bg-accent px-4 py-3 font-bold text-navy-950 disabled:opacity-50";
   return (
-    <section aria-labelledby="words-title" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card">
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-soft text-accent-deep"><Icon name="edit" className="size-5" /></span>
-        <div>
-          <h2 id="words-title" className="font-bold">اطلب بكلماتك</h2>
-          <p className="text-xs text-ink-muted">مش لاقي اللي عايزه في القائمة؟ اكتب طلبك وابعته للنشاط مباشرة.</p>
-        </div>
-      </div>
-      {waHref ? (
-        <>
-          <label htmlFor="words" className="sr-only">طلبك</label>
-          <textarea
-            id="words"
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, MAX))}
-            rows={3}
-            placeholder="مثال: ٢ كيلو طماطم، علبة جبنة، وعيش بلدي"
-            className="w-full resize-none rounded-control border border-line bg-surface-muted p-3 text-sm placeholder:text-ink-faint focus:border-accent focus:bg-surface"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="num text-xs text-ink-faint">{text.length}/{MAX}</span>
-            <a
-              href={text.trim() ? waHref : undefined}
-              aria-disabled={!text.trim()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-bold text-white hover:brightness-110 aria-disabled:pointer-events-none aria-disabled:opacity-50"
-            >
-              <Icon name="send" className="size-4" />
-              ابعت على واتساب
-            </a>
-          </div>
-          <p className="text-xs text-ink-faint">الرسالة تتفتح في واتساب وإنت اللي بتضغط إرسال. الطلبات المكتوبة يتفق عليها النشاط معاك مباشرة ولا تظهر في «طلباتي».</p>
-        </>
+    <section id="words" className="flex scroll-mt-28 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card">
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Icon name="messageCircle" className="size-5 text-accent-deep" />اطلب بكلماتك</h2>
+      <p className="text-sm leading-6 text-ink-muted">طلبك هيوصل لـ{shopName} بس. اتفق على التفاصيل هنا، وراجع السعر والتوصيل قبل ما تأكّد.</p>
+      {!open ? <p className="text-sm font-bold">المحل مش بيستقبل طلبات دلوقتي.</p> : !signedIn ? (
+        <Link className={button} href={`/login?next=${encodeURIComponent("/shops/" + shopId + "#words")}`}>سجّل دخولك وابدأ الطلب</Link>
       ) : (
-        <a href={`tel:${phone}`} className="inline-flex w-fit items-center gap-2 rounded-full bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800">
-          <Icon name="phone" className="size-4" />
-          <span>اتصل بالنشاط</span>
-          <span dir="ltr" className="num">{phone}</span>
-        </a>
+        <form className="flex flex-col gap-3" action={(data) => {
+          requestKey.current ||= crypto.randomUUID();
+          data.set("key", requestKey.current);
+          submit(data);
+        }}>
+          <input type="hidden" name="shopId" value={shopId} />
+          <textarea name="body" aria-label="تفاصيل طلبك" required minLength={TITLE_MIN} maxLength={DESCRIPTION_MAX} rows={4} readOnly={pending}
+            value={body} onChange={(e) => { setBody(e.target.value); requestKey.current = ""; }}
+            placeholder="اكتب الأصناف والكميات ومنطقة التوصيل من غير رقم تليفون…"
+            className="scroll-mb-44 rounded-control border border-line bg-canvas p-3 text-base leading-6 focus:border-accent" />
+          {state.error ? <p role="alert" className="text-sm text-danger-ink">{state.error}</p> : null}
+          <button className={button} type="submit" disabled={pending || body.trim().length < TITLE_MIN}>
+            <Icon name="send" className="size-5" flip />{pending ? "جاري الإرسال…" : "ابعت الطلب وافتح الشات"}
+          </button>
+        </form>
       )}
     </section>
   );

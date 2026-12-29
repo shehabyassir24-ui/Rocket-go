@@ -69,6 +69,7 @@ export interface RewardsOverview {
 }
 
 export interface NotificationItem {
+  href?: string;
   id: string;
   title: string;
   body: string;

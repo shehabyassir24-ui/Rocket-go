@@ -3,7 +3,8 @@
  * WARNING: they TRUNCATE tables (including "User"). Use a throwaway database.
  * STATUS: written without access to PostgreSQL or npm; NOT YET RUN. Expect to fix small typing/fixture issues on first run.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { setAlerts } from "@/server/notifications/whatsapp";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -95,6 +96,26 @@ async function payAndConfirm(orderId: string, owner: Actor, ref = "REF-0001") {
 }
 
 describe("placeOrder", () => {
+  it("queues only the opted-in merchant's own cart order and only once", async () => {
+    vi.stubEnv("WHATSAPP_TOKEN", "test");
+    vi.stubEnv("WHATSAPP_GRAPH_VERSION", "v23.0");
+    vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", "1234");
+    vi.stubEnv("WHATSAPP_TEMPLATE", "rocket_shop_activity");
+    vi.stubGlobal("fetch", vi.fn());
+    try {
+      await expect(setAlerts(w.customer, true)).rejects.toBeInstanceOf(AuthorizationError);
+      expect(await setAlerts(w.ownerA, true)).toBe(true);
+      expect((await place()).ok).toBe(true);
+      expect(await place()).toMatchObject({ replayed: true });
+      const a = await db.order.findFirstOrThrow({ where: { merchantId: w.a.merchant.id } });
+      expect(await db.merchantAlert.findMany()).toMatchObject([{ ownerId: w.ownerA.id, path: `orders/${a.id}` }]);
+      expect(await db.notification.count({ where: { type: "ORDER_NEW" } })).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("creates one parent and one suborder per merchant with exact money, atomically", async () => {
     const r = await place();
     expect(r.ok).toBe(true);
@@ -165,7 +186,7 @@ describe("order lifecycle", () => {
     expect(await db.refund.count({ where: { orderId: id } })).toBe(1); // confirmed money must be returned
     const types = (await db.notification.findMany({ where: { userId: w.customer.id } })).map((x) => x.type).sort();
     expect(types).toEqual(["ORDER_APPROVED", "ORDER_CANCELLED", "PAYMENT_CONFIRMED"]);
-    expect((await db.notification.findMany({ where: { userId: owner.id } })).map((x) => x.type)).toEqual(["PAYMENT_SUBMITTED"]);
+    expect((await db.notification.findMany({ where: { userId: owner.id } })).map((x) => x.type).sort()).toEqual(["ORDER_NEW", "PAYMENT_SUBMITTED"]);
   });
 
   it("keeps the balance equal to the ledger", async () => {

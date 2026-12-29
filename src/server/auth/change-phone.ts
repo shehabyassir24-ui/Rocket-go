@@ -28,6 +28,9 @@ export async function changePhone(actor: Actor, rawPhone: string, password: stri
   try {
     await db.$transaction(async (tx) => {
       await tx.user.update({ where: { id: actor.id }, data: { phone, phoneVerifiedAt: null } });
+      if (actor.role === "MERCHANT") {
+        await tx.merchant.updateMany({ where: { ownerId: actor.id }, data: { whatsappOptInAt: null, whatsappOptInPhone: null } });
+      }
       await writeAudit({ actorId: actor.id, action: "PHONE_CHANGED", entityType: "User", entityId: actor.id, before: { phone: me.phone }, after: { phone }, ip }, tx);
     });
   } catch (error) {

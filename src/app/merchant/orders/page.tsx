@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabLinks } from "@/components/ui/tab-links";
@@ -21,6 +22,7 @@ export default async function MerchantOrdersPage({ searchParams }: { searchParam
   const [result, drivers, counts] = await Promise.all([loadMerchantOrders(user, tab), loadMerchantDriverOptions(user).catch(() => []), countMerchantOrderTabs(user).catch(() => null)]);
   return (
     <>
+      <Link className="font-bold text-accent-deep underline" href="/merchant/wanted?show=direct">طلبات خاصة لمحلي والمحادثات</Link>
       <PageHeader title="الطلبات" description="اقبل الطلبات الجديدة، وتابع التجهيز، وادخل على أي طلب تشوف تفاصيله والمحادثة مع العميل." />
       <TabLinks label="أقسام الطلبات" items={TABS.map((t) => ({ href: `/merchant/orders?tab=${t.key}`, label: t.label, active: t.key === tab, ...(counts ? { count: counts[t.key] } : {}) }))} />
       <div className="mt-4">

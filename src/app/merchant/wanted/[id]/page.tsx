@@ -1,3 +1,4 @@
+import { OrderChat } from "@/features/chat/order-chat";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -26,26 +27,27 @@ export default async function MerchantWantedDetail({ params }: { params: Promise
         <div className="flex flex-1 flex-col gap-2">
           <h1 className="text-xl font-bold">{r.title}</h1>
           <div className="flex flex-wrap gap-2">
-            <Badge tone="info">الكمية: {r.quantity}</Badge>
-            {r.areaLabel ? <Badge>التوصيل لـ{r.areaLabel}</Badge> : <Badge>المنطقة لسه متحددتش</Badge>}
-            <Badge tone={r.offerCount ? "neutral" : "warning"}>{r.offerCount ? `${r.offerCount} محل قدّم عرض` : "محدش قدّم عرض لسه"}</Badge>
+            <Badge tone="info">{r.direct ? "خاص بمحلك" : `الكمية: ${r.quantity}`}</Badge>
+            {r.direct ? null : r.areaLabel ? <Badge>التوصيل لـ{r.areaLabel}</Badge> : <Badge>المنطقة لسه متحددتش</Badge>}
+            {r.direct ? null : <Badge tone={r.offerCount ? "neutral" : "warning"}>{r.offerCount ? `${r.offerCount} محل قدّم عرض` : "محدش قدّم عرض لسه"}</Badge>}
           </div>
           {r.description ? <p className="whitespace-pre-line text-sm leading-7">{r.description}</p> : null}
-          <p className="text-xs text-ink-muted">رقم {r.number} · اتنشر {ageLabel(r.createdAt)} · مفتوح لحد {formatDate(r.expiresAt)}</p>
+          <p className="text-xs text-ink-muted">رقم {r.number} · {ageLabel(r.createdAt)} · مفتوح لحد {formatDate(r.expiresAt)}</p>
         </div>
       </Card>
 
+      {r.direct ? <OrderChat orderId={r.id} version={`${r.status}:${r.myOffer && ["PENDING", "ACCEPTED"].includes(r.myOffer.status) ? r.myOffer.updatedAt.toISOString() : ""}`} /> : null}
       <Card className="flex flex-col gap-3 p-5">
         <h2 className="text-lg font-bold">{r.myOffer?.status === "PENDING" ? "عرضك" : "عندك؟ ابعت عرضك"}</h2>
         {r.myOffer?.status === "ACCEPTED" ? (
-          <Notice tone="success">العميل اختار عرضك واتعمل طلب. تابعه من صفحة الطلبات.</Notice>
+          <Notice tone="success">العميل اختار عرضك واتعمل طلب. <Link className="font-bold underline" href={r.orderId ? `/merchant/orders/${r.orderId}` : "/merchant/orders"}>افتح الطلب وتابع الدفع والتجهيز</Link></Notice>
         ) : !r.live ? (
-          <Notice tone="info">الطلب ده اتقفل{r.myOffer?.status === "DECLINED" ? " والعميل اختار عرض تاني" : ""}.</Notice>
+          <Notice tone="info">الطلب ده اتقفل{!r.direct && r.myOffer?.status === "DECLINED" ? " والعميل اختار عرض تاني" : ""}.</Notice>
         ) : !r.shopReady ? (
           <Notice tone="warning">لازم محلك يكون معتمد واشتراكه شغال علشان تقدّم عروض.</Notice>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">العميل هيشوف سعرك ووقت التجهيز والتوصيل جنب العروض التانية (المحلات التانية مش بتشوف أسعارك). لو اختارك، هيتعمل طلب عادي يدفعه وتأكده من صفحة الطلبات.</p>
+            <p className="text-sm text-ink-muted">{r.direct ? "اتأكد من الأصناف ومنطقة العميل في الشات، وابعت السعر لكل الطلب وتكلفة التوصيل. استنى تأكيد الطلب والدفع قبل التجهيز." : "العميل هيشوف سعرك ووقت التجهيز والتوصيل جنب العروض التانية (المحلات التانية مش بتشوف أسعارك). لو اختارك، هيتعمل طلب عادي يدفعه وتأكده من صفحة الطلبات."}</p>
             <OfferForm requestId={r.id} current={r.myOffer} defaultPrep={r.defaultPrepMinutes} />
           </>
         )}

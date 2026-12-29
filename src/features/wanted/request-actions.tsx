@@ -12,7 +12,7 @@ const idle: AcceptState = {};
 const select = "h-11 w-full rounded-control border border-line bg-surface px-3 text-base";
 
 /** Choose an offer: pick the delivery address, confirm, and go pay the new order like any other. */
-export function AcceptOffer({ offerId, totalLabel, addresses }: { offerId: string; totalLabel: string; addresses: { id: string; label: string | null; line: string }[] }) {
+export function AcceptOffer({ offerId, version, totalLabel, addresses }: { offerId: string; version: string; totalLabel: string; addresses: { id: string; label: string | null; line: string }[] }) {
   const [state, action, pending] = useActionState(acceptOfferAction, idle);
   const [open, setOpen] = useState(false);
 
@@ -22,6 +22,7 @@ export function AcceptOffer({ offerId, totalLabel, addresses }: { offerId: strin
   if (!open) return <Button onClick={() => setOpen(true)} className="w-full"><Icon name="check" className="size-4" /> اختار العرض ده</Button>;
   return (
     <form action={action} className="flex flex-col gap-2 rounded-control bg-canvas p-3">
+      <input type="hidden" name="version" value={version} />
       <input type="hidden" name="offerId" value={offerId} />
       <label className="flex flex-col gap-1 text-sm font-semibold">
         وصّلهولي على
@@ -51,8 +52,8 @@ function SimpleAction({ action, requestId, label, variant, confirm: ask }: { act
   );
 }
 
-export function CloseRequest({ requestId }: { requestId: string }) {
-  return <SimpleAction action={closeWantedAction} requestId={requestId} label="لقيتها خلاص، اقفل الطلب" variant="ghost" confirm="متأكد؟ الطلب هيتشال من قائمة المطلوب والعروض هتتلغي." />;
+export function CloseRequest({ requestId, direct }: { requestId: string; direct?: boolean }) {
+  return <SimpleAction action={closeWantedAction} requestId={requestId} label={direct ? "اقفل الطلب" : "لقيتها خلاص، اقفل الطلب"} variant="ghost" confirm={direct ? "متأكد؟ المحادثة هتبقى للقراءة بس وأي عرض هيتلغي." : "متأكد؟ الطلب هيتشال من قائمة المطلوب والعروض هتتلغي."} />;
 }
 
 export function ReopenRequest({ requestId, label = "رجّعه لقائمة المطلوب" }: { requestId: string; label?: string }) {

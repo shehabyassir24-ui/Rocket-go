@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { setAlerts, whatsappConfigured } from "@/server/notifications/whatsapp";
 import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/states";
@@ -23,9 +26,20 @@ function weekFrom(json: unknown): OpeningHours {
   return parsed.ok ? parsed.value : emptyWeek();
 }
 
-export default async function MerchantProfilePage() {
+async function toggleAlerts(form: FormData) {
+  "use server";
+  const { user } = await requireRole("MERCHANT");
+  const ok = await setAlerts(user, form.get("enabled") === "yes");
+  revalidatePath("/merchant/profile");
+  if (!ok) redirect("/merchant/profile?verify=1");
+  redirect("/merchant/profile");
+}
+
+export default async function MerchantProfilePage({ searchParams }: { searchParams: Promise<{ verify?: string }> }) {
+  const verify = (await searchParams).verify;
   const { user } = await requireRole("MERCHANT");
   const [shop, businessTypes] = await Promise.all([getOwnMerchant(user), listBusinessTypes(true)]);
+  const subscribed = Boolean(shop?.whatsappOptInAt && shop.whatsappOptInPhone === user.phone);
   const canEdit = !shop || canEditOwnProfile(user, shop);
   const defaults: ProfileDefaults = {
     name: shop?.name ?? "",
@@ -50,6 +64,19 @@ export default async function MerchantProfilePage() {
         title="بيانات النشاط وساعات العمل"
         actions={shop ? <Badge tone={MERCHANT_STATUS[shop.status].tone}>{MERCHANT_STATUS[shop.status].label}</Badge> : undefined}
       />
+      {shop && (shop.status === "APPROVED" || subscribed) ? (
+        <Card className="max-w-3xl">
+          <h2 className="font-bold">تنبيهات الطلبات على واتساب</h2>
+          <p className="my-2 text-sm">هيجيلك تنبيه على رقم حسابك <bdi dir="ltr">{user.phone}</bdi> مع لينك تفتح منه الطلب. الرد والتجهيز على روكيت.</p>
+          {!whatsappConfigured() ? <Notice tone="warning">الإرسال لسه مش مفعّل على المنصة. هنحفظ اختيارك للطلبات الجديدة بعد التفعيل.</Notice> : null}
+          {verify && !subscribed ? <Notice tone="warning">راجع رقم حسابك وحالة اعتماد المحل وحاول تاني.</Notice> : null}
+          <form action={toggleAlerts}>
+            <button className="my-2 rounded-control bg-accent px-4 py-3 font-bold text-navy-950" name="enabled" value={subscribed ? "no" : "yes"}>
+              {subscribed ? "إيقاف تنبيهات واتساب" : "ده رقم واتساب بتاعي وأوافق على تنبيهات الطلبات"}
+            </button>
+          </form>
+        </Card>
+      ) : null}
       {!canEdit ? <Notice tone="warning">لا يمكن تعديل البيانات في حالتها الحالية.</Notice> : null}
       {shop ? (
         <Card className="max-w-3xl">

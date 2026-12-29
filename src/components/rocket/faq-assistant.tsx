@@ -58,6 +58,8 @@ export function FaqAssistant() {
 
   // Admins and drivers have their own tools; the assistant is for customers and shops.
   if (!pathname || pathname.startsWith("/admin") || pathname.startsWith("/driver")) return null;
+  // Keep the floating FAQ clear of order entry and the customer/merchant chat.
+  if (/^\/(shops\/[^/]+|(merchant|account)\/(wanted|orders)\/[^/]+)\/?$/.test(pathname)) return null;
   const list = tab === "customer" ? CUSTOMER : MERCHANT;
 
   return (

@@ -147,6 +147,7 @@ model User {
   avatar            UserAvatar?
   reviews           ShopReview[]        @relation("CustomerReviews")
   pushSubscriptions PushSubscription[]
+  directMessages    DirectMessage[]
   orderMessages     OrderMessage[]      @relation("OrderMessageSender")
   suggestions       Suggestion[]        @relation("SuggestionAuthor")
   referredBy        User?               @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
@@ -242,6 +243,10 @@ model Merchant {
   reviews             ShopReview[]
   favoritedBy         FavoriteShop[]
   wantedOffers        WantedOffer[]
+  directRequests      WantedRequest[]
+  whatsappOptInAt     DateTime?
+  whatsappOptInPhone  String?
+  merchantAlerts      MerchantAlert[]
 
   @@index([status])
 }
@@ -275,7 +280,7 @@ model Driver {
   createdAt   DateTime    @default(now())
 
   user       User             @relation(fields: [userId], references: [id])
-  merchant   Merchant?        @relation(fields: [merchantId], references: [id])
+  merchant   Merchant?        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   deliveries DeliveryRecord[]
   location   DriverLocation?
 }
@@ -1220,9 +1225,15 @@ model WantedRequest {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  // NULL is the existing public board. Never set a private destination to NULL when a shop is deleted.
+  targetMerchantId String?
+  targetMerchant   Merchant?       @relation(fields: [targetMerchantId], references: [id], onDelete: Restrict)
+  directKey        String?         @unique
+  messages         DirectMessage[]
   customer User          @relation("WantedAuthor", fields: [customerId], references: [id])
   offers   WantedOffer[]
 
+  @@index([targetMerchantId, createdAt])
   @@index([status, expiresAt, createdAt])
   @@index([customerId, createdAt])
 }
@@ -1244,4 +1255,34 @@ model WantedOffer {
 
   @@unique([requestId, merchantId])
   @@index([merchantId, status])
+}
+
+// Private quote conversation before checkout. The existing order chat takes over after acceptance.
+model DirectMessage {
+  id        String        @id @default(cuid())
+  requestId String
+  senderId  String
+  body      String
+  createdAt DateTime      @default(now())
+  readAt    DateTime?
+  request   WantedRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sender    User          @relation(fields: [senderId], references: [id])
+
+  @@index([requestId, createdAt])
+}
+
+// A durable, deduplicated alert. Never store contact details, message text or API tokens here.
+model MerchantAlert {
+  path       String    @id
+  merchantId String
+  ownerId    String
+  optInAt    DateTime
+  createdAt  DateTime  @default(now())
+  attempts   Int       @default(0)
+  dueAt      DateTime? @default(now())
+  acceptedAt DateTime?
+  lastError  String?
+  merchant   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([dueAt])
 }

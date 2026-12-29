@@ -36,11 +36,12 @@ export default async function MyWantedPage() {
                 <Card className="flex items-center gap-4 p-4 transition hover:shadow-card-hover">
                   <SafeImage src={r.hasImage ? `/api/v1/wanted/${r.id}/image` : null} alt="" className="size-16 shrink-0 rounded-control" fallbackIcon="search" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    {r.targetName ? <Badge tone="info">خاص مع {r.targetName}</Badge> : null}
                     <p className="truncate font-bold">{r.title}{r.quantity > 1 ? ` × ${r.quantity}` : ""}</p>
                     <p className="text-xs text-ink-muted">رقم {r.number} · {ageLabel(r.createdAt)}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1 text-sm">
-                    {r.status === "FULFILLED" ? <Badge tone="success">اتطلب</Badge> : r.status === "CLOSED" ? <Badge>مقفول</Badge> : r.expired ? <Badge tone="warning">خلصت مدته</Badge> : r.offerCount > 0 ? <Badge tone="info">{r.offerCount} عرض</Badge> : <Badge tone="warning">في قائمة المطلوب</Badge>}
+                    {r.status === "FULFILLED" ? <Badge tone="success">اتطلب</Badge> : r.status === "CLOSED" ? <Badge>مقفول</Badge> : r.expired ? <Badge tone="warning">خلصت مدته</Badge> : r.offerCount > 0 ? <Badge tone="info">{r.offerCount} عرض</Badge> : <Badge tone="warning">{r.targetName ? "مستني رد المحل" : "في قائمة المطلوب"}</Badge>}
                     {r.bestTotalCents !== null && r.status === "OPEN" ? <span className="text-xs text-ink-muted">أرخص عرض {formatEgp(r.bestTotalCents)}</span> : null}
                   </div>
                 </Card>

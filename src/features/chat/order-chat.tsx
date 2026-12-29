@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
@@ -15,6 +16,7 @@ interface Thread {
   messages: Message[];
   canSend: boolean;
   otherName: string;
+  version?: string;
 }
 
 const POLL_MS = 5000;
@@ -31,7 +33,9 @@ function time(iso: string) {
  * Chat between the customer and the shop about one sub-order. New messages arrive by polling every 5 seconds while
  * the page is visible (no live socket on this hosting). `title` overrides the header.
  */
-export function OrderChat({ orderId, title, className }: { orderId: string; title?: string; className?: string }) {
+export function OrderChat({ orderId, title, className, version }: { orderId: string; version?: string; title?: string; className?: string }) {
+  const router = useRouter();
+  const kind = version === undefined ? "orders" : "wanted";
   const [thread, setThread] = useState<Thread | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -41,13 +45,15 @@ export function OrderChat({ orderId, title, className }: { orderId: string; titl
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/v1/orders/${encodeURIComponent(orderId)}/messages`, { cache: "no-store" });
+      const res = await fetch(`/api/v1/${kind}/${encodeURIComponent(orderId)}/messages`, { cache: "no-store" });
       if (!res.ok) return;
-      setThread((await res.json()) as Thread);
+      const next = (await res.json()) as Thread;
+      setThread(next);
+      if (next.version && next.version !== version) router.refresh();
     } catch {
       /* offline: try again on the next tick */
     }
-  }, [orderId]);
+  }, [orderId, kind, version, router]);
 
   useEffect(() => {
     void load();
@@ -71,14 +77,19 @@ export function OrderChat({ orderId, title, className }: { orderId: string; titl
     setSending(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/orders/${encodeURIComponent(orderId)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body }) });
+      const res = await fetch(`/api/v1/${kind}/${encodeURIComponent(orderId)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body }) });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
-        setError(ERRORS[data.error?.code ?? ""] ?? "الرسالة متبعتتش. جرّب تاني.");
+        const code = data.error?.code ?? "";
+        if (kind === "wanted" && code === "INVALID_REQUEST") setError("اكتب رسالتك من غير لينكات أو أرقام تليفون.");
+        else if (kind === "wanted" && code === "CLOSED") setError("الطلب اتقفل. تابع من صفحة الطلب.");
+        else setError(ERRORS[code] ?? "الرسالة متبعتتش. جرّب تاني.");
         return;
       }
       setText("");
       await load();
+    } catch {
+      setError("تعذّر الاتصال. راجع المحادثة قبل ما تبعت تاني.");
     } finally {
       setSending(false);
     }

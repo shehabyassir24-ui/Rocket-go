@@ -9,6 +9,7 @@ import {
   acceptWantedOffer,
   closeWanted,
   createWantedRequest,
+  createDirectRequest,
   hideWantedByAdmin,
   reopenWanted,
   submitWantedOffer,
@@ -42,6 +43,20 @@ function refresh() {
 
 // ───────────── customer ─────────────
 
+export async function createDirectAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole("CUSTOMER");
+  let id: string;
+  try {
+    const result = await createDirectRequest(user, text(formData, "shopId"), text(formData, "body"), text(formData, "key"));
+    if (!result.ok) return toState(result, "");
+    id = result.id;
+  } catch (error) {
+    return thrown(error);
+  }
+  refresh();
+  redirect(`/account/wanted/${id}?new=1`);
+}
+
 export type CreateState = FormState & { id?: string };
 
 /** Creates the request; the page then uploads the optional photo to the image endpoint (server actions cap at 1 MB). */
@@ -70,7 +85,7 @@ export async function acceptOfferAction(_prev: AcceptState, formData: FormData):
   const { user } = await requireRole("CUSTOMER");
   let parentOrderId: string;
   try {
-    const result = await acceptWantedOffer(user, { offerId: text(formData, "offerId"), addressId: text(formData, "addressId") });
+    const result = await acceptWantedOffer(user, { offerId: text(formData, "offerId"), version: text(formData, "version"), addressId: text(formData, "addressId") });
     if (!result.ok) return toState(result, "");
     parentOrderId = result.parentOrderId;
   } catch (error) {

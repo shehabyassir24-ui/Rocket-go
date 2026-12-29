@@ -14,7 +14,6 @@ import { ProductRow } from "@/features/public/product-row";
 import type { ShopReviewsView } from "@/features/public/types";
 import { FavoriteButton } from "@/features/growth/favorite-button";
 import { ShareButton } from "@/features/growth/share-tools";
-import { whatsappShareUrl } from "@/features/growth/share-url";
 import { getEnv } from "@/lib/env";
 import { getCurrentSession } from "@/server/auth/session";
 import { isFavoriteShop } from "@/server/favorites/service";
@@ -109,7 +108,6 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
     const s = params.toString();
     return s ? `${base}?${s}` : base;
   };
-  const whatsapp = contact.social.whatsapp;
   const session = await getCurrentSession();
   const isCustomerOrGuest = !session || session.user.role === "CUSTOMER";
   const favorite = session?.user.role === "CUSTOMER" ? await isFavoriteShop(session.user.id, shop.id) : false;
@@ -155,13 +153,10 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
             <div className="flex flex-wrap gap-2">
               {isCustomerOrGuest ? <FavoriteButton merchantId={shop.id} favorite={favorite} className={pill} /> : null}
               <ShareButton title={shop.name} text={shareText} url={shopUrl} className={pill} label="شارك المحل" />
-              <a href={whatsappShareUrl(`${shareText}\n${shopUrl}`)} target="_blank" rel="noopener noreferrer" className={pill}>
-                <Icon name="messageCircle" className="size-4 text-accent" />ابعته على واتساب
-              </a>
+              {isCustomerOrGuest ? <a href="#words" className={pill}><Icon name="messageCircle" className="size-4 text-accent" />اطلب بكلماتك</a> : null}
             </div>
-            {contact.phones.length > 0 || Object.keys(contact.social).length > 0 ? (
+            {contact.phones.length > 0 || SOCIAL.some(([key]) => contact.social[key]) ? (
               <ul className="flex flex-wrap gap-2" aria-label="التواصل مع النشاط">
-                {whatsapp ? <ContactLink href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`} icon="messageCircle" label="ابدأ محادثة مع النشاط" external /> : null}
                 {contact.phones.map((ph) => <ContactLink key={ph} href={`tel:${ph}`} icon="phone" label={ph} ltr />)}
                 {SOCIAL.map(([key, label, icon]) => {
                   const href = contact.social[key];
@@ -207,7 +202,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          <OrderInWords shopName={shop.name} whatsapp={whatsapp} phone={contact.phones[0]} />
+          {isCustomerOrGuest ? <OrderInWords shopName={shop.name} shopId={shop.id} signedIn={Boolean(session)} open={shop.isOpen} /> : null}
           <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 text-sm">
             <p className="font-bold">طريقة الطلب</p>
             {[

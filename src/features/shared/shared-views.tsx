@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -67,6 +68,7 @@ export function NotificationsView({ items }: { items: NotificationItem[] }) {
               {!n.read ? <Badge tone="info">جديد</Badge> : null}
             </div>
             <p className="text-sm text-ink-muted">{n.body}</p>
+            {n.href ? <Link href={n.href} className="w-fit text-sm font-bold text-accent-deep underline">افتح الطلب</Link> : null}
             <p className="num text-xs text-ink-faint">{formatDateTime(n.createdAt)}</p>
           </Card>
         </li>

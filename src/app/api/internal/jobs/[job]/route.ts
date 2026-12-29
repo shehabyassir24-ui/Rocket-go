@@ -1,3 +1,4 @@
+import { dispatchAlerts } from "@/server/notifications/whatsapp";
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { getEnv } from "@/lib/env";
@@ -17,6 +18,7 @@ function authorized(request: NextRequest, secret: string): boolean {
 /** Every periodic job once, in order. One failing job never stops the others; the result names which ones failed. All are idempotent. */
 async function runAllJobs(): Promise<Record<string, unknown>> {
   const steps: Array<[string, () => Promise<unknown>]> = [
+    ["whatsapp", () => dispatchAlerts()],
     ["membership-maintenance", () => runMembershipMaintenance()],
     ["daily-stars", () => runDailyStarCharge()],
     ["plan-reminders", () => runPlanReminders()],
@@ -50,6 +52,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ jo
   if (!secret) return apiError(503, "JOBS_DISABLED");
   if (!authorized(request, secret)) return apiError(401, "UNAUTHENTICATED");
   const { job } = await context.params;
+  if (job === "whatsapp") return apiOk(await dispatchAlerts());
   if (job === "all") return apiOk(await runAllJobs());
   if (job === "daily-stars") return apiOk(await runDailyStarCharge());
   if (job === "monthly-rewards") return apiOk(await runMonthlyRewards());

@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "قائمة المطلوب" };
 export const dynamic = "force-dynamic";
 
 const TABS: { id: BoardFilter; label: string }[] = [
+  { id: "direct", label: "خاص بمحلي" },
   { id: "mine", label: "تناسب محلي" },
   { id: "unanswered", label: "محدش لقاها لسه" },
   { id: "all", label: "كل الطلبات" },
@@ -55,6 +56,7 @@ export default async function MerchantWantedPage({ searchParams }: { searchParam
                   <Card className={`flex h-full gap-3 p-4 transition hover:shadow-card-hover ${waiting ? "border-accent/60" : ""}`}>
                     <SafeImage src={r.hasImage ? `/api/v1/wanted/${r.id}/image` : null} alt="" className="size-20 shrink-0 rounded-control" fallbackIcon="search" />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      {r.direct ? <Badge tone="info">طلب خاص · افتح الشات</Badge> : null}
                       <p className="font-bold leading-6">{r.title}{r.quantity > 1 ? ` × ${r.quantity}` : ""}</p>
                       {r.description ? <p className="line-clamp-2 text-xs leading-5 text-ink-muted">{r.description}</p> : null}
                       <p className="mt-auto text-xs text-ink-muted">{ageLabel(r.createdAt, now)}{r.areaLabel ? ` · ${r.areaLabel}` : ""} · {r.offerCount ? `${r.offerCount} عرض` : "مفيش عروض"}</p>

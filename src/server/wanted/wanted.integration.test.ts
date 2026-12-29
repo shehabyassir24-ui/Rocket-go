@@ -2,8 +2,10 @@
  * «مطلوب» (real PostgreSQL):  DATABASE_URL=... npm run test:integration
  * WARNING: they TRUNCATE tables (including "User"). Use a throwaway database.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
+import { dispatchAlerts, setAlerts } from "@/server/notifications/whatsapp";
+import { getThread, sendMessage } from "@/server/chat/direct";
 import type { Actor } from "@/lib/auth/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -17,6 +19,7 @@ import {
   closeWanted,
   countWantedForShop,
   createWantedRequest,
+  createDirectRequest,
   getMyWanted,
   getWantedForShop,
   hideWantedByAdmin,
@@ -211,5 +214,95 @@ describe("«مطلوب» requests", () => {
     expect(await listPublicWanted()).toHaveLength(0);
     await expect(getMyWanted(w.customer, bad.id)).rejects.toBeInstanceOf(NotFoundError);
     expect(await reopenWanted(w.customer, bad.id).catch((e) => e)).toBeInstanceOf(NotFoundError); // a hidden request stays hidden
+  });
+});
+
+describe("private shop requests", () => {
+  const body = "محتاج فلتر زيت والتوصيل للتفتيش";
+  const key = "unique-direct-key-123";
+  const quote = { priceEgp: "100", deliveryFeeEgp: 10, prepMinutes: 15 };
+
+  it("keeps messages, offers and images between the selected shop and customer, then converts a reviewed quote once", async () => {
+    const w = await world();
+    const other = await user("CUSTOMER");
+    const r = await createDirectRequest(w.customer, w.a.id, body, key);
+    if (!r.ok) throw Error(r.error);
+    expect(await createDirectRequest(w.customer, w.a.id, body, key)).toEqual(r);
+    expect(await db.merchantAlert.count()).toBe(0);
+    expect(await db.notification.findMany()).toMatchObject([{ userId: w.ownerA.id, data: { href: `/merchant/wanted/${r.id}` } }]);
+    expect(await listPublicWanted()).toEqual([]);
+    expect((await listWantedBoard(w.ownerB, "all")).items).toEqual([]);
+    expect((await countWantedForShop(w.b.id, "parts")).open).toBe(0);
+    expect((await listWantedBoard(w.ownerA, "direct")).items).toMatchObject([{ id: r.id, direct: true }]);
+    await expect(getWantedForShop(w.ownerB, r.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(submitWantedOffer(w.ownerB, r.id, quote)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(getMyWanted(other, r.id)).rejects.toBeInstanceOf(NotFoundError);
+    for (const stranger of [other, w.ownerB, admin]) {
+      await expect(getThread(stranger, r.id)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(sendMessage(stranger, r.id, "hello")).rejects.toBeInstanceOf(NotFoundError);
+    }
+    expect((await setWantedImage(w.customer, r.id, PNG)).ok).toBe(true);
+    expect(await readWantedImage(null, r.id)).toBeNull();
+    expect(await readWantedImage(w.ownerB, r.id)).toBeNull();
+    expect(await readWantedImage(w.ownerA, r.id)).not.toBeNull();
+    expect((await getThread(w.ownerA, r.id)).messages).toMatchObject([{ body, mine: false }]);
+    expect(await sendMessage(w.ownerA, r.id, "موجود")).toEqual({ ok: true });
+    expect((await getThread(w.customer, r.id)).messages).toMatchObject([{ read: true }, { body: "موجود" }]);
+    const offer = await submitWantedOffer(w.ownerA, r.id, quote);
+    if (!offer.ok) throw Error(offer.error);
+    const input = { offerId: offer.offerId, addressId: w.address.id };
+    expect(await acceptWantedOffer(w.customer, { ...input, version: "old" })).toMatchObject({ ok: false, error: "OFFER_NOT_AVAILABLE" });
+    const version = (await getMyWanted(w.customer, r.id)).offers[0]!.updatedAt.toISOString();
+    const placed = await acceptWantedOffer(w.customer, { ...input, version });
+    expect(placed.ok).toBe(true);
+    expect(await acceptWantedOffer(w.customer, { ...input, version })).toMatchObject({ ok: true, replayed: true });
+    expect(await db.order.findMany()).toMatchObject([{ merchantId: w.a.id, totalCents: 11000 }]);
+    const shopDetail = await getWantedForShop(w.ownerA, r.id);
+    expect(shopDetail.orderId).toBe((await db.order.findFirstOrThrow()).id);
+    expect(await sendMessage(w.customer, r.id, "تعديل")).toMatchObject({ error: "CLOSED" });
+  });
+
+  it("does not confuse public posts with a shop chat or fall back to broadcasting", async () => {
+    const w = await world();
+    const post = await createWantedRequest(w.customer, { title: body });
+    if (!post.ok) throw Error(post.error);
+    await expect(getThread(w.customer, post.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect((await createDirectRequest(w.customer, "", body, key)).ok).toBe(false);
+    expect((await createDirectRequest(w.customer, "no-shop", body, key)).ok).toBe(false);
+    expect((await listPublicWanted()).length).toBe(1);
+  });
+
+  it("claims once, sends a URL suffix only, retries transient rejection and respects opt-out", async () => {
+    const w = await world();
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 })).mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("WHATSAPP_TOKEN", "test");
+    vi.stubEnv("WHATSAPP_GRAPH_VERSION", "v23.0");
+    vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", "1234");
+    vi.stubEnv("WHATSAPP_TEMPLATE", "rocket_shop_activity");
+    try {
+      await db.user.update({ where: { id: w.ownerA.id }, data: { phone: "+201012345678" } });
+      expect(await setAlerts(w.ownerA, true)).toBe(true);
+      const r = await createDirectRequest(w.customer, w.a.id, body, key);
+      if (!r.ok) throw Error(r.error);
+      await createDirectRequest(w.customer, w.a.id, body, key);
+      await Promise.all([dispatchAlerts(), dispatchAlerts()]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const sent = fetchMock.mock.calls[0]![1].body;
+      expect(sent).not.toContain(body);
+      expect(JSON.parse(sent)).toMatchObject({ to: "201012345678", template: { components: [{ parameters: [{ text: `wanted-${r.id}` }] }] } });
+      expect(await db.merchantAlert.count({ where: { lastError: "HTTP_429", dueAt: { not: null } } })).toBe(1);
+      await db.merchantAlert.updateMany({ data: { dueAt: past } });
+      await dispatchAlerts();
+      expect(await db.merchantAlert.count({ where: { acceptedAt: { not: null } } })).toBe(1);
+      await createDirectRequest(w.customer, w.a.id, body, key + "2");
+      await setAlerts(w.ownerA, false);
+      await dispatchAlerts();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(await db.merchantAlert.count({ where: { lastError: "SKIPPED" } })).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

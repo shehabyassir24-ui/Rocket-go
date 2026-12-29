@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { SiteShell } from "@/components/layout/site-shell";
@@ -27,7 +28,7 @@ function siteJsonLd(base: string) {
 export default async function HomePage() {
   const [types, shops, offers, session] = await Promise.all([loadBusinessTypes(), loadShops(), loadOffers(), getCurrentSession()]);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
+  const base = siteUrl(process.env.APP_URL ?? "");
   return (
     <SiteShell>
       {base ? (

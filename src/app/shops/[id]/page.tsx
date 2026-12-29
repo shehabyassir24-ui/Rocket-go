@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/layout/site-shell";
@@ -111,7 +112,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
   const session = await getCurrentSession();
   const isCustomerOrGuest = !session || session.user.role === "CUSTOMER";
   const favorite = session?.user.role === "CUSTOMER" ? await isFavoriteShop(session.user.id, shop.id) : false;
-  const shopUrl = `${getEnv().APP_URL.replace(/\/$/, "")}/shops/${shop.id}`;
+  const shopUrl = `${siteUrl(getEnv().APP_URL)}/shops/${shop.id}`;
   const shareText = `جرّب تطلب من ${shop.name} على Rocket، والطلب بيوصلك لحد البيت 🚀`;
   const SOCIAL = [["facebook", "فيسبوك", "externalLink"], ["instagram", "إنستجرام", "externalLink"], ["tiktok", "تيك توك", "externalLink"], ["website", "الموقع", "externalLink"]] as const;
 

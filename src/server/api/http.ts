@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodTypeAny, z } from "zod";
@@ -37,7 +38,7 @@ export function checkMutation(request: NextRequest): NextResponse | null {
 /** Origin-only check (used by multipart uploads). */
 export function checkOrigin(request: NextRequest): NextResponse | null {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(getEnv().APP_URL).origin) return apiError(403, "BAD_ORIGIN");
+  if (!origin || origin !== new URL(siteUrl(getEnv().APP_URL)).origin) return apiError(403, "BAD_ORIGIN");
   return null;
 }
 

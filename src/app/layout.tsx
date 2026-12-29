@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   description: "اطلب من مطاعم ومحلات وصيدليات منطقتك في طلب واحد، وتابع طلبك لحظة بلحظة لحد باب بيتك. Rocket: كل اللي تحتاجه.. نوصّلهولك!",
   applicationName: "Rocket",
   // Absolute URLs for link previews (WhatsApp, Facebook, search results) come from the deployed address.
-  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
+  metadataBase: process.env.APP_URL ? new URL(siteUrl(process.env.APP_URL)) : undefined,
   openGraph: { siteName: "Rocket", locale: "ar_EG", type: "website", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: "Rocket" }] },
   appleWebApp: { capable: true, title: "Rocket", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },

@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -16,7 +17,7 @@ const btn = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-
 export default async function InvitePage() {
   const { user } = await requireRole("CUSTOMER");
   const [r, rules] = await Promise.all([referralSummary(user.id), pointsRules()]);
-  const link = `${getEnv().APP_URL.replace(/\/$/, "")}/register?ref=${r.code}`;
+  const link = `${siteUrl(getEnv().APP_URL)}/register?ref=${r.code}`;
   const message = `أنا بطلب من محلات منطقتنا على Rocket والطلب بيوصل لحد البيت 🚀\nسجّل بالكود بتاعي ${r.code} وهناخد إحنا الاتنين ${r.bonus} نقطة هدية مع أول طلب ليك:`;
   const off = r.bonus <= 0;
 

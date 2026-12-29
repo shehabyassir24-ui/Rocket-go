@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/security/csp";
 
@@ -10,7 +11,7 @@ function canonicalRedirect(request: NextRequest): NextResponse | null {
   if (request.nextUrl.pathname.startsWith("/api/internal/")) return null; // scheduled jobs carry a bearer token; never bounce them
   let canonical: URL;
   try {
-    canonical = new URL(process.env.APP_URL);
+    canonical = new URL(siteUrl(process.env.APP_URL));
   } catch {
     return null;
   }

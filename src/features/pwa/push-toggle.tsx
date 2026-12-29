@@ -29,13 +29,23 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   return navigator.serviceWorker.ready;
 }
 
+async function checkDevice(endpoint: string, test: boolean) {
+  const res = await fetch("/api/v1/push", {
+    method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ endpoint, test }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return await res.json() as { registered: boolean; sent: boolean };
+}
+
 async function currentState(): Promise<PushState> {
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!supported) return isIos() && !isStandalone() ? "ios-install" : "unsupported";
   if (Notification.permission === "denied") return "denied";
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = reg ? await reg.pushManager.getSubscription() : null;
-  return sub && Notification.permission === "granted" ? "on" : "off";
+  if (!sub || Notification.permission !== "granted") return "off";
+  return (await checkDevice(sub.endpoint, false)).registered ? "on" : "off";
 }
 
 /** Phone-notification state for this device, plus turning it on/off. */
@@ -45,7 +55,11 @@ export function usePush() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    currentState().then(setState, () => setState("unsupported"));
+    let active = true;
+    currentState().then((value) => { if (active) setState(value); }, () => {
+      if (active) { setState("off"); setError("تعذّر التأكد من تسجيل الجهاز. جرّب التفعيل تاني."); }
+    });
+    return () => { active = false; };
   }, []);
 
   const enable = useCallback(async () => {
@@ -89,7 +103,28 @@ export function usePush() {
     }
   }, []);
 
-  return { state, busy, error, enable, disable };
+  const test = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const sub = await reg?.pushManager.getSubscription();
+      const result = sub ? await checkDevice(sub.endpoint, true) : null;
+      if (!result?.registered) {
+        await sub?.unsubscribe();
+        setState("off");
+        setError("فعّل الإشعارات من جديد على الجهاز ده.");
+      } else {
+        setError(result.sent ? "بعتنا إشعار تجريبي. لو مظهرش راجع إشعارات المتصفح في إعدادات الموبايل." : "تعذّر إرسال التجربة. حاول تاني بعد شوية.");
+      }
+    } catch (err) {
+      setError(err instanceof Error && err.message === "429" ? "جرّب بعد ١٠ دقايق." : "تعذّر اختبار الإشعارات. راجع اتصالك.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { state, busy, error, enable, disable, test };
 }
 
 const HINT: Record<PushState, string> = {
@@ -101,8 +136,8 @@ const HINT: Record<PushState, string> = {
 };
 
 /** Settings row for signed-in people. */
-export function PushSettingRow() {
-  const { state, busy, error, enable, disable } = usePush();
+export function PushSettingRow({ merchant = false }: { merchant?: boolean }) {
+  const { state, busy, error, enable, disable, test } = usePush();
   if (state === null) return null;
   const actionable = state === "on" || state === "off";
   return (
@@ -112,7 +147,14 @@ export function PushSettingRow() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-ink">إشعارات الموبايل</span>
-        <span className="block text-sm text-ink-muted">{error ?? HINT[state]}</span>
+        <span role="status" className="block text-sm text-ink-muted">
+          {error ?? (merchant && actionable ? (state === "on" ? "مفعّلة على الجهاز ده. اضغط على التنبيه لفتح الطلب أو الرسالة." : "اعرف فورًا لما يجيلك طلب أو رسالة من عميل حتى لو الموقع مقفول.") : HINT[state])}
+        </span>
+        {state === "on" ? (
+          <button type="button" className="min-h-11 font-bold text-ink underline underline-offset-4" disabled={busy} onClick={() => void test()}>
+            إرسال إشعار تجريبي
+          </button>
+        ) : null}
       </span>
       {actionable ? (
         <Button size="sm" variant={state === "on" ? "outline" : "primary"} disabled={busy} onClick={() => void (state === "on" ? disable() : enable())}>

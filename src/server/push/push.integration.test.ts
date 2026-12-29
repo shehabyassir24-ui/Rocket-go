@@ -21,7 +21,7 @@ process.env.DATA_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString("base64");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
 const { db } = await import("@/lib/db");
-const { getVapidKeys, pushNotifications, removeSubscription, saveSubscription, targetUrl } = await import("@/server/push/service");
+const { checkDevice, getVapidKeys, pushNotifications, removeSubscription, saveSubscription, targetUrl } = await import("@/server/push/service");
 
 let n = 0;
 async function user(role: "CUSTOMER" | "MERCHANT"): Promise<Actor> {
@@ -61,6 +61,23 @@ describe("push notifications", () => {
     expect(await db.pushSubscription.count({ where: { endpoint: "https://push.example/dead" } })).toBe(0);
 
     expect((await pushNotifications(["k1"])).sent).toBe(0); // already pushed
+  });
+
+  it("checks ownership and tests only the selected merchant phone", async () => {
+    const owner = await user("MERCHANT");
+    const other = await user("MERCHANT");
+    const endpoint = "https://fcm.googleapis.com/fcm/send/mock";
+    await saveSubscription(owner, { endpoint, keys });
+    await saveSubscription(owner, { endpoint: endpoint + "2", keys });
+    expect(await checkDevice(other, endpoint, true)).toEqual({ registered: false, sent: false });
+    expect(await checkDevice(owner, endpoint, false)).toEqual({ registered: true, sent: false });
+    expect(sent).toHaveLength(0);
+    expect((await checkDevice(owner, endpoint, true)).sent).toBe(true);
+    expect(sent.map((s) => s.endpoint)).toEqual([endpoint]);
+    expect(JSON.parse(sent[0]!.payload).url).toBe("/merchant/profile");
+    gone.add(endpoint);
+    expect((await checkDevice(owner, endpoint, true)).registered).toBe(false);
+    expect((await checkDevice(owner, endpoint, false)).registered).toBe(false);
   });
 
   it("a device moves to the account that signed in on it; removing only touches your own device", async () => {

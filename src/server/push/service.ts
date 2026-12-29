@@ -118,3 +118,31 @@ export async function pushNotifications(dedupeKeys: string[]): Promise<{ sent: n
   }
   return { sent };
 }
+
+/** Check this account's registration, optionally sending a real, short-lived test to this device only. */
+export async function checkDevice(actor: Actor, endpoint: string, test: boolean) {
+  const device = await db.pushSubscription.findFirst({ where: { userId: actor.id, endpoint } });
+  if (!device || !test) return { registered: Boolean(device), sent: false };
+  const url = new URL(device.endpoint);
+  if (url.protocol !== "https:" || url.port || url.username || url.password ||
+      !/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|(?:[a-z0-9-]+\.)+notify\.windows\.com)$/.test(url.hostname)) {
+    return { registered: true, sent: false };
+  }
+  const webpush = (await import("web-push")).default;
+  const keys = await getVapidKeys();
+  try {
+    await webpush.sendNotification(
+      { endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+      JSON.stringify({ title: "روكيت • إشعار تجريبي", body: "الإشعارات شغالة على الجهاز ده.", url: actor.role === "MERCHANT" ? "/merchant/profile" : "/settings", tag: "rocket-test" }),
+      { vapidDetails: { subject: getEnv().APP_URL, ...keys }, TTL: 60, urgency: "high", timeout: 6000 },
+    );
+    return { registered: true, sent: true };
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status === 404 || status === 410) {
+      await removeSubscription(actor, endpoint);
+      return { registered: false, sent: false };
+    }
+    return { registered: true, sent: false };
+  }
+}

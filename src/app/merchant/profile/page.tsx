@@ -1,3 +1,4 @@
+import { PushSettingRow } from "@/features/pwa/push-toggle";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { setAlerts, whatsappConfigured } from "@/server/notifications/whatsapp";
@@ -64,7 +65,11 @@ export default async function MerchantProfilePage({ searchParams }: { searchPara
         title="بيانات النشاط وساعات العمل"
         actions={shop ? <Badge tone={MERCHANT_STATUS[shop.status].tone}>{MERCHANT_STATUS[shop.status].label}</Badge> : undefined}
       />
-      {shop && (shop.status === "APPROVED" || subscribed) ? (
+      <Card className="max-w-3xl">
+        <h2 className="font-bold">تنبيهات الطلبات والرسائل</h2>
+        <ul><PushSettingRow merchant /></ul>
+      </Card>
+      {shop && ((shop.status === "APPROVED" && whatsappConfigured()) || subscribed) ? (
         <Card className="max-w-3xl">
           <h2 className="font-bold">تنبيهات الطلبات على واتساب</h2>
           <p className="my-2 text-sm">هيجيلك تنبيه على رقم حسابك <bdi dir="ltr">{user.phone}</bdi> مع لينك تفتح منه الطلب. الرد والتجهيز على روكيت.</p>

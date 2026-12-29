@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { hashPassword } from "@/lib/auth/password";
+import { encryptSecret, parseEncryptionKey } from "@/lib/auth/secret-box";
+import { generateTotpSecret, TOTP_PERIOD_SECONDS, totpAt } from "@/lib/auth/totp";
 import { authenticate } from "@/server/auth/auth-service";
 import { confirmEmailVerification, confirmPasswordResetByEmail, requestPasswordResetByEmail, startEmailVerification } from "@/server/auth/email-account";
 import { setEmailSenderForTests } from "@/server/auth/email-sender";
@@ -126,13 +128,18 @@ describe("password reset by email", () => {
 });
 
 describe("administrator sign-in", () => {
-  it("is email + password only: no authenticator code, and a wrong password is refused", async () => {
+  it("requires the administrator password and a fresh authenticator code, and audits success", async () => {
     const adm = await user({ role: "ADMIN", password: "Admin-long-pass-123" });
-    await db.user.update({ where: { id: adm.u.id }, data: { email: "boss@example.com", emailVerifiedAt: new Date() } });
-    expect((await authenticate({ email: "boss@example.com", password: "wrong" }, "unknown")).ok).toBe(false);
-    expect((await authenticate({ email: "boss@example.com", password: "Admin-long-pass-123" }, "unknown")).ok).toBe(true);
-    expect((await authenticate({ phone: adm.phone, password: "Admin-long-pass-123" }, "unknown")).ok).toBe(true);
-    expect(await db.auditLog.count({ where: { action: "ADMIN_LOGIN", entityId: adm.u.id } })).toBe(2);
+    const secret = generateTotpSecret();
+    const totpSecretEnc = encryptSecret(parseEncryptionKey(process.env.DATA_ENCRYPTION_KEY!), secret);
+    await db.user.update({ where: { id: adm.u.id }, data: { totpSecretEnc } });
+    const login = { phone: adm.phone, password: "Admin-long-pass-123" };
+    expect((await authenticate({ ...login, password: "wrong" }, "unknown")).ok).toBe(false);
+    expect((await authenticate(login, "unknown")).ok).toBe(false);
+    const totp = totpAt(secret, Math.floor(Date.now() / 1000 / TOTP_PERIOD_SECONDS));
+    expect((await authenticate({ ...login, totp }, "unknown")).ok).toBe(true);
+    expect((await authenticate({ ...login, totp }, "unknown")).ok).toBe(false);
+    expect(await db.auditLog.count({ where: { action: "ADMIN_LOGIN", entityId: adm.u.id } })).toBe(1);
   });
 });
 

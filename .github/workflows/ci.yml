@@ -34,12 +34,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - name: Create schema and database-level protections
-        run: |
-          npx prisma db push --skip-generate
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/manual/001_constraints_and_triggers.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/manual/002_phase2_append_only.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/manual/003_phase3_catalog.sql
+      - name: Apply production migrations to the disposable CI database
+        run: npx prisma migrate deploy
       - name: Integration tests (real PostgreSQL)
         run: npm run test:integration
         env:

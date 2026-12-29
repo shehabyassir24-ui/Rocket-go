@@ -6,11 +6,22 @@ import { normalizeEgyptPhone } from "@/lib/auth/phone";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError } from "@/server/errors";
 
-function config() {
+type ProviderConfig = { url: string; headers: Record<string, string>; name: string };
+
+function config(): ProviderConfig | null {
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return null;
-  const { WHATSAPP_TOKEN: token, WHATSAPP_PHONE_NUMBER_ID: id, WHATSAPP_GRAPH_VERSION: version, WHATSAPP_TEMPLATE: name } = process.env;
-  if (!token || !id || !/^\d+$/.test(id) || !version || !/^v\d+\.\d+$/.test(version) || !name || !/^[a-z0-9_]+$/.test(name)) return null;
-  return { token, url: `https://graph.facebook.com/${version}/${id}/messages`, name };
+  const provider = process.env.WHATSAPP_PROVIDER ?? "meta";
+  const { WHATSAPP_PHONE_NUMBER_ID: id, WHATSAPP_TEMPLATE: name } = process.env;
+  if (!id || !/^\d+$/.test(id) || !name || !/^[a-z0-9_]+$/.test(name)) return null;
+  // Keep provider credentials isolated and restrict each credential to its own fixed host.
+  if (provider === "kapso") {
+    const key = process.env.KAPSO_API_KEY?.trim();
+    if (!key) return null;
+    return { url: `https://api.kapso.ai/meta/whatsapp/v24.0/${id}/messages`, headers: { "X-API-Key": key }, name };
+  }
+  const { WHATSAPP_TOKEN: token, WHATSAPP_GRAPH_VERSION: version } = process.env;
+  if (provider !== "meta" || !token || !version || !/^v\d+\.\d+$/.test(version)) return null;
+  return { url: `https://graph.facebook.com/${version}/${id}/messages`, headers: { Authorization: `Bearer ${token}` }, name };
 }
 
 export function whatsappConfigured() {
@@ -71,7 +82,7 @@ export async function dispatchAlerts(path?: string) {
       try {
         const res = await fetch(settings.url, {
           method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
-          headers: { Authorization: `Bearer ${settings.token}`, "Content-Type": "application/json" },
+          headers: { ...settings.headers, "Content-Type": "application/json" },
           body: JSON.stringify({
             messaging_product: "whatsapp", to: phone.slice(1), type: "template",
             template: { name: settings.name, language: { code: "ar" }, components: [

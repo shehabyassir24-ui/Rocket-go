@@ -1288,6 +1288,7 @@ model MerchantAlert {
 }
 
 model LocalConfig {
+  priorityDaily Int @default(2000)
   id       String   @id
   daily    Int      @default(3000)
   trades   String[]
@@ -1364,6 +1365,7 @@ model LocalMedia {
 }
 
 model LocalAd {
+  priority Boolean @default(false)
   id        String    @id @default(cuid())
   author    String
   title     String

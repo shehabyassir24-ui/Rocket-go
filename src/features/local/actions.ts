@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/audit";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { parseCairoLocal } from "@/lib/cairo-time";
 import { normalizeEgyptPhone, toLatinDigits } from "@/lib/auth/phone";
+import { durations } from "./ad-pricing";
 import { config, amount, ensure, LocalError, leadScope, periods } from "./data";
 import sharp from "sharp";
 import type { Prisma } from "@prisma/client";
@@ -194,7 +195,9 @@ export async function adAction(f: FormData) {
     } else {
       const c = await config(),
         days = num("days", 90),
-        cost = amount(c, days);
+        priority = val("placement") === "priority",
+        cost = amount(c, days, priority);
+      ensure(durations.includes(days) && ["", "standard", "priority"].includes(val("placement")));
       ensure(cost === num("cost", 1000000000), "السعر اتغيّر. راجع الإجمالي واحجز من جديد.");
       const start = val("start") ? parseCairoLocal(val("start") + "T00:00") : new Date();
       ensure(start && start.getTime() < Date.now() + 366 * 86400000);
@@ -206,7 +209,7 @@ export async function adAction(f: FormData) {
           ? { title: previous.title, detail: previous.detail, phone: previous.phone, image: previous.image }
           : { title: str("title", 65), detail: str("detail", 300), phone: phone(), image: await save(tx, data!) };
         await tx.localAd.create({
-          data: { ...common, author, days, cost, start: previous?.end && previous.end > start ? previous.end : start },
+          data: { ...common, author, days, priority, cost, start: previous?.end && previous.end > start ? previous.end : start },
         });
       });
     }
@@ -239,6 +242,7 @@ export async function adminAction(f: FormData) {
         const data = {
           trades,
           daily: num("daily", 100000) * 100,
+          priorityDaily: num("priorityDaily", 100000) * 100,
           packages: periods.map((d) => num("days" + d) * 100),
           plans: [1, 2, 3].map((n) => num("plan" + n, 100000, 0) * 100),
         };

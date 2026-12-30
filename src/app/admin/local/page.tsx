@@ -127,6 +127,10 @@ export default async function LocalAdmin({ searchParams }: { searchParams: Param
               سعر اليوم
               <input name="daily" type="number" min="1" required defaultValue={c.daily / 100} />
             </label>
+            <label>
+              تكلفة التمييز الإضافية لكل يوم بالجنيه
+              <input name="priorityDaily" type="number" min="1" max="100000" required defaultValue={c.priorityDaily / 100} />
+            </label>
             {periods.map((d, i) => (
               <label key={d}>
                 إعلان {d} يوم
@@ -164,11 +168,12 @@ export default async function LocalAdmin({ searchParams }: { searchParams: Param
       </section>
       <section id="ads" className="lc-box">
         <h2>الإعلانات • {ads.filter((a) => a.end).reduce((n, a) => n + a.cost, 0) / 100} جنيه حجوزات معتمدة</h2>
+        <p>حجوزات مميزة معتمدة · {ads.filter((a) => a.priority && a.end).length} بإجمالي {ads.reduce((sum, a) => sum + (a.priority && a.end ? a.cost : 0), 0) / 100} جنيه شامل سعر الإعلان.</p>
         {!ads.length && <p>مفيش حجوزات لسه.</p>}
         {[...pending, ...ads.filter((a) => a.status !== "pending")].map((a) => (
           <details key={a.id}>
             <summary>
-              {adState(a)} • {a.title} • {a.cost / 100} ج
+              {a.priority ? "★ مميز" : "عادي"} • {adState(a)} • {a.title} • {a.cost / 100} ج
             </summary>
             <p>
               {a.detail} • <bdi>{a.phone}</bdi> • {a.days} يوم من {formatCairo(a.start)}

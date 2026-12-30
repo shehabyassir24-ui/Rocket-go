@@ -1,3 +1,4 @@
+import { rankedAds } from "@/features/local/ad-pricing";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentSession } from "@/server/auth/session";
@@ -19,16 +20,25 @@ export default async function Ads({ searchParams }: { searchParams: Params }) {
     }),
     getEnabledPaymentMethods(),
   ]);
-  const pricing = <Duration daily={c.daily} packs={c.packages} />;
+  const pricing = <Duration priorityDaily={c.priorityDaily} daily={c.daily} packs={c.packages} />;
   return (
     <Frame title="إعلانات المنطقة" error={p.error}>
       <nav className="lc-nav">
         <Link href="/ads">كل الإعلانات</Link>
         <Link href="/ads?mine=1">إعلاناتي</Link>
-        <Link className="lc-btn" href={s ? "/ads?new=1" : "/login?next=/ads"}>
-          أعلن بـ {c.daily / 100} ج لليوم
+        <Link className="lc-btn" href={s ? "/ads?new=1" : "/login?next=%2Fads%3Fnew%3D1"}>
+          أعلن من {c.daily / 100} ج لليوم
         </Link>
       </nav>
+      {!mine && !p.show && !(p.new && s) && (
+        <Link className="lc-box border-orange-500/50" href={s ? "/ads?new=1" : "/login?next=%2Fads%3Fnew%3D1"}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>★ إعلان مميز على الرئيسية</strong>
+            <b className="rounded-xl bg-orange-400 px-3 py-1 text-black">{(c.daily + c.priorityDaily) / 100} ج لليوم الواحد</b>
+          </div>
+          <p>اعرض نشاطك في المقدمة بالتناوب مع المميزين، وتابع المشاهدات والضغطات من «إعلاناتي».</p>
+        </Link>
+      )}
       {p.new && s ? (
         <form action={adAction} className="lc-box max-w-xl">
           <h2>إعلان جديد</h2>
@@ -55,7 +65,7 @@ export default async function Ads({ searchParams }: { searchParams: Params }) {
         </form>
       ) : mine ? (
         !s ? (
-          <Link className="lc-btn" href="/login?next=/ads">
+          <Link className="lc-btn" href="/login?next=%2Fads%3Fnew%3D1">
             سجّل دخولك
           </Link>
         ) : (
@@ -67,7 +77,7 @@ export default async function Ads({ searchParams }: { searchParams: Params }) {
                   <Media id={a.image} alt={a.title} />
                   <h2>{a.title}</h2>
                   <strong>
-                    {adState(a)} • {a.days} يوم • {a.cost / 100} ج
+                    {a.priority ? "★ مميز" : "عادي"} • {adState(a)} • {a.days} يوم • {a.cost / 100} ج
                   </strong>
                   <p>
                     البداية {formatCairo(a.start)}
@@ -114,7 +124,7 @@ export default async function Ads({ searchParams }: { searchParams: Params }) {
         )
       ) : ads.length ? (
         <div className="lc-grid">
-          {ads.map((a) => (
+          {rankedAds(ads).map((a) => (
             <Tile a={a} key={a.id} />
           ))}
         </div>

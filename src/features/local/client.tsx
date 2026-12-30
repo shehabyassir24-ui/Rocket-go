@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
+import { amount, durations } from "./ad-pricing";
 import Link from "next/link";
 export function Submit({ children, op }: { children: React.ReactNode; op?: string }) {
   const { pending } = useFormStatus();
@@ -14,23 +15,43 @@ export function Submit({ children, op }: { children: React.ReactNode; op?: strin
     </>
   );
 }
-export function Duration({ daily, packs }: { daily: number; packs: number[] }) {
+export function Duration({ daily, priorityDaily, packs }: { daily: number; priorityDaily: number; packs: number[] }) {
   const [days, set] = useState(1);
-  const cost = packs[[3, 7, 15, 30].indexOf(days)] ?? days * daily;
+  const [priority, choose] = useState(false);
+  const prices = { daily, packages: packs, priorityDaily };
+  const cost = amount(prices, days, priority);
   return (
     <>
       <label>
         المدة
         <select name="days" value={days} onChange={(e) => set(+e.target.value)}>
-          {[1, 2, 3, 7, 15, 30].map((n) => (
+          {durations.map((n) => (
             <option key={n} value={n}>
               {n} {n === 1 || n > 10 ? "يوم" : "أيام"}
             </option>
           ))}
         </select>
       </label>
+      <fieldset className="grid min-w-0 gap-2">
+        <legend className="mb-2 font-bold">مكان ظهور الإعلان</legend>
+        {[false, true].map((premium) => (
+          <label key={String(premium)} className={`cursor-pointer rounded-2xl border p-3 motion-safe:transition-colors ${priority === premium ? "border-orange-500 bg-orange-500/10" : "border-line"}`}>
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span><input type="radio" required name="placement" value={premium ? "priority" : "standard"}
+                checked={premium === priority} onChange={() => choose(premium)} />{premium ? "★ مميز" : "عادي"}</span>
+              <b>{amount(prices, days, premium) / 100} ج.م</b>
+            </span>
+            <span className="mt-1 block text-sm text-ink-muted">
+              {premium ? "أولوية في الرئيسية وقائمة الإعلانات بالتناوب مع المميزين، وشارة مميز." : "ظهور في الرئيسية وقائمة الإعلانات بعد الإعلانات المميزة."}
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <input type="hidden" name="cost" value={cost} />
-      <strong aria-live="polite">الإجمالي {cost / 100} ج.م</strong>
+      <div aria-live="polite" className="rounded-xl bg-surface-muted p-3">
+        {priority && <p className="text-sm">الإعلان {amount(prices, days) / 100} ج + التمييز {priorityDaily * days / 100} ج</p>}
+        <strong>إجمالي الحجز {cost / 100} ج.م</strong>
+      </div>
     </>
   );
 }
@@ -56,6 +77,7 @@ export function AdTile({
   phone,
   detail,
   end,
+  priority,
   compact = false,
 }: {
   id: string;
@@ -64,6 +86,7 @@ export function AdTile({
   phone: string;
   detail: string;
   end: number;
+  priority: boolean;
   compact?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -105,7 +128,7 @@ export function AdTile({
           src={"/local/media?id=" + image}
         />
         <div className="mt-3 flex items-center gap-3">
-          <small className="lc-pill">مموّل</small>
+          <span className="lc-pill shrink-0 text-xs">{priority ? "★ مميز · مموّل" : "مموّل"}</span>
           <strong>{title}</strong>
         </div>
       </Link>

@@ -31,7 +31,7 @@ export function Media({ id, alt }: { id: string; alt: string }) {
   );
 }
 export function Tile({ a, compact }: { a: LocalAd; compact?: boolean }) {
-  return <AdTile image={a.image} id={a.id} title={a.title} detail={a.detail} phone={a.phone} end={a.end!.getTime()} compact={compact} />;
+  return <AdTile priority={a.priority} image={a.image} id={a.id} title={a.title} detail={a.detail} phone={a.phone} end={a.end!.getTime()} compact={compact} />;
 }
 export function Id({ id }: { id: string }) {
   return <input name="id" type="hidden" value={id} />;

@@ -5,6 +5,7 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { loadBusinessTypes, loadOffers, loadShops } from "@/features/public/data";
 import { HomeView } from "@/features/public/home-view";
 import { db } from "@/lib/db";
+import { rankedAds } from "@/features/local/ad-pricing";
 import { activeAds } from "@/features/local/data";
 import { getCurrentSession } from "@/server/auth/session";
 
@@ -43,7 +44,7 @@ function siteJsonLd(base: string) {
 export default async function HomePage() {
   const [types, shops, offers, session] = await Promise.all([loadBusinessTypes(), loadShops(), loadOffers(), getCurrentSession()]);
   const [ads, promoted] = await Promise.all([
-    db.localAd.findMany({ where: activeAds(), orderBy: { start: "desc" } }),
+    db.localAd.findMany({ where: activeAds(), orderBy: [{ start: "desc" }, { id: "asc" }] }),
     db.artisan.findMany({ where: { active: true, plan: 3, until: { gt: new Date() } }, select: { name: true, id: true, trade: true } }),
   ]);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -57,7 +58,7 @@ export default async function HomePage() {
       ) : null}
 
       <HomeView
-        ads={ads}
+        ads={rankedAds(ads)}
         promoted={promoted}
         types={types}
         shops={shops}

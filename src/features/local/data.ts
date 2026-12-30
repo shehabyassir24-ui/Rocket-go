@@ -4,6 +4,7 @@ import type { Artisan, LocalAd } from "@prisma/client";
 export const defaults = {
   id: "main",
   daily: 3000,
+  priorityDaily: 2000,
   packages: [7500, 15000, 25000, 40000],
   plans: [7500, 15000, 25000],
   trades:
@@ -12,14 +13,10 @@ export const defaults = {
     ),
 };
 export const tiers = ["مجانية", "أساسية", "مميزة", "احترافية"];
-export const periods = [3, 7, 15, 30];
+export { amount, periods } from "./ad-pricing";
 export async function config() {
   const row = await db.localConfig.findUnique({ where: { id: "main" } });
   return row ? { ...row, packages: row.packages as number[], plans: row.plans as number[] } : defaults;
-}
-export function amount(c: typeof defaults, days: number) {
-  const i = periods.indexOf(days);
-  return i < 0 ? days * c.daily : c.packages[i]!;
 }
 export const media = (id: string) => "/local/media?id=" + encodeURIComponent(id);
 export const activeAds = (now = new Date()) => ({ status: "live", start: { lte: now }, end: { gt: now } });

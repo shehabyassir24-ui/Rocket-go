@@ -72,11 +72,31 @@ export function HomeView({
             </Link>
           ))}
         </nav>
-        <div className="lc-nav justify-around text-sm">
-          <Link href="/services?new=1">اطلب خدمة</Link>
-          <Link href="/account/wanted/new">مطلوب منتج</Link>
-          <Link href="/budget">حسب ميزانيتك</Link>
-        </div>
+        <nav aria-label="طلبات سريعة" className="-mt-3 grid grid-cols-2 gap-2.5 motion-safe:animate-rise-in sm:grid-cols-4 sm:gap-4">
+          <Link
+            href="/account/wanted/new"
+            className="group col-span-2 flex min-h-20 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-navy-950 shadow-card transition hover:bg-accent-hover motion-safe:active:scale-[.98]"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-navy-950 text-accent">
+              <Icon name="search" className="size-6" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-lg font-bold leading-snug">مش لاقي حاجة؟ اطلبها</span>
+              <span className="text-sm leading-snug">اوصفها والمحلات تبعتلك عروض</span>
+            </span>
+            <Icon name="arrowLeft" className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />
+          </Link>
+          {([["/services?new=1", "clipboard", "اطلب خدمة"], ["/budget", "wallet", "حسب ميزانيتك"]] as const).map(([href, icon, label]) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-accent/60 bg-brand-soft px-1.5 py-3 text-sm font-bold text-ink transition hover:border-accent motion-safe:active:scale-[.97] sm:text-base"
+            >
+              <Icon name={icon} className="size-5 text-accent-deep" />
+              {label}
+            </Link>
+          ))}
+        </nav>
         {ads.length > 0 && (
           <Carousel>
             {ads.map((a) => (

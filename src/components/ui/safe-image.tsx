@@ -22,7 +22,7 @@ export function SafeImage({ src, alt, className, fallbackIcon = "image" }: SafeI
     <div className={cn("relative flex items-center justify-center overflow-hidden bg-canvas text-silver-dim", className)}>
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src ?? undefined} alt={alt} loading="lazy" onError={() => setFailedSrc(src ?? null)} className="size-full object-cover" />
+        <img src={src ?? undefined} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src ?? null)} className="size-full object-cover" />
       ) : (
         <span role="img" aria-label={alt} className="flex flex-col items-center gap-1">
           <Icon name={fallbackIcon} className="size-8" />

@@ -41,9 +41,15 @@ export interface ShopPage {
 export async function loadShopPage(merchantId: string, filter: { q?: string; categoryId?: string } = {}): Promise<ShopPage | null> {
   const menu = await getPublicMenu(merchantId, filter);
   if (!menu) return null;
-  const candidates = await loadShops({ q: menu.merchant.name });
-  const summary = candidates.find((s) => s.id === merchantId);
-  const shop: ShopSummary = summary ?? {
+  // Read only this shop, not an arbitrary page of similarly named shops.
+  // Contact and visible reviews can load in parallel once the menu passed the public-visibility gate.
+  const [candidates, contactResult, raw] = await Promise.all([
+    listPublicMerchants({ ids: [merchantId] }),
+    getPublicShopContact(merchantId),
+    listPublicReviews(merchantId),
+  ]);
+  const summary = candidates[0];
+  const shop: ShopSummary = summary ? { ...summary, rating: raw.summary.count ? { average: raw.summary.average, count: raw.summary.count } : null } : {
     id: menu.merchant.id,
     name: menu.merchant.name,
     description: menu.merchant.description,
@@ -52,8 +58,7 @@ export async function loadShopPage(merchantId: string, filter: { q?: string; cat
     hasImage: false,
     isOpen: true,
   };
-  const contact = (await getPublicShopContact(merchantId)) ?? { phones: [], social: {} };
-  const raw = await listPublicReviews(menu.merchant.id);
+  const contact = contactResult ?? { phones: [], social: {} };
   const reviews: ShopReviewsView = { summary: raw.summary, reviews: raw.reviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
   return { shop, products: menu.products, contact, reviews };
 }

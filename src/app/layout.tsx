@@ -1,5 +1,7 @@
 import { siteUrl } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { NavigationMotion } from "@/components/motion/navigation-motion";
 import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import { ScrollReveal } from "@/components/motion/scroll-reveal";
@@ -50,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CartProvider>{children}</CartProvider>
           <FaqAssistant />
         </ToastProvider>
+        <Suspense fallback={null}><NavigationMotion /></Suspense>
         <ScrollReveal />
         <RegisterServiceWorker />
       </body>

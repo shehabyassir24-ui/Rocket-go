@@ -70,7 +70,7 @@ export function FaqAssistant() {
           tabIndex={-1}
           role="dialog"
           aria-label="مساعد Rocket"
-          className="flex max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xl outline-none"
+          className="rk-surface-in flex max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xl outline-none"
         >
           <div className="flex items-center justify-between gap-2 bg-navy-950 px-4 py-3 text-white">
             <p className="font-bold">مساعد Rocket</p>

@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 interface LogoProps {
@@ -7,16 +6,18 @@ interface LogoProps {
   priority?: boolean;
 }
 
-/** Rocket mark (vector). Decorative when next to the wordmark, so alt is empty by default. */
+/** The tiny local vector needs no image optimizer or client-side image runtime.
+ * Fixed dimensions reserve space from the first paint. */
 export function Logo({ size = 96, className, priority = false }: LogoProps) {
   return (
-    <Image
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       src="/brand/rocket-mark.svg"
       alt=""
       width={size}
       height={size}
-      priority={priority}
-      unoptimized
+      fetchPriority={priority ? "high" : "auto"}
+      decoding="async"
       className={cn("rounded-[22%]", className)}
     />
   );

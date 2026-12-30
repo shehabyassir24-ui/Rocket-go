@@ -125,6 +125,7 @@ export function AdTile({
         <img
           alt={title}
           className={compact ? "w-full h-40 rounded-xl object-contain bg-surface-muted" : "w-full max-h-80 rounded-xl object-contain"}
+          loading="lazy" decoding="async"
           src={"/local/media?id=" + image}
         />
         <div className="mt-3 flex items-center gap-3">

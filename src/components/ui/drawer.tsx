@@ -44,7 +44,7 @@ export function Drawer({ open, onClose, title, children, side = "start" }: Drawe
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "m-0 h-dvh max-h-dvh w-80 max-w-[85vw] border-0 bg-surface p-0 text-ink shadow-pop",
+        "rk-drawer m-0 h-dvh max-h-dvh w-80 max-w-[85vw] border-0 bg-surface p-0 text-ink shadow-pop",
         side === "start" ? "ms-0 me-auto rtl:ms-auto rtl:me-0" : "ms-auto me-0 rtl:ms-0 rtl:me-auto",
       )}
     >

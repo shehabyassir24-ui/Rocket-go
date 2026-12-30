@@ -161,14 +161,15 @@ export function DashboardShell({ areaLabel, groups, mobileItems, user, logoutAct
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent-deep" : "text-ink-muted")}
+              className={cn("rk-tab relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent-deep" : "text-ink-muted")}
             >
-              <Icon name={item.icon} className="size-5" />
+              {active ? <span aria-hidden="true" className="rk-tab-line absolute inset-x-5 top-0 h-0.5 rounded-b bg-accent" /> : null}
+              <Icon name={item.icon} className="rk-tab-icon size-5" />
               <span className="max-w-full truncate px-1">{item.label}</span>
             </Link>
           );
         })}
-        <button type="button" onClick={() => setMenuOpen(true)} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-ink-muted">
+        <button type="button" onClick={() => setMenuOpen(true)} className="rk-tab flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-ink-muted">
           <Icon name="menu" className="size-5" />
           المزيد
         </button>

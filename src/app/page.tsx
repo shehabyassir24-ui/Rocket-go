@@ -1,13 +1,14 @@
 import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { SkeletonCards, SkeletonRegion } from "@/components/ui/skeleton";
 import { headers } from "next/headers";
 import { SiteShell } from "@/components/layout/site-shell";
 import { loadBusinessTypes, loadOffers, loadShops } from "@/features/public/data";
-import { HomeView } from "@/features/public/home-view";
+import { HomeView, HomeListings } from "@/features/public/home-view";
 import { db } from "@/lib/db";
 import { rankedAds } from "@/features/local/ad-pricing";
 import { activeAds } from "@/features/local/data";
-import { getCurrentSession } from "@/server/auth/session";
 
 const DESCRIPTION = "تسوّق من المحلات واطلب صنايعي وشوف إعلانات تفتيش كفر سعد والعزب المجاورة.";
 
@@ -42,11 +43,6 @@ function siteJsonLd(base: string) {
 }
 
 export default async function HomePage() {
-  const [types, shops, offers, session] = await Promise.all([loadBusinessTypes(), loadShops(), loadOffers(), getCurrentSession()]);
-  const [ads, promoted] = await Promise.all([
-    db.localAd.findMany({ where: activeAds(), orderBy: [{ start: "desc" }, { id: "asc" }] }),
-    db.artisan.findMany({ where: { active: true, plan: 3, until: { gt: new Date() } }, select: { name: true, id: true, trade: true } }),
-  ]);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const base = siteUrl(process.env.APP_URL ?? "");
   return (
@@ -57,14 +53,22 @@ export default async function HomePage() {
         </script>
       ) : null}
 
-      <HomeView
-        ads={rankedAds(ads)}
-        promoted={promoted}
-        types={types}
-        shops={shops}
-        offers={offers.status === "ready" ? offers.data : []}
-        signedIn={Boolean(session)}
-      />
+      <HomeView>
+        <Suspense fallback={<SkeletonRegion className="space-y-4"><div className="h-6 w-36 rounded bg-canvas" /><SkeletonCards count={3} /></SkeletonRegion>}>
+          <Listings />
+        </Suspense>
+      </HomeView>
     </SiteShell>
   );
+}
+
+/** The shell, headline and actions stream before the catalog needs a DB connection.
+ * Start independent reads together; nothing is cached across users or time boundaries. */
+async function Listings() {
+  const [types, shops, offers, ads, promoted] = await Promise.all([
+    loadBusinessTypes(), loadShops(), loadOffers(),
+    db.localAd.findMany({ where: activeAds(), orderBy: [{ start: "desc" }, { id: "asc" }] }),
+    db.artisan.findMany({ where: { active: true, plan: 3, until: { gt: new Date() } }, select: { name: true, id: true, trade: true } }),
+  ]);
+  return <HomeListings ads={rankedAds(ads)} promoted={promoted} types={types} shops={shops} offers={offers.status === "ready" ? offers.data : []} />;
 }

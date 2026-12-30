@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ScooterArt, SkylineArt } from "@/components/brand/art";
 import { Tile } from "@/features/local/ui";
 import { Carousel } from "@/features/local/client";
@@ -13,31 +14,13 @@ import { categoryStyle } from "./category-style";
 import { ShopCard } from "./shop-card";
 import type { BusinessTypeOption, ShopSummary } from "./types";
 
-export function HomeView({
-  types,
-  shops,
-  offers,
-  ads = [],
-  promoted = [],
-}: {
-  ads?: LocalAd[];
-  promoted?: { id: string; name: string; trade: string }[];
-  types: BusinessTypeOption[];
-  shops: ShopSummary[];
-  offers: PublicOfferView[];
-  signedIn?: boolean;
-}) {
-  const typeLabel = new Map(types.map((t) => [t.code, t.nameAr]));
-  const perType = new Map<string, number>();
-  for (const s of shops) perType.set(s.businessType, (perType.get(s.businessType) ?? 0) + 1);
-  const featured = shops.slice(0, 6);
-  const topOffers = offers.slice(0, 4);
+export function HomeView({ children }: { children: ReactNode }) {
   return (
     <>
       <section className="rocket-hero relative overflow-hidden bg-navy-900 text-white">
         <SkylineArt className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-40" />
         <div className="relative mx-auto flex max-w-page items-center justify-between px-5 py-6 sm:px-8 sm:py-9">
-          <div className="relative z-10">
+          <div className="rk-hero-copy relative z-10">
             <p className="flex items-center gap-1 text-xs text-silver sm:text-base">
               <Icon name="pin" className="size-4 text-accent" />
               تفتيش كفر سعد والعزب المجاورة
@@ -48,7 +31,7 @@ export function HomeView({
               <span className="text-accent">في مكان واحد</span>
             </h1>
           </div>
-          <ScooterArt moving className="w-[38%] max-w-64 motion-safe:animate-float" />
+          <ScooterArt moving className="rk-hero-scooter w-[38%] max-w-64 shrink-0" />
         </div>
       </section>
       <div className="mx-auto flex w-full max-w-page flex-col gap-7 px-4 py-5 sm:px-6">
@@ -63,19 +46,19 @@ export function HomeView({
             <Link
               key={href}
               href={href}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface py-4 text-sm font-bold text-ink shadow-card sm:text-lg"
+              className="rk-home-tile flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface py-4 text-sm font-bold text-ink shadow-card sm:text-lg"
             >
-              <span className="grid size-11 place-items-center rounded-2xl bg-brand-soft text-accent-deep">
+              <span className="rk-tile-icon grid size-11 place-items-center rounded-2xl bg-brand-soft text-accent-deep">
                 <Icon name={icon} className="size-6" />
               </span>
               {label}
             </Link>
           ))}
         </nav>
-        <nav aria-label="طلبات سريعة" className="-mt-3 grid grid-cols-2 gap-2.5 motion-safe:animate-rise-in sm:grid-cols-4 sm:gap-4">
+        <nav aria-label="طلبات سريعة" className="-mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
           <Link
             href="/account/wanted/new"
-            className="group col-span-2 flex min-h-20 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-navy-950 shadow-card transition hover:bg-accent-hover motion-safe:active:scale-[.98]"
+            className="rk-home-tile group col-span-2 flex min-h-20 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-navy-950 shadow-card transition hover:bg-accent-hover motion-safe:active:scale-[.98]"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-navy-950 text-accent">
               <Icon name="search" className="size-6" />
@@ -90,18 +73,51 @@ export function HomeView({
             <Link
               key={href}
               href={href}
-              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-accent/60 bg-brand-soft px-1.5 py-3 text-sm font-bold text-ink transition hover:border-accent motion-safe:active:scale-[.97] sm:text-base"
+              className="rk-home-tile flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-accent/60 bg-brand-soft px-1.5 py-3 text-sm font-bold text-ink transition hover:border-accent motion-safe:active:scale-[.97] sm:text-base"
             >
               <Icon name={icon} className="size-5 text-accent-deep" />
               {label}
             </Link>
           ))}
         </nav>
-        <Link href="/courier" className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface p-3 motion-safe:transition-colors hover:border-accent">
+        <Link href="/courier" className="rk-home-tile flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface p-3 motion-safe:transition-colors hover:border-accent">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-brand-soft text-accent-deep"><Icon name="truck" className="size-6" /></span>
           <span className="min-w-0 flex-1"><b>مشاوير روكيت</b><span className="block text-xs text-ink-muted">توصيل طرد أو مشتريات من مكان لمكان</span></span>
           <Icon name="arrowLeft" className="size-5 shrink-0 text-accent-deep" />
         </Link>
+        {children}
+        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+          <p className="flex items-center gap-2 font-bold"><Icon name="store" className="size-5 text-accent" /> كبّر نشاطك مع روكيت</p>
+          <p className="mt-1 text-sm text-ink-muted">اعرض منتجاتك لأهل المنطقة أو روّج لنشاطك بإعلان مدفوع.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <Link href="/for-merchants" className="rounded-control border border-line bg-surface-muted p-3 font-bold motion-safe:transition-colors hover:border-accent">افتح محلك على روكيت</Link>
+            <Link href="/ads?new=1" className="rounded-control bg-orange-500 p-3 font-bold text-black motion-safe:transition-colors hover:bg-orange-400">احجز إعلان لنشاطك</Link>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export function HomeListings({
+  types,
+  shops,
+  offers,
+  ads = [],
+  promoted = [],
+}: {
+  ads?: LocalAd[];
+  promoted?: { id: string; name: string; trade: string }[];
+  types: BusinessTypeOption[];
+  shops: ShopSummary[];
+  offers: PublicOfferView[];
+}) {
+  const typeLabel = new Map(types.map((t) => [t.code, t.nameAr]));
+  const perType = new Map<string, number>();
+  for (const s of shops) perType.set(s.businessType, (perType.get(s.businessType) ?? 0) + 1);
+  const featured = shops.slice(0, 6);
+  const topOffers = offers.slice(0, 4);
+  return (<>
         {ads.length > 0 && (
           <Carousel>
             {ads.map((a) => (
@@ -135,11 +151,11 @@ export function HomeView({
             <ul className="rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-5 sm:px-0 lg:grid-cols-8">
               {types
                 .filter((t) => perType.has(t.code))
-                .map((t, i) => {
+                .map((t) => {
                   const style = categoryStyle(t.code);
                   const n = perType.get(t.code);
                   return (
-                    <li key={t.code} style={{ animationDelay: `${i * 40}ms` }} className="w-24 shrink-0 animate-rise-in sm:w-auto">
+                    <li key={t.code} className="w-24 shrink-0 sm:w-auto">
                       <Link
                         href={`/explore?type=${encodeURIComponent(t.code)}`}
                         className="group flex h-full flex-col items-center gap-2 rounded-card border border-line bg-surface px-2 py-4 text-center transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card"
@@ -221,15 +237,5 @@ export function HomeView({
           )}
         </section>
 
-        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
-          <p className="flex items-center gap-2 font-bold"><Icon name="store" className="size-5 text-accent" /> كبّر نشاطك مع روكيت</p>
-          <p className="mt-1 text-sm text-ink-muted">اعرض منتجاتك لأهل المنطقة أو روّج لنشاطك بإعلان مدفوع.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <Link href="/for-merchants" className="rounded-control border border-line bg-surface-muted p-3 font-bold motion-safe:transition-colors hover:border-accent">افتح محلك على روكيت</Link>
-            <Link href="/ads?new=1" className="rounded-control bg-orange-500 p-3 font-bold text-black motion-safe:transition-colors hover:bg-orange-400">احجز إعلان لنشاطك</Link>
-          </div>
-        </section>
-      </div>
-    </>
-  );
+  </>);
 }

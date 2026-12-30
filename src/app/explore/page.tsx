@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { SkeletonCards, SkeletonRegion } from "@/components/ui/skeleton";
 import type { Metadata } from "next";
 import { Icon } from "@/components/ui/icon";
 import { categoryStyle } from "@/features/public/category-style";
@@ -13,15 +15,25 @@ export const metadata: Metadata = { title: "استكشف الأنشطة", descri
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const { type } = await searchParams;
-  const types = await loadBusinessTypes();
-  const activeType = types.find((t) => t.code === type)?.code;
-  const shops = await loadShops(activeType ? { businessType: activeType } : {});
-  const labels = new Map(types.map((t) => [t.code, t.nameAr]));
-
   return (
     <SiteShell>
       <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 sm:px-6">
         <PageHeader title="استكشف الأنشطة" description="كل الأنشطة المعتمدة في Rocket. اختر تصنيفاً أو ابحث بالاسم من الأعلى." />
+        <Suspense fallback={<SkeletonRegion><SkeletonCards count={6} /></SkeletonRegion>}>
+          <ExploreResults type={type} />
+        </Suspense>
+      </div>
+    </SiteShell>
+  );
+}
+
+async function ExploreResults({ type }: { type?: string }) {
+  // On the unfiltered page, types and shops are independent reads.
+  const [types, unfiltered] = await Promise.all([loadBusinessTypes(), type ? Promise.resolve(null) : loadShops()]);
+  const activeType = types.find((t) => t.code === type)?.code;
+  const shops = unfiltered ?? await loadShops(activeType ? { businessType: activeType } : {});
+  const labels = new Map(types.map((t) => [t.code, t.nameAr]));
+  return <>
         {!activeType && types.length > 0 ? (
           <nav aria-label="الأقسام">
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -54,7 +66,5 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
         )}
-      </div>
-    </SiteShell>
-  );
+  </>;
 }

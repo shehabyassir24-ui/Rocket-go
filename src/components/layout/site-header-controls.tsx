@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Icon } from "@/components/ui/icon";
+import { signalNavigation } from "@/components/motion/navigation-motion";
 import { useCart } from "@/features/cart/cart-provider";
 import { formatNumber } from "@/lib/format";
 
@@ -31,7 +32,9 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     const term = q.trim();
-    router.push(term ? `/search?q=${encodeURIComponent(term)}` : "/explore");
+    const target = term ? `/search?q=${encodeURIComponent(term)}` : "/explore";
+    signalNavigation(target);
+    router.push(target);
   }
 
   return (
@@ -57,8 +60,8 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
         />
       </form>
 
-      <div className="ms-auto flex items-center gap-1.5 lg:ms-0">
-        <ThemeToggle className="text-ink hover:bg-canvas" />
+      <div className="ms-auto flex items-center gap-0.5 sm:gap-1.5 lg:ms-0">
+        <ThemeToggle className="size-8 text-ink hover:bg-canvas sm:size-10" />
         {hydrated && count > 0 ? (
           <Link href="/cart" aria-label={`السلة، ${formatNumber(count)} عناصر`} className="relative rounded-control p-2 text-ink hover:bg-canvas">
             <Icon name="cart" />
@@ -78,8 +81,8 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
           </Link>
         ) : (
           <>
-            <Link href="/login" className="shrink-0 rounded-full px-3 py-2 text-sm font-bold text-ink hover:bg-canvas">تسجيل دخول</Link>
-            <Link href="/register" className="shrink-0 rounded-full bg-accent px-3 py-2 text-sm font-bold text-navy-950 shadow-gold hover:bg-accent-hover sm:px-4">إنشاء حساب</Link>
+            <Link href="/login" className="shrink-0 rounded-full px-2 py-2 text-xs font-bold text-ink hover:bg-canvas sm:px-3 sm:text-sm">تسجيل دخول</Link>
+            <Link href="/register" className="shrink-0 rounded-full bg-accent px-2.5 py-2 text-xs font-bold text-navy-950 shadow-gold hover:bg-accent-hover sm:px-4 sm:text-sm">إنشاء حساب</Link>
           </>
         )}
       </div>

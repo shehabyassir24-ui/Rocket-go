@@ -121,16 +121,16 @@
 
   /* Smooth, tactile feel: pressed buttons shrink slightly, links and cards ease, pages fade in. */
   html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto; /* immediate route/back scroll restoration */
   }
   button:not(:disabled):active,
   a[role="button"]:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
   button,
   a {
     transition-property: color, background-color, border-color, transform, box-shadow, opacity;
-    transition-duration: 200ms;
+    transition-duration: 140ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   /* Linked cards lift slightly on hover (desktop pointers only, so taps on phones stay still). */
@@ -140,15 +140,13 @@
     }
   }
   main {
-    animation: rise-in 280ms ease-out both;
+    animation: rk-page-in 160ms ease-out;
   }
 
-  /* Theme switch: everything cross-fades together for a moment (class added by the toggle, then removed). */
-  html.theme-switching,
-  html.theme-switching *,
-  html.theme-switching *::before,
-  html.theme-switching *::after {
-    transition: background-color 350ms ease, border-color 350ms ease, color 350ms ease, fill 350ms ease, box-shadow 350ms ease !important;
+  /* Avoid repainting every nested element on a theme toggle. */
+  html.theme-switching body,
+  html.theme-switching header {
+    transition: background-color 140ms ease, color 140ms ease;
   }
 
   /* Latin digits and codes stay left-to-right inside RTL text. */
@@ -192,11 +190,8 @@
       transition-duration: 0.01ms !important;
     }
 
-    /* The slow, decorative home ticker keeps moving; phones in power-saver otherwise freeze it. */
-    .keep-motion {
-      animation-duration: 40s !important;
-      animation-iteration-count: infinite !important;
-    }
+    html { scroll-behavior: auto !important; }
+
   }
 }
 
@@ -291,27 +286,15 @@
   .art-wheel {
     transform-box: fill-box;
     transform-origin: center;
-    animation: spin 0.45s linear infinite reverse;
+    animation: spin 0.4s linear 3 reverse;
   }
   .art-streaks {
-    animation: streaks 0.5s ease-in-out infinite alternate;
+    animation: streaks 0.24s ease-in-out 4 alternate;
   }
 
-  /* Scroll reveal: added by <ScrollReveal /> only to elements still below the fold, so nothing visible ever blinks. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(28px) scale(0.98);
-    filter: blur(4px);
-    transition:
-      opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
-      filter 700ms cubic-bezier(0.22, 1, 0.36, 1);
-    transition-delay: var(--reveal-delay, 0ms);
-  }
-  .reveal.reveal-in {
-    opacity: 1;
-    transform: none;
-    filter: none;
+  /* Non-blocking reveal: cards are fully visible until entering the viewport. */
+  .rk-scroll-enter {
+    animation: rk-card-in 200ms cubic-bezier(.2,.75,.25,1);
   }
 
   /* Primary buttons: a light sweep across on hover. */
@@ -327,7 +310,7 @@
     z-index: -1;
     background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
     transform: translateX(-120%);
-    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 310ms cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
   }
   .btn-shine:hover::after {
@@ -337,7 +320,7 @@
   /* Hero: words rise one after another, the swoosh draws itself, the scooter floats. */
   .hero-word {
     display: inline-block;
-    animation: intro-text 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: rk-card-in 230ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .draw-in path {
     stroke-dasharray: 400;
@@ -414,11 +397,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
   .draw-in path {
     stroke-dashoffset: 0;
   }
@@ -464,11 +442,71 @@
  .lc form.lc-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:end}
  .lc-search input{grid-column:1/-1}
  @media(prefers-reduced-motion:no-preference){
- .lc-box,.lc-home a,.lc details[open]>:not(summary),.lc-nav{animation:local-enter .38s cubic-bezier(.2,.75,.2,1) backwards}
- .lc-home a:nth-child(2){animation-delay:.065s}.lc-home a:nth-child(3){animation-delay:.13s}
- .lc-home a,.lc-nav a,.lc-btn,.lc-grid a,.lc summary{transition:transform .2s,box-shadow .2s}
- .lc-home a:hover,.lc-grid a:hover,.lc-btn:hover{transform:translateY(-3px);box-shadow:0 8px 20px #ef772620}
- .lc-home a:active,.lc-nav a:active,.lc-btn:active,.lc summary:active{transform:scale(.96)}
- @keyframes local-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .lc details[open]>:not(summary){animation:rk-card-in 180ms cubic-bezier(.2,.75,.25,1)}
+  .lc-home a,.lc-nav a,.lc-btn,.lc-grid a,.lc summary{transition:transform .14s,color .14s,background-color .14s,border-color .14s}
+  .lc-home a:active,.lc-nav a:active,.lc-btn:active,.lc summary:active{transform:scale(.98)}
  }
+ @media(hover:hover) and (pointer:fine){
+  .lc-home a:hover,.lc-grid a:hover,.lc-btn:hover{transform:translateY(-2px);border-color:rgb(var(--accent-deep))}
+ }
+}
+
+/* Rocket Motion — no JS animation engine, nothing blocks input or first paint. */
+@keyframes rk-page-in { from { opacity:.94 } to { opacity:1 } }
+@keyframes rk-card-in {
+  from { opacity:.86; transform:translateY(7px) }
+  to { opacity:1; transform:translateY(0) }
+}
+@keyframes rk-scooter-in {
+  from { opacity:.86; transform:translateX(18px) scale(.97) }
+  to { opacity:1; transform:none }
+}
+@keyframes rk-tab-in {
+  from { transform:scale(.88) translateY(2px) }
+  65% { transform:scale(1.12) translateY(-1px) }
+  to { transform:scale(1.07) }
+}
+@keyframes rk-tab-indicator { from { transform:scaleX(.35); opacity:.65 } to { transform:scaleX(1); opacity:1 } }
+@keyframes rk-progress {
+  from { transform:translateX(140%) }
+  to { transform:translateX(-320%) }
+}
+@keyframes rk-progress-out { from { opacity:1 } to { opacity:0 } }
+.rk-route-progress {
+  position:fixed; inset-inline:0; top:0; height:3px; z-index:70;
+  overflow:hidden; pointer-events:none; visibility:hidden;
+}
+.rk-route-progress[data-phase="loading"], .rk-route-progress[data-phase="done"] { visibility:visible }
+.rk-route-progress span { display:block; width:100%; height:100%; background:#FF7A1A }
+.rk-route-progress[data-phase="loading"] span {
+  width:42%;
+  background:linear-gradient(90deg,transparent,#ff9b56 25%,#FF7A1A 75%,transparent);
+  animation:rk-progress 760ms linear infinite;
+}
+.rk-route-progress[data-phase="done"] { animation:rk-progress-out 160ms ease-out forwards }
+.rk-tab { -webkit-tap-highlight-color:transparent; transition:color 140ms ease,background-color 140ms ease,transform 120ms ease; }
+.rk-tab:active { transform:scale(.96) }
+.rk-tab[aria-current="page"] .rk-tab-icon { transform:scale(1.07); animation:rk-tab-in 210ms cubic-bezier(.2,.75,.25,1) }
+.rk-tab[aria-current="page"] .rk-tab-line { animation:rk-tab-indicator 150ms ease-out }
+.rk-home-tile { transition:transform 140ms cubic-bezier(.2,.75,.25,1),border-color 140ms ease,background-color 140ms ease; }
+.rk-home-tile:active { transform:scale(.975) }
+@media(hover:hover) and (pointer:fine){
+  .rk-home-tile:hover { transform:translateY(-2px);border-color:rgb(var(--accent-deep)); }
+  .rk-home-tile:hover .rk-tile-icon { transform:scale(1.07) }
+}
+.rk-tile-icon { transition:transform 150ms cubic-bezier(.2,.75,.25,1) }
+.rk-hero-copy { animation:rk-card-in 220ms cubic-bezier(.2,.75,.25,1) }
+.rk-hero-scooter { animation:rk-scooter-in 360ms cubic-bezier(.16,.85,.25,1) }
+.rk-surface-in { animation:rk-card-in 180ms cubic-bezier(.2,.75,.25,1) }
+/* Opaque bars on phones avoid expensive backdrop-filter while scrolling. */
+@media(max-width:1023px){ .rk-store-header,.rk-store-tabs{background:rgb(var(--surface));backdrop-filter:none} }
+@media(prefers-reduced-motion:reduce){
+  .rk-route-progress[data-phase="loading"] span{width:100%;animation:none;background:#FF7A1A}
+  .rk-route-progress[data-phase="done"]{visibility:hidden}
+  .rk-tab:active,.rk-home-tile:active,.rk-tab[aria-current="page"] .rk-tab-icon{transform:none}
+  .rk-scroll-enter,.rk-hero-copy,.rk-hero-scooter,.rk-surface-in,.rk-tab[aria-current="page"] .rk-tab-icon,.rk-tab-line{animation:none}
+  .art-wheel,.art-streaks{animation:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .rk-drawer[open]{animation:rk-card-in 180ms cubic-bezier(.2,.75,.25,1)}
 }

@@ -97,6 +97,11 @@ export function HomeView({
             </Link>
           ))}
         </nav>
+        <Link href="/courier" className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface p-3 motion-safe:transition-colors hover:border-accent">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-brand-soft text-accent-deep"><Icon name="truck" className="size-6" /></span>
+          <span className="min-w-0 flex-1"><b>مشاوير روكيت</b><span className="block text-xs text-ink-muted">توصيل طرد أو مشتريات من مكان لمكان</span></span>
+          <Icon name="arrowLeft" className="size-5 shrink-0 text-accent-deep" />
+        </Link>
         {ads.length > 0 && (
           <Carousel>
             {ads.map((a) => (
@@ -216,9 +221,14 @@ export function HomeView({
           )}
         </section>
 
-        <Link href="/ads?new=1" className="lc-box font-bold">
-          عندك نشاط؟ أعلن على روكيت ←
-        </Link>
+        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+          <p className="flex items-center gap-2 font-bold"><Icon name="store" className="size-5 text-accent" /> كبّر نشاطك مع روكيت</p>
+          <p className="mt-1 text-sm text-ink-muted">اعرض منتجاتك لأهل المنطقة أو روّج لنشاطك بإعلان مدفوع.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <Link href="/for-merchants" className="rounded-control border border-line bg-surface-muted p-3 font-bold motion-safe:transition-colors hover:border-accent">افتح محلك على روكيت</Link>
+            <Link href="/ads?new=1" className="rounded-control bg-orange-500 p-3 font-bold text-black motion-safe:transition-colors hover:bg-orange-400">احجز إعلان لنشاطك</Link>
+          </div>
+        </section>
       </div>
     </>
   );

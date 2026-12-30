@@ -6,7 +6,8 @@ import type { FormState } from "@/lib/form-state";
 import { fileComplaint } from "@/server/complaints/service";
 import { COMPLAINT_REPLY_HOURS } from "@/lib/complaint-categories";
 import { submitReview } from "@/server/reviews/service";
-import { createAddress, deleteAddress } from "@/server/addresses/service";
+import { parsePoint } from "@/lib/geo-point";
+import { createAddress, deleteAddress, updateAddress } from "@/server/addresses/service";
 import { requireRole } from "@/server/auth/guards";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { placeOrder } from "@/server/orders/checkout";
@@ -38,7 +39,9 @@ function failure(error: unknown): FormState {
 export async function addAddressAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole("CUSTOMER");
   try {
-    const result = await createAddress(user, { label: text(formData, "label") || null, line: text(formData, "line"), landmark: text(formData, "landmark") || null, notes: text(formData, "notes") || null, zoneId: text(formData, "zoneId") });
+    const geo = parsePoint(text(formData, "lat"), text(formData, "lng"));
+    if (!geo.ok) return { error: "راجع الإحداثيات." };
+    const result = await createAddress(user, { lat: geo.point?.lat ?? null, lng: geo.point?.lng ?? null, label: text(formData, "label") || null, line: text(formData, "line"), landmark: text(formData, "landmark") || null, notes: text(formData, "notes") || null, zoneId: text(formData, "zoneId") });
     if (!result.ok) return { error: ADDRESS_MESSAGES[result.error] ?? GENERIC_ERROR };
     revalidatePath("/account/addresses");
     revalidatePath("/checkout");
@@ -46,6 +49,19 @@ export async function addAddressAction(_prev: FormState, formData: FormData): Pr
   } catch (error) {
     return failure(error);
   }
+}
+
+export async function updateAddressLocationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole("CUSTOMER");
+  const geo = parsePoint(text(formData, "lat"), text(formData, "lng"));
+  if (!geo.ok) return { error: "راجع الإحداثيات." };
+  try {
+    const result = await updateAddress(user, text(formData, "addressId"), { lat: geo.point?.lat ?? null, lng: geo.point?.lng ?? null });
+    if (!result.ok) return { error: ADDRESS_MESSAGES[result.error] ?? GENERIC_ERROR };
+    revalidatePath("/account/addresses");
+    revalidatePath("/checkout");
+    return { message: "تم تحديث مكان التسليم." };
+  } catch (error) { return failure(error); }
 }
 
 export async function deleteAddressAction(formData: FormData): Promise<void> {

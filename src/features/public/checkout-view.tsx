@@ -21,6 +21,7 @@ export interface CheckoutAddress {
   label: string;
   line: string;
   zoneName?: string | undefined;
+  hasLocation?: boolean;
   /** Delivery fee per shop for this address today; null when the zone is closed. */
   feeCents: number | null;
 }
@@ -111,6 +112,10 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
               <Select label="اختر العنوان" name="addressId" value={addressId} onChange={(e) => setAddressId(e.target.value)}>
                 {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}{a.zoneName ? ` — ${a.zoneName}` : ""} — {a.line}</option>)}
               </Select>
+              {chosenAddress && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                <span>{chosenAddress.hasLocation ? "✓ موقع التسليم محفوظ" : "ضيف موقعك بالـ GPS لتسهيل وصول المندوب"}</span>
+                <Link className="font-semibold text-accent-deep underline" href="/account/addresses">إدارة العناوين</Link>
+              </div>}
               {chosenAddress && chosenAddress.feeCents === null ? <Notice tone="danger">منطقة هذا العنوان غير متاحة للتوصيل الآن. اختر عنواناً آخر.</Notice> : <p className="text-xs text-ink-muted">رسم التوصيل لكل نشاط حسب المنطقة.</p>}
             </>
           )}

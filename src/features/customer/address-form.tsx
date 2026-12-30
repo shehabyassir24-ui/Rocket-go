@@ -8,7 +8,8 @@ import { Notice } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/form-state";
 import { formatEgp } from "@/lib/money";
-import { addAddressAction } from "./actions";
+import { LocationPicker } from "@/features/shared/location-picker";
+import { addAddressAction, updateAddressLocationAction } from "./actions";
 
 export interface ZoneOption {
   id: string;
@@ -32,10 +33,24 @@ export function AddressForm({ zones }: { zones: ZoneOption[] }) {
         <Select label="المنطقة" name="zoneId" required defaultValue={zones[0]?.id}>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name} — رسوم التوصيل {formatEgp(z.feeCents)}</option>)}
         </Select>
+        <LocationPicker />
         {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
         {state.message ? <Notice tone="success">{state.message}</Notice> : null}
         <Button type="submit" loading={pending} className="w-fit">حفظ العنوان</Button>
       </form>
     </Card>
   );
+}
+
+export function AddressLocationForm({ id, lat, lng }: { id: string; lat: number | null; lng: number | null }) {
+  const [state, action, pending] = useActionState(updateAddressLocationAction, idle);
+  return <details className="mt-2"><summary className="cursor-pointer text-sm font-semibold text-accent-deep">تعديل موقع التسليم</summary>
+    <form action={action} className="mt-2 space-y-3">
+      <input type="hidden" name="addressId" value={id} />
+      <LocationPicker key={`${lat},${lng}`} initialLat={lat == null ? "" : String(lat)} initialLng={lng == null ? "" : String(lng)} />
+      {state.error && <Notice tone="danger">{state.error}</Notice>}
+      {state.message && <Notice tone="success">{state.message}</Notice>}
+      <Button type="submit" loading={pending}>حفظ الموقع</Button>
+    </form>
+  </details>;
 }

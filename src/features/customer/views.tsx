@@ -14,7 +14,7 @@ import type { Loaded } from "@/features/shared/loaded";
 import type { AddressItem, CurrentPackage, MainOrderView, NotificationItem, RewardsOverview, StarsOverview } from "@/features/shared/types";
 import { formatNumber } from "@/lib/format";
 import { deleteAddressAction } from "./actions";
-import { AddressForm, type ZoneOption } from "./address-form";
+import { AddressLocationForm, AddressForm, type ZoneOption } from "./address-form";
 
 const ACTIVE_STATES = new Set(["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "APPROVED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "CANCELLATION_REQUESTED"]);
 
@@ -151,6 +151,8 @@ export function AddressesView({ items, zones = [] }: { items: AddressItem[]; zon
                 <p className="flex items-center gap-2 font-bold"><Icon name="pin" className="size-4 text-ink-muted" />{a.label}</p>
                 <p className="text-sm text-ink-muted">{a.line}</p>
                 {a.zoneName ? <Badge className="w-fit">{a.zoneName}</Badge> : null}
+                <p className="text-xs text-ink-muted">{a.lat != null && a.lng != null ? "موقع التسليم محفوظ" : "حدد مكانك بالـ GPS عشان التوصيل أسهل"}</p>
+                <AddressLocationForm id={a.id} lat={a.lat} lng={a.lng} />
                 <form action={deleteAddressAction} className="mt-1">
                   <input type="hidden" name="addressId" value={a.id} />
                   <button type="submit" className="text-sm font-semibold text-danger-ink underline">حذف</button>

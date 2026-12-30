@@ -205,6 +205,11 @@ describe("live tracking", () => {
     expect(seen.shop).toMatchObject({ lat: 29.97, lng: 31.26, name: "مطعم أ" });
     expect(seen.destination).toEqual({ lat: 29.96, lng: 31.25 });
     expect((await getTracking(ownerA, a)).driver).not.toBeNull();
+    const driverRow = await db.driver.findUniqueOrThrow({ where: { userId: driver.id } });
+    await db.driverLocation.update({ where: { driverId: driverRow.id }, data: { updatedAt: new Date(Date.now() - 120_000) } });
+    expect((await getTracking(customer, a)).driver).toBeNull();
+    expect((await shareLocation(driver, { lat: 29.98, lng: 31.27 })).ok).toBe(true);
+    expect((await getTracking(customer, a)).driver).not.toBeNull();
     await expect(getTracking(stranger, a)).rejects.toBeInstanceOf(NotFoundError);
     await expect(getTracking(ownerB, a)).rejects.toBeInstanceOf(NotFoundError);
 

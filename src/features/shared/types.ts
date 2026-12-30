@@ -78,6 +78,8 @@ export interface NotificationItem {
 }
 
 export interface AddressItem {
+  lat: number | null;
+  lng: number | null;
   id: string;
   label: string;
   line: string;

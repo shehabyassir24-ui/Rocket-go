@@ -30,6 +30,7 @@ type CleanData = { label?: string | null; line?: string; landmark?: string | nul
 
 function clean(input: Partial<AddressInput>): { ok: true; data: CleanData } | { ok: false } {
   const data: CleanData = {};
+  if ((input.lat === undefined) !== (input.lng === undefined) || (input.lat === null) !== (input.lng === null)) return { ok: false };
   for (const [k, max] of [["landmark", 100], ["notes", 200]] as const) {
     const v = input[k];
     if (v === undefined) continue;

@@ -1,0 +1,48 @@
+import { expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { createTrip, respondTrip, manageTrip } from "./service";
+import type { Actor } from "@/lib/auth/permissions";
+
+it("takes a standalone delivery from request to agreed quote to manual collection exactly once", async () => {
+  const suffix = Math.random().toString(36).slice(2,10);
+  const mk = async (role: "CUSTOMER" | "ADMIN" | "MERCHANT", name: string) => {
+    const row = await db.user.create({ data: { phone: "test-courier-" + suffix + "-" + name, name, role, status: "ACTIVE", passwordHash: "test", isSuperAdmin: role === "ADMIN" } });
+    return { id: row.id, role, isSuperAdmin: role === "ADMIN", permissions: [] } satisfies Actor;
+  };
+  const customer = await mk("CUSTOMER", "Customer");
+  const other = await mk("MERCHANT", "Other");
+  const admin = await mk("ADMIN", "Admin");
+  const input = { pickup: "عنوان الاستلام", dropoff: "عنوان التسليم", detail: "مظروف", pickupLat: "31.4", pickupLng: "31.6", dropoffLat: "31.5", dropoffLng: "31.7" };
+  expect(await createTrip(customer, { ...input, pickupLng: "" })).toMatchObject({ ok: false });
+  expect(await createTrip(admin, input)).toMatchObject({ ok: false });
+  const created = await createTrip(customer, input);
+  if (!created.ok) throw Error("request failed");
+  const id = created.id;
+  expect(await db.courierTrip.findUnique({ where: { id } })).toMatchObject({ status: "REQUESTED", pickupLat: 31.4, dropoffLng: 31.7, priceCents: null });
+  expect(await db.notification.count({ where: { userId: admin.id, dedupeKey: { startsWith: "courier-admin:" + id } } })).toBe(1);
+  expect(await manageTrip(other, id, { action: "quote", price: 2000, rider: 1500 })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "quote", price: 500, rider: 450 })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "quote", price: 2000, rider: 2500 })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "quote", price: 2000, rider: 1500 })).toMatchObject({ ok: true });
+  expect(await manageTrip(admin, id, { action: "quote", price: 3000, rider: 1500 })).toMatchObject({ ok: false });
+  expect(await respondTrip(other, id, "accept", 2000)).toMatchObject({ ok: false });
+  expect(await respondTrip(customer, id, "accept", 9999)).toMatchObject({ ok: false });
+  expect(await respondTrip(customer, id, "accept", 2000)).toMatchObject({ ok: true });
+  expect(await respondTrip(customer, id, "accept", 2000)).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "deliver", confirmed: true })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "assign", driver: "Rider" })).toMatchObject({ ok: true });
+  expect(await manageTrip(admin, id, { action: "pickup" })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "pickup", confirmed: true })).toMatchObject({ ok: true });
+  expect(await manageTrip(admin, id, { action: "cancel", confirmed: true })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "deliver" })).toMatchObject({ ok: false });
+  expect(await manageTrip(admin, id, { action: "deliver", confirmed: true })).toMatchObject({ ok: true });
+  expect(await manageTrip(admin, id, { action: "deliver", confirmed: true })).toMatchObject({ ok: false });
+  const row = await db.courierTrip.findUniqueOrThrow({ where: { id } });
+  expect(row).toMatchObject({ status: "DELIVERED", priceCents: 2000, riderCents: 1500, driverLabel: "Rider" });
+  expect(row.collectedAt).not.toBeNull();
+  expect(await db.notification.count({ where: { userId: customer.id, dedupeKey: { startsWith: "courier:" + id } } })).toBe(4);
+  const open = await createTrip(other, input);
+  if (!open.ok) throw Error("merchant request failed");
+  expect(await respondTrip(other, open.id, "cancel")).toMatchObject({ ok: true });
+  expect(await manageTrip(admin, open.id, { action: "quote", price: 2000, rider: 1500 })).toMatchObject({ ok: false });
+}, 30000);

@@ -1,4 +1,5 @@
 import "server-only";
+import { LIVE_LOCATION_MAX_AGE_MS } from "@/lib/geo-point";
 import { db } from "@/lib/db";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -13,7 +14,7 @@ import { etaForOrders } from "@/server/tracking/eta";
 
 const CARRYING = ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"] as const;
 /** A position older than this is treated as unknown (phone off, no signal). */
-const FRESH_MS = 10 * 60_000;
+const FRESH_MS = LIVE_LOCATION_MAX_AGE_MS;
 
 export type ShareResult = { ok: true; sharing: boolean } | { ok: false; error: "INVALID_REQUEST" };
 
@@ -35,8 +36,8 @@ export async function shareLocation(actor: Actor, input: { lat: number; lng: num
 
 /** Does this driver currently carry an order (so their phone should share its position)? */
 export async function driverIsCarrying(userId: string): Promise<boolean> {
-  const driver = await db.driver.findUnique({ where: { userId }, select: { id: true } });
-  if (!driver) return false;
+  const driver = await db.driver.findUnique({ where: { userId }, select: { id: true, isActive: true } });
+  if (!driver?.isActive) return false;
   return (await db.deliveryRecord.count({ where: { driverId: driver.id, order: { deliveryStatus: { in: [...CARRYING] } } } })) > 0;
 }
 
@@ -66,7 +67,7 @@ export async function getTracking(actor: Actor, orderId: string): Promise<Tracki
       deliveryStatus: true,
       addressSnap: true,
       merchant: { select: { ownerId: true, name: true, lat: true, lng: true } },
-      delivery: { select: { driver: { select: { user: { select: { name: true } }, location: true } } } },
+      delivery: { select: { assignedAt: true, driver: { select: { user: { select: { name: true } }, location: true } } } },
     },
   });
   if (!order) throw new NotFoundError();
@@ -77,7 +78,7 @@ export async function getTracking(actor: Actor, orderId: string): Promise<Tracki
   const snap = (order.addressSnap ?? null) as { lat?: number | null; lng?: number | null } | null;
   const accepted = !["AWAITING_PAYMENT", "AWAITING_MERCHANT_APPROVAL", "REJECTED"].includes(order.orderStatus);
   const loc = order.delivery?.driver?.location;
-  const live = (CARRYING as readonly string[]).includes(order.deliveryStatus) && loc && Date.now() - loc.updatedAt.getTime() < FRESH_MS;
+  const live = (CARRYING as readonly string[]).includes(order.deliveryStatus) && loc && (!order.delivery?.assignedAt || loc.updatedAt >= order.delivery.assignedAt) && Date.now() - loc.updatedAt.getTime() < FRESH_MS;
   return {
     deliveryStatus: order.deliveryStatus,
     driver: live && loc ? { lat: loc.lat, lng: loc.lng, accuracyM: loc.accuracyM, updatedAt: loc.updatedAt.toISOString(), name: order.delivery!.driver!.user.name } : null,

@@ -112,6 +112,7 @@ enum StarReason {
 // ───────────── Users, auth, permissions ─────────────
 
 model User {
+  courierTrips CourierTrip[]
   id                String     @id @default(cuid())
   phone             String     @unique
   phoneVerifiedAt   DateTime?
@@ -1386,4 +1387,38 @@ model LocalAd {
 
   @@index([author, createdAt])
   @@index([status, end])
+}
+
+enum CourierStatus {
+  REQUESTED
+  QUOTED
+  ACCEPTED
+  ASSIGNED
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+model CourierTrip {
+  id          String        @id @default(cuid())
+  number      Int           @unique @default(autoincrement())
+  userId      String
+  requester   User          @relation(fields: [userId], references: [id])
+  pickup      String
+  dropoff     String
+  pickupLat   Float?
+  pickupLng   Float?
+  dropoffLat  Float?
+  dropoffLng  Float?
+  detail      String
+  status      CourierStatus @default(REQUESTED)
+  priceCents  Int?
+  riderCents  Int?
+  driverLabel String?
+  collectedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

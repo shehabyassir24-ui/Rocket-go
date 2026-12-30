@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
+import { LocationPicker } from "@/features/shared/location-picker";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,10 +56,7 @@ export function ProfileForm({ defaults, businessTypes, canEdit }: { defaults: Pr
         />
         <Field label="رقم التواصل (اختياري)" name="phone" type="tel" inputMode="tel" dir="ltr" defaultValue={defaults.phone} error={errors.phone} />
         <Field label="العنوان (اختياري)" name="address" defaultValue={defaults.address} error={errors.address} />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="خط العرض (اختياري)" name="lat" inputMode="decimal" dir="ltr" defaultValue={defaults.lat} error={errors.location} />
-          <Field label="خط الطول (اختياري)" name="lng" inputMode="decimal" dir="ltr" defaultValue={defaults.lng} />
-        </div>
+        <LocationPicker label="موقع المحل" initialLat={defaults.lat} initialLng={defaults.lng} error={errors.location} />
 
         <fieldset className="flex flex-col gap-3 rounded-control border border-brand/40 bg-brand-soft/30 p-4">
           <legend className="px-1 text-sm font-semibold">أرقام استلام فلوس الطلبات</legend>

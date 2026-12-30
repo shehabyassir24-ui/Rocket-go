@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { LocationPicker } from "@/features/shared/location-picker";
 import { Field } from "@/components/ui/field";
 import type { FormState } from "@/lib/form-state";
 import { createShopAction, updateShopAction } from "./actions";
@@ -65,10 +66,7 @@ export function ShopForm({ values, types, owners }: { values: ShopFormValues; ty
         {e.description ? <p role="alert" className="text-sm text-danger-ink">{e.description}</p> : null}
       </div>
       <Field label="العنوان" name="address" defaultValue={values.address} error={e.address} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="خط العرض (اختياري)" name="lat" dir="ltr" defaultValue={values.lat} error={e.location} />
-        <Field label="خط الطول (اختياري)" name="lng" dir="ltr" defaultValue={values.lng} />
-      </div>
+      <LocationPicker label="موقع المحل" initialLat={values.lat} initialLng={values.lng} error={e.location} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="رقم النشاط الرئيسي (موبايل)" name="phone" type="tel" dir="ltr" defaultValue={values.phone} error={e.phone} />
         <div className="flex flex-col gap-1">

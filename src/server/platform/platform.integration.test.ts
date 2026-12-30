@@ -56,6 +56,13 @@ describe("addresses", () => {
     expect(await createAddress(c.actor, { line: "شارع طويل جدا", zoneId: "missing" })).toEqual({ ok: false, error: "ZONE_UNAVAILABLE" });
     expect(await createAddress(c.actor, { line: "شارع طويل جدا", zoneId: zone.id, lat: 200 })).toEqual({ ok: false, error: "INVALID_REQUEST" });
     expect((await updateAddress(c.actor, r.addressId, { line: "شارع 10 المعادي", label: null })).ok).toBe(true);
+    expect(await updateAddress(c.actor, r.addressId, { lat: 31.432 })).toEqual({ ok: false, error: "INVALID_REQUEST" });
+    expect(await updateAddress(c.actor, r.addressId, { lat: null, lng: 31.2 })).toEqual({ ok: false, error: "INVALID_REQUEST" });
+    expect((await updateAddress(c.actor, r.addressId, { lat: 31.432, lng: 31.678 })).ok).toBe(true);
+    expect((await listMyAddresses(c.actor))[0]).toMatchObject({ lat: 31.432, lng: 31.678 });
+    await expect(updateAddress(other.actor, r.addressId, { lat: 31.4, lng: 31.6 })).rejects.toBeInstanceOf(NotFoundError);
+    expect((await updateAddress(c.actor, r.addressId, { lat: null, lng: null })).ok).toBe(true);
+    expect((await listMyAddresses(c.actor))[0]).toMatchObject({ lat: null, lng: null });
     expect(await updateAddress(c.actor, r.addressId, {})).toEqual({ ok: false, error: "INVALID_REQUEST" });
     await expect(updateAddress(other.actor, r.addressId, { line: "اختراق العنوان" })).rejects.toBeInstanceOf(NotFoundError);
     await expect(deleteAddress(other.actor, r.addressId)).rejects.toBeInstanceOf(NotFoundError);

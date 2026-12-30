@@ -1,8 +1,9 @@
 import "server-only";
+import { LIVE_LOCATION_MAX_AGE_MS } from "@/lib/geo-point";
 import { db } from "@/lib/db";
 import { estimateEta, type Eta, type LatLng } from "@/lib/eta";
 
-const FRESH_MS = 10 * 60_000;
+const FRESH_MS = LIVE_LOCATION_MAX_AGE_MS;
 
 function pt(lat: number | null | undefined, lng: number | null | undefined): LatLng | null {
   return typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
@@ -22,7 +23,7 @@ export async function etaForOrders(orderIds: string[], now = new Date()): Promis
       approvedAt: true,
       addressSnap: true,
       merchant: { select: { lat: true, lng: true, prepMinutes: true } },
-      delivery: { select: { driverId: true, driver: { select: { location: true } } } },
+      delivery: { select: { assignedAt: true, driverId: true, driver: { select: { location: true } } } },
     },
   });
   const parents = [...new Set(rows.map((r) => r.parentOrderId).filter((x): x is string => !!x))];
@@ -32,7 +33,7 @@ export async function etaForOrders(orderIds: string[], now = new Date()): Promis
     : [];
   for (const r of rows) {
     const loc = r.delivery?.driver?.location;
-    const driver = loc && now.getTime() - loc.updatedAt.getTime() < FRESH_MS ? { lat: loc.lat, lng: loc.lng } : null;
+    const driver = loc && (!r.delivery?.assignedAt || loc.updatedAt >= r.delivery.assignedAt) && now.getTime() - loc.updatedAt.getTime() < FRESH_MS ? { lat: loc.lat, lng: loc.lng } : null;
     const snap = (r.addressSnap ?? null) as { lat?: number | null; lng?: number | null } | null;
     const driverId = r.delivery?.driverId;
     const extraStops = driverId ? pending.filter((p) => p.id !== r.id && p.parentOrderId === r.parentOrderId && p.delivery?.driverId === driverId).length : 0;

@@ -48,7 +48,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
   const offers = { href: `${base}/offers`, label: "العروض", icon: "tag" } as const;
   return {
     groups: [
-      { items: [home, orders, { href: `${base}/operations`, label: "مركز العمليات الذكي", icon: "zap" }, { href: `${base}/wanted`, label: "قائمة المطلوب", icon: "search" }, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
+      { items: [home, orders, { href: "/courier", label: "اطلب مشوار", icon: "truck" }, { href: `${base}/operations`, label: "مركز العمليات الذكي", icon: "zap" }, { href: `${base}/wanted`, label: "قائمة المطلوب", icon: "search" }, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
       { title: "الكتالوج", items: [products, offers] },
       {
         title: "المال",
@@ -109,12 +109,14 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
           { href: `${base}/businesses`, label: "الأنشطة", icon: "layers", permission: "catalog.manage" },
           { href: `${base}/products`, label: "منتجات الأنشطة", icon: "box", permission: "catalog.manage" },
           orders,
+          { href: `${base}/courier`, label: "مشاوير روكيت", icon: "truck", permission: "settings.manage" },
         ],
       },
       {
         title: "المالية",
         items: [
           payments,
+          { href: `${base}/revenue`, label: "مركز الإيرادات", icon: "chart", permission: "settings.manage" },
           { href: `${base}/local`, label: "الخدمات والإعلانات", icon: "layers", permission: "settings.manage" },
           { href: `${base}/packages`, label: "الاشتراكات والأسعار", icon: "star", permission: "settings.view" },
           { href: `${base}/settings#commissions`, label: "العمولات", icon: "percent", permission: "settings.view" },

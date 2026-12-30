@@ -179,6 +179,7 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+  @@index([createdAt])
 }
 
 model Session {
@@ -521,6 +522,7 @@ model Order {
   @@index([parentOrderId])
   @@index([customerId, createdAt])
   @@index([merchantId, orderStatus])
+  @@index([merchantId, createdAt])
   @@index([orderStatus, paymentStatus])
 }
 
@@ -537,6 +539,8 @@ model OrderItem {
   lineTotalCents    Int
   order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product           Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
 }
 
 // Append-only history of every state change.
@@ -1106,6 +1110,7 @@ model ShopReview {
   customer User     @relation("CustomerReviews", fields: [customerId], references: [id])
 
   @@index([merchantId, hiddenAt, createdAt])
+  @@index([merchantId, createdAt])
   @@index([customerId])
 }
 

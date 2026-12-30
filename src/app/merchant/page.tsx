@@ -18,10 +18,9 @@ import { MERCHANT_STATUS } from "@/features/shared/status";
 import { parseSocialLinks } from "@/lib/catalog/shop-contact";
 import { formatNumber } from "@/lib/format";
 import { requireRole } from "@/server/auth/guards";
-import { listOwnProducts } from "@/server/catalog/products";
+import { db } from "@/lib/db";
 import { getOwnMerchant } from "@/server/merchants/service";
 import { loadMerchantHub } from "@/server/ops/hub";
-import { loadOpsReport } from "@/server/ops/service";
 import { resubmitMerchantAction } from "./actions";
 
 export const metadata: Metadata = { title: "ملخص النشاط" };
@@ -36,14 +35,13 @@ const statusText = {
 export default async function MerchantOverviewPage() {
   const { user } = await requireRole("MERCHANT");
   const shop = await getOwnMerchant(user);
-  const products = shop?.status === "APPROVED" ? await listOwnProducts(user) : [];
-  const [counts, offers, packages, today, hub, ops] = await Promise.all([
+  const [counts, offers, packages, today, hub, productCounts] = await Promise.all([
     countMerchantOrderTabs(user).catch(() => null),
     loadMerchantOffers(user),
     loadMerchantPackages(user),
     loadMerchantToday(user).catch(() => null),
     loadMerchantHub(user).catch(() => null),
-    shop?.status === "APPROVED" ? loadOpsReport(user, 30).catch(() => null) : Promise.resolve(null),
+    shop?.status === "APPROVED" ? db.product.groupBy({ by:["isAvailable"], where:{ merchantId:shop.id, archivedAt:null }, _count:{_all:true} }) : Promise.resolve([]),
   ]);
 
   if (!shop) {
@@ -60,7 +58,8 @@ export default async function MerchantOverviewPage() {
   }
 
   const info = MERCHANT_STATUS[shop.status];
-  const available = products.filter((p) => p.isAvailable).length;
+  const available = productCounts.find(p=>p.isAvailable)?._count._all ?? 0;
+  const productTotal = productCounts.reduce((n,p)=>n+p._count._all,0);
   // What makes a shop page convincing to customers; each item links to where it is set.
   const checklist = [
     { done: Boolean(shop.imageKey), label: "صورة أو لوجو للنشاط", href: "/merchant/profile" },
@@ -135,28 +134,17 @@ export default async function MerchantOverviewPage() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="المنتجات" icon="store" value={formatNumber(products.length)} note={shop.status === "APPROVED" ? `${formatNumber(available)} متاح للطلب` : "تُدار بعد اعتماد النشاط"} />
+        <StatCard label="المنتجات" icon="store" value={formatNumber(productTotal)} note={shop.status === "APPROVED" ? `${formatNumber(available)} متاح للطلب` : "تُدار بعد اعتماد النشاط"} />
         <StatCard label="طلبات النهارده" icon="box" tone="warning" value={formatNumber(today?.orders ?? 0)} note={today ? `مبيعات ${formatEgp(today.salesCents)} · ${formatNumber(counts?.active ?? 0)} بيتجهز` : undefined} />
         <SectionGate result={offers}>{(d) => <StatCard label="عروض جارية" icon="tag" tone="success" value={formatNumber(d.offers.filter((o) => o.state === "ACTIVE").length)} />}</SectionGate>
         <SectionGate result={packages}>{(d) => <StatCard label="الاشتراك" icon="star" tone={d.membership.current.state === "ACTIVE" ? "success" : "warning"} value={d.membership.current.state === "ACTIVE" ? `${formatNumber(d.membership.current.daysLeft ?? 0)} يوم` : "منتهي"} note={`الرصيد ${formatNumber(d.stars.balance)} جنيه`} />}</SectionGate>
       </div>
 
-      {ops && ops.report.recommendations.length ? (
-        <Card className="flex flex-col gap-3 border-accent/40">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold"><Icon name="zap" className="size-5 text-accent-deep" /> نصايح النهارده من مركز العمليات</h2>
-            <Link href="/merchant/operations" className="text-sm font-semibold text-accent-deep">التحليل الكامل والمساعد الذكي</Link>
-          </div>
-          <ul className="flex flex-col gap-2">
-            {ops.report.recommendations.slice(0, 3).map((x) => (
-              <li key={x.id} className="flex items-start gap-2 text-sm">
-                <span className={`mt-1.5 size-2 shrink-0 rounded-full ${x.priority === "high" ? "bg-danger" : x.priority === "medium" ? "bg-accent" : "bg-line"}`} aria-hidden="true" />
-                <span><b>{x.title}.</b> <span className="text-ink-muted">{x.detail}</span></span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      {shop.status === "APPROVED" && <Link href="/merchant/operations" className="flex items-center gap-3 rounded-card border border-accent/40 bg-surface p-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-control bg-brand-soft text-accent-deep"><Icon name="chart" /></span>
+        <span className="min-w-0 flex-1"><b>مركز العمليات ومختبر القرارات</b><span className="block text-sm text-ink-muted">تحليل الطلبات والربحية والمخزون والطاقة التشغيلية</span></span>
+        <Icon name="chevronLeft" className="size-5 text-accent-deep"/>
+      </Link>}
 
       {shop.status === "APPROVED" ? (
         <section className="flex flex-col gap-3">
@@ -164,7 +152,7 @@ export default async function MerchantOverviewPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { href: "/merchant/orders", label: "الطلبات", icon: "box" as IconName, value: `${formatNumber(counts?.needsAction ?? 0)} مستني ردك`, alert: (counts?.needsAction ?? 0) > 0 },
-              { href: "/merchant/operations", label: "مركز العمليات الذكي", icon: "zap" as IconName, value: ops ? `${formatNumber(ops.report.recommendations.length)} نصيحة` : "تحليل ونصايح", alert: false },
+              { href: "/merchant/operations", label: "مركز العمليات الذكي", icon: "zap" as IconName, value: "تحليل وتخطيط", alert: false },
               { href: "/merchant/products", label: "المنتجات", icon: "store" as IconName, value: hub && hub.unavailableProducts ? `${formatNumber(hub.unavailableProducts)} مقفول` : `${formatNumber(available)} متاح`, alert: false },
               { href: "/merchant/offers", label: "العروض", icon: "tag" as IconName, value: offers.status === "ready" ? `${formatNumber(offers.data.offers.filter((o) => o.state === "ACTIVE").length)} جاري` : "—", alert: false },
               { href: "/merchant/drivers", label: "السائقون", icon: "truck" as IconName, value: hub ? `${formatNumber(hub.activeDrivers)} شغال من ${formatNumber(hub.drivers)}` : "—", alert: false },

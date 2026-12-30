@@ -21,7 +21,7 @@ const PER_HOUR = 30;
 let client: Anthropic | null = null;
 function claude(): Anthropic | null {
   if (!process.env.ANTHROPIC_API_KEY) return null;
-  client ??= new Anthropic();
+  client ??= new Anthropic({ timeout: 7000, maxRetries: 0 });
   return client;
 }
 
@@ -63,34 +63,32 @@ export async function askAssistant(actor: Actor, question: string, history: unkn
   const q = typeof question === "string" ? question.trim() : "";
   if (q.length < 2 || q.length > MAX_QUESTION) return { ok: false, error: "INVALID_REQUEST" };
   if (!(await consumeRateLimit(`ops-assistant:${actor.id}`, PER_HOUR, 3600))) return { ok: false, error: "RATE_LIMITED" };
-  const { shopName, report } = await loadOpsReport(actor, 30);
+  const { shopName, report, truncated } = await loadOpsReport(actor, 30);
+  const warning = truncated ? "ملحوظة: التحليل من آخر ٥٠٠٠ طلب فقط، ومش ممثل لكل الفترة.\n" : "";
 
   const ai = claude();
   if (ai) {
     try {
-      const messages: Anthropic.Beta.BetaMessageParam[] = [...cleanHistory(history).map((t) => ({ role: t.role, content: t.text })), { role: "user", content: q }];
-      const response = await ai.beta.messages.create({
-        model: MODEL,
-        max_tokens: 4000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default", // a declined request is retried on a fallback model server-side
-        output_config: { effort: "low" }, // short advisory chat: low effort keeps it fast and cheap
+      const messages: Anthropic.MessageParam[] = [...cleanHistory(history).map((t) => ({ role: t.role, content: t.text })), { role: "user", content: q }];
+      const response = await ai.messages.create({
+        model: process.env.ROCKET_AI_MODEL || MODEL,
+        max_tokens: 1000,
         system: [
-          { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
-          { type: "text", text: `تقرير العمليات (آخر ${report.days} يوم):\n${context(shopName, report)}` },
+          { type: "text", text: SYSTEM },
+          { type: "text", text: `تقرير العمليات (آخر ${report.days} يوم):\n${warning}${context(shopName, report)}` },
         ],
         messages,
       });
-      if (response.stop_reason !== "refusal") {
+      if (response.stop_reason === "end_turn") {
         const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-        if (text) return { ok: true, answer: text, source: "ai" };
+        if (text) return { ok: true, answer: warning + text, source: "ai" };
       }
     } catch (error) {
       if (error instanceof Anthropic.APIError) console.error(`ops assistant: API error ${error.status}`);
-      else console.error("ops assistant failed", error);
+      else console.error("ops assistant failed");
     }
   }
-  return { ok: true, answer: ruleAnswer(q, report), source: "rules" };
+  return { ok: true, answer: warning + ruleAnswer(q, report), source: "rules" };
 }
 
 // ───────────── built-in answers (no AI key, or the AI call failed) ─────────────
@@ -115,7 +113,7 @@ export function ruleAnswer(question: string, r: OpsReport): string {
     const a = r.products.abc.filter((p) => p.cls === "A").slice(0, 3);
     const pair = r.products.pairs[0];
     return [
-      a.length ? `أكتر منتجات بتكسبك: ${a.map((p) => `${p.name} (${p.share}%)`).join("، ")}. خليهم متاحين دايماً وفي أول المنيو.` : "",
+      a.length ? `أكتر منتجات بتجيب مبيعات: ${a.map((p) => `${p.name} (${p.share}%)`).join("، ")}. خليهم متاحين دايماً وفي أول المنيو.` : "",
       pair ? `العملاء بيطلبوا «${pair.a}» و«${pair.b}» مع بعض كتير (${pair.together} مرات): اعمل عليهم عرض مجمّع.` : "",
       r.products.slow.length ? `ومنتجات محدش طلبها: ${r.products.slow.slice(0, 3).map((p) => p.name).join("، ")}. حسّن صورتها أو اعمل عليها عرض.` : "",
       `إجمالي مبيعاتك ${formatEgp(k.revenueCents)} ومتوسط الفاتورة ${formatEgp(k.avgBasketCents)}.`,
@@ -123,10 +121,10 @@ export function ruleAnswer(question: string, r: OpsReport): string {
   }
   if (has(q, ["تجهيز", "تاخير", "متاخر", "اتاخر", "سرعه", "بطء"])) {
     return [
-      k.prepMinutesMedian !== null ? `متوسط وقت التجهيز ${k.prepMinutesMedian} دقيقة، و80% من الطلبات بتخلص في ${k.prepMinutesP80} دقيقة.` : "مفيش بيانات كفاية عن وقت التجهيز.",
-      k.onTimeRate !== null ? `${Math.round(k.onTimeRate * 100)}% من الطلبات وصلت في الوقت اللي اتوعد بيه العميل.` : "",
+      k.prepMinutesMedian !== null ? `وسيط وقت التجهيز ${k.prepMinutesMedian} دقيقة، و80% من الطلبات بتخلص في ${k.prepMinutesP80} دقيقة.` : "مفيش بيانات كفاية عن وقت التجهيز.",
+      k.onTimeRate !== null ? `${Math.round(k.onTimeRate * 100)}% من الطلبات وصلت ضمن الوقت التقديري المحسوب بالإعدادات الحالية.` : "",
       r.suggestedPrepMinutes !== null ? `اقتراحي: خلي وقت التجهيز ${r.suggestedPrepMinutes} دقيقة من الصفحة الرئيسية.` : "",
-      k.acceptMinutesMedian !== null ? `ومتوسط وقت ردك على الطلب ${k.acceptMinutesMedian} دقيقة.` : "",
+      k.acceptMinutesMedian !== null ? `ووسيط وقت ردك على الطلب ${k.acceptMinutesMedian} دقيقة.` : "",
     ].filter(Boolean).join("\n");
   }
   const top = r.recommendations.slice(0, 3);

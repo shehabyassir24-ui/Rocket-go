@@ -266,7 +266,7 @@ function recommend(r: OpsReport, input: OpsInput): Recommendation[] {
     return out;
   }
   if (k.acceptMinutesMedian !== null && k.acceptMinutesMedian > 5)
-    out.push({ id: "accept-fast", priority: "high", title: "بترد على الطلبات ببطء", detail: `متوسط وقت قبول الطلب ${k.acceptMinutesMedian} دقيقة. العملاء بيلغوا لما الرد يتأخر؛ خلي الهدف أقل من 3 دقايق وفعّل إشعارات الطلبات على الموبايل.`, href: "/merchant/orders" });
+    out.push({ id: "accept-fast", priority: "high", title: "بترد على الطلبات ببطء", detail: `وسيط وقت قبول الطلب ${k.acceptMinutesMedian} دقيقة. العملاء بيلغوا لما الرد يتأخر؛ خلي الهدف أقل من 3 دقايق وفعّل إشعارات الطلبات على الموبايل.`, href: "/merchant/orders" });
   if (k.acceptanceRate !== null && k.acceptanceRate < 0.9)
     out.push({ id: "acceptance", priority: "high", title: "نسبة رفض الطلبات عالية", detail: `بتقبل ${pct(k.acceptanceRate)} بس من الطلبات. لو السبب نفاد منتجات، اقفلها من «المنتجات» بدل ما ترفض الطلب، ولو زحمة استخدم زرار «مشغول».`, href: "/merchant/products" });
   if (r.suggestedPrepMinutes !== null) {
@@ -274,11 +274,11 @@ function recommend(r: OpsReport, input: OpsInput): Recommendation[] {
     out.push(
       r.suggestedPrepMinutes > set
         ? { id: "prep-up", priority: "high", title: `ارفع وقت التجهيز لـ ${r.suggestedPrepMinutes} دقيقة`, detail: `انت كاتب ${set} دقيقة بس فعلياً 80% من الطلبات بتخلص في ${r.kpis.prepMinutesP80} دقيقة. الوعد الأدق بيقلل الطلبات المتأخرة وتعويضات التأخير والتقييمات الوحشة.`, href: "/merchant" }
-        : { id: "prep-down", priority: "medium", title: `تقدر تنزّل وقت التجهيز لـ ${r.suggestedPrepMinutes} دقيقة`, detail: `انت أسرع من اللي كاتبه (${set} دقيقة). وقت توصيل أقل بيظهر للعميل وبيشجعه يطلب منك.`, href: "/merchant" },
+        : { id: "prep-down", priority: "medium", title: `تقدر تنزّل وقت التجهيز لـ ${r.suggestedPrepMinutes} دقيقة`, detail: `انت أسرع من اللي كاتبه (${set} دقيقة). راجع تقدير التجهيز قبل تعديله عشان توازن بين الدقة والسرعة.`, href: "/merchant" },
     );
   }
   if (k.onTimeRate !== null && k.onTimeRate < 0.85)
-    out.push({ id: "on-time", priority: "high", title: `${pct(1 - k.onTimeRate)} من الطلبات وصلت متأخرة`, detail: "راجع جدول العمالة والسائقين تحت في ساعات الذروة، واسند الطلب للسائق أول ما تقبله مش لما يجهز." });
+    out.push({ id: "on-time", priority: "high", title: `${pct(1 - k.onTimeRate)} من الطلبات تجاوزت الوقت التقديري`, detail: "راجع جدول العمالة والسائقين تحت في ساعات الذروة، واسند الطلب للسائق أول ما تقبله مش لما يجهز." });
   const peakPlan = [...r.staffing].sort((a, b) => b.inKitchen - a.inKitchen)[0];
   if (peakPlan && (peakPlan.preparers > 1 || peakPlan.drivers > 1))
     out.push({ id: "staff-peak", priority: "medium", title: `جهّز ${peakPlan.preparers} في المطبخ و${peakPlan.drivers} سائق الساعة ${hourLabel(peakPlan.hour)}`, detail: `دي أزحم ساعة عندك (حوالي ${peakPlan.inKitchen} طلب بيتجهز في نفس الوقت في أزحم يوم). الحساب بقانون ليتل: الطلبات في الساعة × وقت التجهيز.`, href: "/merchant/drivers" });
@@ -293,7 +293,7 @@ function recommend(r: OpsReport, input: OpsInput): Recommendation[] {
   if (r.products.slow.length > 0)
     out.push({ id: "slow", priority: "low", title: `${r.products.slow.length} منتجات متاحة ومحدش طلبها`, detail: `زي: ${r.products.slow.slice(0, 3).map((p) => p.name).join("، ")}. حسّن الصورة والوصف، أو اعمل عليهم عرض، أو اقفلهم لو مش هتكمل فيهم.`, href: "/merchant/products" });
   if (k.cancelRate !== null && k.cancelRate > 0.1)
-    out.push({ id: "cancel", priority: "medium", title: `نسبة الإلغاء ${pct(k.cancelRate)}`, detail: "أغلب الإلغاء بيحصل من التأخير في القبول أو التجهيز. شوف رسائل العملاء على الطلبات الملغية." });
+    out.push({ id: "cancel", priority: "medium", title: `نسبة الإلغاء ${pct(k.cancelRate)}`, detail: "راجع أسباب الإلغاء ورسائل العملاء. التأخير في القبول أو التجهيز أسباب محتملة، مش نتيجة مؤكدة من الأرقام دي." });
   if (k.rating !== null && k.rating < 4 && k.ratingCount >= 3)
     out.push({ id: "rating", priority: "high", title: `تقييمك ${k.rating} من 5`, detail: "اقرا التعليقات في «تقييمات العملاء» وصلّح أكتر مشكلة متكررة. التقييم بيأثر على ترتيبك قدام العملاء.", href: "/merchant/reviews" });
   const order: Record<Priority, number> = { high: 0, medium: 1, low: 2 };

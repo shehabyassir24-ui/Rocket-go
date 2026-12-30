@@ -5,4 +5,6 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const db = globalForPrisma.prisma ?? new PrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+// Reuse the query engine and pool across module reloads and warm serverless invocations.
+// Do not hold request-specific state in the shared client.
+globalForPrisma.prisma = db;

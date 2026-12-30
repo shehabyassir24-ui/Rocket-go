@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { askOpsAssistantAction } from "./actions";
 
-interface Turn { role: "user" | "assistant"; text: string }
+interface Turn { role: "user" | "assistant"; text: string; source?: "ai" | "rules" }
 
 const STARTERS = ["محتاج كام عامل وسواق في الزحمة؟", "امتى أزحم وقت عندي؟ وبكرة متوقع كام طلب؟", "أعمل عرض على إيه؟", "إزاي أقلل التأخير؟"];
 
@@ -25,7 +25,7 @@ export function AssistantChat({ aiEnabled }: { aiEnabled: boolean }) {
     setText("");
     start(async () => {
       const r = await askOpsAssistantAction(question, history);
-      if (r.answer) setTurns((t) => [...t, { role: "assistant", text: r.answer! }]);
+      if (r.answer) setTurns((t) => [...t, { role: "assistant", text: r.answer!, source: r.source }]);
       else setError(r.error ?? "حصلت مشكلة.");
       requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     });
@@ -40,6 +40,7 @@ export function AssistantChat({ aiEnabled }: { aiEnabled: boolean }) {
         {turns.map((t, i) => (
           <div key={i} className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${t.role === "user" ? "self-start bg-navy-900 text-white" : "self-end border border-line bg-surface"}`}>
             {t.text}
+            {t.role === "assistant" && <p className="mt-2 text-[11px] text-ink-muted">{t.source === "ai" ? "تحليل بمساعدة نموذج لغوي" : "تحليل مدمج من بيانات محلك"}</p>}
           </div>
         ))}
         {pending ? <div className="self-end rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink-muted">بفكر...</div> : null}

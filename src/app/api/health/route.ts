@@ -17,17 +17,14 @@ export async function GET(): Promise<NextResponse> {
     console.error("health: environment check failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, problem: "ENV" }, { status: 503, headers });
   }
+  const dbStart = performance.now();
   try {
-    await db.$queryRaw`SELECT 1`;
+    await db.$queryRaw`SELECT 1 FROM "BusinessType" LIMIT 1`;
   } catch (error) {
-    console.error("health: database not reachable:", error instanceof Error ? error.message.split("\n").pop() : error);
-    return NextResponse.json({ ok: false, problem: "DATABASE" }, { status: 503, headers });
+    const code = (error as { code?: string; meta?: { code?: string } })?.meta?.code;
+    const missing = code === "42P01";
+    console.error("health: database or schema check failed", missing ? "missing table" : "database unavailable");
+    return NextResponse.json({ ok: false, problem: missing ? "MIGRATIONS" : "DATABASE" }, { status: 503, headers });
   }
-  try {
-    await db.businessType.count();
-  } catch (error) {
-    console.error("health: tables missing (run prisma migrate deploy):", error instanceof Error ? error.message.split("\n").pop() : error);
-    return NextResponse.json({ ok: false, problem: "MIGRATIONS" }, { status: 503, headers });
-  }
-  return NextResponse.json({ ok: true }, { headers });
+  return NextResponse.json({ ok: true }, { headers: { ...headers, "Server-Timing": `db;dur=${Math.round(performance.now() - dbStart)}` } });
 }

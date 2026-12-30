@@ -1,9 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ScooterArt, SkylineArt } from "@/components/brand/art";
-import { Tile } from "@/features/local/ui";
+import { Tile, type PublicAdTile } from "@/features/local/ui";
 import { Carousel } from "@/features/local/client";
-import type { LocalAd } from "@prisma/client";
 import { Icon } from "@/components/ui/icon";
 import { SectionTitle } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -106,7 +105,7 @@ export function HomeListings({
   ads = [],
   promoted = [],
 }: {
-  ads?: LocalAd[];
+  ads?: PublicAdTile[];
   promoted?: { id: string; name: string; trade: string }[];
   types: BusinessTypeOption[];
   shops: ShopSummary[];

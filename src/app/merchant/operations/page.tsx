@@ -6,6 +6,8 @@ import { Icon } from "@/components/ui/icon";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { TabLinks } from "@/components/ui/tab-links";
+import { PlanningTools } from "@/features/ops/planning-tools";
+import { getSetting } from "@/lib/settings";
 import { AssistantChat } from "@/features/ops/assistant-chat";
 import { ApplyPrep } from "@/features/ops/apply-prep";
 import { formatEgp } from "@/lib/money";
@@ -43,8 +45,9 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     }
     throw error;
   }
-  const { report: r } = data;
+  const { report: r, truncated } = data;
   const k = r.kpis;
+  const fee = await getSetting("orders.merchant_fee_per_order");
   const hours = r.staffing.map((s) => s.hour);
   const from = hours.length ? Math.min(...hours) : 10;
   const to = hours.length ? Math.max(...hours) : 23;
@@ -56,13 +59,15 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       <PageHeader title="مركز العمليات الذكي" description="تحليل لطلبات محلك: أوقات الزحمة، العمالة والسائقين اللي محتاجهم، أحسن المنتجات، ونصايح تزوّد بيها مبيعاتك." />
       <TabLinks label="الفترة" items={OPS_WINDOWS.map((d) => ({ href: `/merchant/operations?days=${d}`, label: `آخر ${d} يوم`, active: d === days }))} />
 
+      {truncated && <p role="alert" className="rounded-control border border-accent/50 bg-brand-soft p-3 text-sm font-semibold">التقرير يعرض آخر ٥٠٠٠ طلب فقط من الفترة المختارة. الإجماليات والتوقعات لا تمثل الفترة كاملة؛ اختر فترة أقصر للحصول على تحليل أدق.</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="الطلبات" icon="box" value={formatNumber(k.orders)} note={`اتسلّم ${formatNumber(k.delivered)} · اتلغى ${formatNumber(k.cancelled)} · اترفض ${formatNumber(k.declined)}`} />
         <StatCard label="المبيعات" icon="dollar" tone="success" value={formatEgp(k.revenueCents)} note={`متوسط الفاتورة ${formatEgp(k.avgBasketCents)}`} />
-        <StatCard label="وصل في الميعاد" icon="clock" tone={k.onTimeRate !== null && k.onTimeRate < 0.85 ? "warning" : "success"} value={pct(k.onTimeRate)} note={`تجهيز ${mins(k.prepMinutesMedian)} · توصيل ${mins(k.deliveryMinutesMedian)}`} />
+        <StatCard label="ضمن الوقت التقديري" icon="clock" tone={k.onTimeRate !== null && k.onTimeRate < 0.85 ? "warning" : "success"} value={pct(k.onTimeRate)} note={`تجهيز ${mins(k.prepMinutesMedian)} · توصيل ${mins(k.deliveryMinutesMedian)}`} />
         <StatCard label="الرد والقبول" icon="check" tone={k.acceptanceRate !== null && k.acceptanceRate < 0.9 ? "warning" : "brand"} value={pct(k.acceptanceRate)} note={`بترد في ${mins(k.acceptMinutesMedian)}${k.rating !== null ? ` · تقييم ${k.rating}★` : ""}`} />
       </div>
 
+      <PlanningTools fee={fee} observedOrders={truncated ? 0 : Math.round(k.delivered / days * 30)} observedPrep={k.prepMinutesMedian} />
       <section className="flex flex-col gap-3">
         <SectionTitle>اللي محتاج تعمله</SectionTitle>
         <ul className="grid gap-3 lg:grid-cols-2">
@@ -124,7 +129,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         </Card>
         <Card className="flex flex-col gap-3 lg:col-span-2">
           <h2 className="text-lg font-bold">توقع بكرة ({WEEKDAYS[r.forecast.weekday]})</h2>
-          {r.forecast.orders < 0.5 ? <p className="text-2xl font-bold text-ink-muted">يوم هادي غالباً</p> : <p className="num text-4xl font-bold text-accent-deep">{formatNumber(Math.round(r.forecast.orders))} <span className="text-base font-semibold text-ink-muted">طلب تقريباً</span></p>}
+          {k.orders === 0 || truncated || r.forecast.busyHours.length === 0 ? <p className="text-lg font-bold text-ink-muted">بيانات غير كافية للتوقع</p> : r.forecast.orders < 0.5 ? <p className="text-2xl font-bold text-ink-muted">يوم هادي غالباً</p> : <p className="num text-4xl font-bold text-accent-deep">{formatNumber(Math.round(r.forecast.orders))} <span className="text-base font-semibold text-ink-muted">طلب تقريباً</span></p>}
           <p className="text-sm text-ink-muted">{r.forecast.busyHours.length ? `أكتر الساعات: ${r.forecast.busyHours.map(hourLabel).join("، ")}` : "مفيش بيانات كفاية عن اليوم ده."}</p>
           <p className="text-xs text-ink-muted">متوسط نفس اليوم في الفترة اللي اخترتها.</p>
           {r.suggestedPrepMinutes !== null ? (

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { SessionUser } from "@/server/auth/session";
 import { db } from "@/lib/db";
 import { cairoMonthKey } from "@/lib/stars/rules";
@@ -100,15 +101,16 @@ export async function loadMerchantOrders(user: U, tab?: MerchantOrderTab): Promi
 }
 
 /** How many orders sit in each tab (the "new" count is what needs the shop now). */
-export async function countMerchantOrderTabs(user: U): Promise<Record<MerchantOrderTab | "needsAction", number>> {
-  const rows = await db.order.groupBy({ by: ["orderStatus", "paymentStatus"], where: { merchant: { ownerId: user.id } }, _count: { _all: true } });
+export function countMerchantOrderTabs(user: U) { return countOrderTabsByOwner(user.id); }
+const countOrderTabsByOwner = cache(async (ownerId: string): Promise<Record<MerchantOrderTab | "needsAction", number>> => {
+  const rows = await db.order.groupBy({ by: ["orderStatus", "paymentStatus"], where: { merchant: { ownerId } }, _count: { _all: true } });
   const count = (list: readonly string[]) => rows.filter((r) => list.includes(r.orderStatus)).reduce((n, r) => n + r._count._all, 0);
   // Waiting for the shop itself: a transfer to confirm, an order to accept, or a cancellation request to answer.
   const needsAction = rows
     .filter((r) => (r.orderStatus === "AWAITING_PAYMENT" && r.paymentStatus === "AWAITING_MERCHANT_CONFIRMATION") || r.orderStatus === "AWAITING_MERCHANT_APPROVAL" || r.orderStatus === "CANCELLATION_REQUESTED")
     .reduce((n, r) => n + r._count._all, 0);
   return { new: count(MERCHANT_ORDER_TABS.new), active: count(MERCHANT_ORDER_TABS.active), done: count(MERCHANT_ORDER_TABS.done), needsAction };
-}
+});
 
 export interface MerchantOrderDetail {
   row: MerchantOrderRow;

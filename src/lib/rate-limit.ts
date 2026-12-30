@@ -16,3 +16,14 @@ export async function consumeRateLimit(key: string, limit: number, windowSeconds
     return true;
   });
 }
+
+/** Strict budget for paid model calls. Serialize a key across all DB connections. */
+export async function consumeStrictRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const since = new Date(Date.now() - windowSeconds * 1000);
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${key})::bigint)`;
+    if (await tx.rateLimitHit.count({ where: { key, createdAt: { gte: since } } }) >= limit) return false;
+    await tx.rateLimitHit.create({ data: { key } });
+    return true;
+  });
+}

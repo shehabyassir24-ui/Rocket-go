@@ -13,16 +13,16 @@ function pt(lat: unknown, lng: unknown) {
 }
 
 /** The shop owner's operations report over the last `days` days. Only their own shop's orders are read. */
-export async function loadOpsReport(actor: Actor, days: OpsWindow = 30, now = new Date()): Promise<{ shopName: string; report: OpsReport }> {
+export async function loadOpsReport(actor: Actor, days: OpsWindow = 30, now = new Date()): Promise<{ shopName: string; report: OpsReport; truncated: boolean }> {
   if (actor.role !== "MERCHANT") throw new AuthorizationError();
   const shop = await db.merchant.findUnique({ where: { ownerId: actor.id }, select: { id: true, name: true, lat: true, lng: true, prepMinutes: true } });
   if (!shop) throw new NotFoundError();
   const since = new Date(now.getTime() - days * 86_400_000);
   const [rows, products, reviews] = await Promise.all([
     db.order.findMany({
-      where: { merchantId: shop.id, createdAt: { gte: since } },
-      orderBy: { createdAt: "asc" },
-      take: 5000,
+      where: { merchantId: shop.id, createdAt: { gte: since, lte: now } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 5001,
       select: {
         id: true,
         createdAt: true,
@@ -32,15 +32,15 @@ export async function loadOpsReport(actor: Actor, days: OpsWindow = 30, now = ne
         addressSnap: true,
         delivery: { select: { deliveredAt: true } },
         items: { select: { productId: true, nameSnapshot: true, quantity: true, lineTotalCents: true } },
-        events: { where: { field: "orderStatus", toValue: { in: ["AWAITING_MERCHANT_APPROVAL", "READY", "DELIVERED"] } }, select: { toValue: true, createdAt: true } },
+        events: { where: { field: "orderStatus", toValue: { in: ["AWAITING_MERCHANT_APPROVAL", "READY", "DELIVERED"] } }, orderBy: { createdAt: "asc" }, select: { toValue: true, createdAt: true } },
       },
     }),
     db.product.findMany({ where: { merchantId: shop.id, archivedAt: null }, select: { id: true, nameAr: true, priceCents: true, isAvailable: true } }),
-    db.shopReview.findMany({ where: { merchantId: shop.id, createdAt: { gte: since } }, select: { rating: true } }),
+    db.shopReview.findMany({ where: { merchantId: shop.id, createdAt: { gte: since, lte: now } }, select: { rating: true } }),
   ]);
   const shopPt = pt(shop.lat, shop.lng);
   const orders: OpsOrder[] = [];
-  for (const r of rows) {
+  for (const r of rows.slice(0,5000)) {
     const at = (v: string) => r.events.find((e) => e.toValue === v)?.createdAt ?? null;
     const awaitingAt = at("AWAITING_MERCHANT_APPROVAL");
     if (!awaitingAt && !r.approvedAt) continue; // never paid: the customer walked away, not the shop's doing
@@ -67,5 +67,5 @@ export async function loadOpsReport(actor: Actor, days: OpsWindow = 30, now = ne
     days,
     now,
   });
-  return { shopName: shop.name, report };
+  return { shopName: shop.name, report, truncated: rows.length > 5000 };
 }

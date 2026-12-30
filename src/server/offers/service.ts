@@ -283,9 +283,8 @@ export async function listMyOffers(actor: Actor) {
 /** What shoppers see: running offers of approved shops. Discount details appear only while discounts are switched on. */
 export async function listPublicOffers() {
   const now = new Date();
-  const discountsOn = (await getSetting("offers.discount.enabled")) === 1;
-  const rows = await db.offer.findMany({
-    where: { status: "ACTIVE", endsAt: { gt: now }, merchant: { status: "APPROVED", ...subscribedMerchantWhere(now) } },
+  const [enabled, rows] = await Promise.all([getSetting("offers.discount.enabled"), db.offer.findMany({
+    where: { status: "ACTIVE", endsAt: { gt: now }, merchant: { status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere(now) } },
     orderBy: { endsAt: "asc" },
     take: 100,
     select: {
@@ -293,7 +292,8 @@ export async function listPublicOffers() {
       merchant: { select: { id: true, name: true } },
       products: { select: { product: { select: { id: true, nameAr: true, priceCents: true, archivedAt: true } } } },
     },
-  });
+  })]);
+  const discountsOn = enabled === 1;
   return rows.map((o) => {
     const discount = discountsOn && o.discountType && o.discountValue !== null ? { type: o.discountType, value: o.discountValue } : null;
     return {
@@ -315,4 +315,19 @@ export async function listOffersForAdmin(actor: Actor, filter: "ALL" | OfferStat
   const where = filter === "ALL" ? {} : filter === "STOPPED" ? { status: "STOPPED" as const } : filter === "ACTIVE" ? { status: "ACTIVE" as const, endsAt: { gt: now } } : { status: "ACTIVE" as const, endsAt: { lte: now } };
   const rows = await db.offer.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, select: { ...offerSelect, merchant: { select: { id: true, name: true } } } });
   return rows.map((o) => ({ ...o, state: offerState(o, now) }));
+}
+
+/** Small read for the home screen; eligibility is checked live, with no shared stale visibility cache. */
+export async function listPublicOfferHighlights() {
+  const now = new Date();
+  const [enabled, rows] = await Promise.all([
+    getSetting("offers.discount.enabled"),
+    db.offer.findMany({
+      where: { status: "ACTIVE", endsAt: { gt: now }, merchant: { status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere(now) } },
+      orderBy: [{ endsAt: "asc" }, { id: "asc" }],
+      take: 4,
+      select: { id: true, title: true, description: true, endsAt: true, discountType: true, discountValue: true, merchant: { select: { id: true, name: true } } },
+    }),
+  ]);
+  return rows.map(o => ({...o, discount: enabled === 1 && o.discountType && o.discountValue !== null ? { type: o.discountType, value: o.discountValue } : null }));
 }

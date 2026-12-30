@@ -1,25 +1,20 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { resolveZoneFee, ZoneUnavailableError } from "@/server/delivery/zones";
 
-export interface OpenZone {
-  id: string;
-  name: string;
-  feeCents: number;
-}
+export interface OpenZone { id: string; name: string; feeCents: number }
 
-/** Zones a customer can deliver to right now (active and with a fee in force), with the fee the server will charge. */
+/** A batched live read instead of two additional database round-trips per zone.
+ * Same effective-date selection as resolveZoneFee; checkout still revalidates the selected rate. */
 export async function listOpenZones(): Promise<OpenZone[]> {
-  const zones = await db.deliveryZone.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const now = new Date();
-  const result: OpenZone[] = [];
-  for (const zone of zones) {
-    try {
-      const fee = await resolveZoneFee(zone.id, now);
-      result.push({ id: zone.id, name: zone.name, feeCents: fee.feeCents });
-    } catch (error) {
-      if (!(error instanceof ZoneUnavailableError)) throw error;
-    }
-  }
-  return result;
+  const zones = await db.deliveryZone.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, fees: {
+      where: { effectiveFrom: { lte: now } },
+      orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+      take: 1, select: { feeCents: true },
+    } },
+  });
+  return zones.flatMap(z => z.fees[0] ? [{ id:z.id,name:z.name,feeCents:z.fees[0].feeCents }] : []);
 }

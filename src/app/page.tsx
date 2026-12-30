@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { SkeletonCards, SkeletonRegion } from "@/components/ui/skeleton";
 import { headers } from "next/headers";
 import { SiteShell } from "@/components/layout/site-shell";
-import { loadBusinessTypes, loadOffers, loadShops } from "@/features/public/data";
+import { loadBusinessTypes, loadHomeOffers, loadShops } from "@/features/public/data";
 import { HomeView, HomeListings } from "@/features/public/home-view";
 import { db } from "@/lib/db";
 import { rankedAds } from "@/features/local/ad-pricing";
@@ -66,9 +66,9 @@ export default async function HomePage() {
  * Start independent reads together; nothing is cached across users or time boundaries. */
 async function Listings() {
   const [types, shops, offers, ads, promoted] = await Promise.all([
-    loadBusinessTypes(), loadShops(), loadOffers(),
-    db.localAd.findMany({ where: activeAds(), orderBy: [{ start: "desc" }, { id: "asc" }] }),
+    loadBusinessTypes(), loadShops({}, 6), loadHomeOffers().catch(() => []),
+    db.localAd.findMany({ where: activeAds(), orderBy: [{ start: "desc" }, { id: "asc" }], select: { id:true, title:true, detail:true, phone:true, image:true, end:true, priority:true } }),
     db.artisan.findMany({ where: { active: true, plan: 3, until: { gt: new Date() } }, select: { name: true, id: true, trade: true } }),
   ]);
-  return <HomeListings ads={rankedAds(ads)} promoted={promoted} types={types} shops={shops} offers={offers.status === "ready" ? offers.data : []} />;
+  return <HomeListings ads={rankedAds(ads)} promoted={promoted} types={types} shops={shops} offers={offers} />;
 }

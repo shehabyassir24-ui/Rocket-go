@@ -30,7 +30,8 @@ export function Media({ id, alt }: { id: string; alt: string }) {
     </a>
   );
 }
-export function Tile({ a, compact }: { a: LocalAd; compact?: boolean }) {
+export type PublicAdTile = Pick<LocalAd, "id" | "title" | "detail" | "phone" | "image" | "end" | "priority">;
+export function Tile({ a, compact }: { a: PublicAdTile; compact?: boolean }) {
   return <AdTile priority={a.priority} image={a.image} id={a.id} title={a.title} detail={a.detail} phone={a.phone} end={a.end!.getTime()} compact={compact} />;
 }
 export function Id({ id }: { id: string }) {

@@ -52,7 +52,7 @@ export function SiteHeaderControls({ signedIn, accountHref, ordersHref }: Props)
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={60}
-          placeholder="ابحث عن مطعم أو محل أو عطار"
+          placeholder="ابحث عن محل أو صنايعي أو إعلان"
           className="h-11 w-full rounded-full border border-transparent bg-canvas ps-10 pe-4 text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:bg-surface"
         />
       </form>

@@ -14,6 +14,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   reactStrictMode: true,
   // The tasbeeh pages were removed; old links and installed shortcuts land on the home page instead of a 404.
   async redirects() {

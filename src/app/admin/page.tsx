@@ -47,6 +47,7 @@ export default async function AdminHomePage() {
   return (
     <>
       <PageHeader title={`أهلاً ${user.name}`} description="نظرة سريعة على حالة المنصة." />
+      {hasPermission(user,"settings.manage") && <Link href="/admin/local" className="lc-btn">إدارة الصنايعية والإعلانات والأسعار</Link>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {merchants ? <StatCard label="تجار بانتظار المراجعة" icon="store" tone={pending > 0 ? "warning" : "success"} value={formatNumber(pending)} note={`من ${formatNumber(merchants.length)} تاجراً`} /> : null}

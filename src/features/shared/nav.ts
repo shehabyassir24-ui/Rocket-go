@@ -115,6 +115,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
         title: "المالية",
         items: [
           payments,
+          { href: `${base}/local`, label: "الخدمات والإعلانات", icon: "layers", permission: "settings.manage" },
           { href: `${base}/packages`, label: "الاشتراكات والأسعار", icon: "star", permission: "settings.view" },
           { href: `${base}/settings#commissions`, label: "العمولات", icon: "percent", permission: "settings.view" },
           { href: `${base}/settings#delivery`, label: "رسوم التوصيل", icon: "truck", permission: "settings.view" },

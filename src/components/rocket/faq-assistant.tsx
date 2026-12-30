@@ -57,7 +57,7 @@ export function FaqAssistant() {
   }, [pathname]);
 
   // Admins and drivers have their own tools; the assistant is for customers and shops.
-  if (!pathname || pathname.startsWith("/admin") || pathname.startsWith("/driver")) return null;
+  if (!pathname || pathname === "/services" || pathname === "/ads" || pathname.startsWith("/admin") || pathname.startsWith("/driver")) return null;
   // Keep the floating FAQ clear of order entry and the customer/merchant chat.
   if (/^\/(shops\/[^/]+|(merchant|account)\/(wanted|orders)\/[^/]+)\/?$/.test(pathname)) return null;
   const list = tab === "customer" ? CUSTOMER : MERCHANT;
@@ -114,7 +114,7 @@ export function FaqAssistant() {
         className="flex items-center gap-2 rounded-full bg-accent px-4 py-3 font-bold text-navy-900 shadow-lg hover:bg-accent-hover"
       >
         <Icon name={open ? "x" : "messageCircle"} className="size-5" />
-        <span className="text-sm">{open ? "إغلاق" : "عندك سؤال؟"}</span>
+        <span className="hidden text-sm sm:inline">{open ? "إغلاق" : "عندك سؤال؟"}</span>
       </button>
     </div>
   );

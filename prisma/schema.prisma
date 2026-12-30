@@ -1230,8 +1230,8 @@ model WantedRequest {
   targetMerchant   Merchant?       @relation(fields: [targetMerchantId], references: [id], onDelete: Restrict)
   directKey        String?         @unique
   messages         DirectMessage[]
-  customer User          @relation("WantedAuthor", fields: [customerId], references: [id])
-  offers   WantedOffer[]
+  customer         User            @relation("WantedAuthor", fields: [customerId], references: [id])
+  offers           WantedOffer[]
 
   @@index([targetMerchantId, createdAt])
   @@index([status, expiresAt, createdAt])
@@ -1285,4 +1285,103 @@ model MerchantAlert {
   merchant   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
 
   @@index([dueAt])
+}
+
+model LocalConfig {
+  id       String   @id
+  daily    Int      @default(3000)
+  trades   String[]
+  packages Json
+  plans    Json
+}
+
+model Artisan {
+  id        String      @id @default(cuid())
+  name      String
+  phone     String
+  owner     String?     @unique
+  trade     String
+  areas     String[]
+  bio       String
+  hours     String
+  fee       Int?
+  active    Boolean     @default(true)
+  available Boolean     @default(true)
+  plan      Int         @default(0)
+  until     DateTime?
+  photos    String[]
+  createdAt DateTime    @default(now())
+  leads     LocalLead[]
+
+  @@unique([phone, trade])
+}
+
+model LocalJob {
+  id        String      @id @default(cuid())
+  customer  String
+  trade     String
+  area      String
+  detail    String
+  status    String      @default("open")
+  winner    String?
+  stars     Int?
+  review    String?
+  createdAt DateTime    @default(now())
+  leads     LocalLead[]
+
+  @@index([customer, createdAt])
+}
+
+model LocalLead {
+  id        String         @id @default(cuid())
+  jobId     String
+  artisanId String
+  recipient String
+  price     Int?
+  timing    String?
+  job       LocalJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  artisan   Artisan        @relation(fields: [artisanId], references: [id])
+  messages  LocalMessage[]
+
+  @@unique([jobId, artisanId])
+  @@index([recipient])
+}
+
+model LocalMessage {
+  id        String    @id @default(cuid())
+  leadId    String
+  lead      LocalLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sender    String
+  body      String
+  createdAt DateTime  @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model LocalMedia {
+  id   String @id @default(cuid())
+  data Bytes
+}
+
+model LocalAd {
+  id        String    @id @default(cuid())
+  author    String
+  title     String
+  detail    String
+  phone     String
+  image     String
+  receipt   String?
+  method    String?
+  days      Int
+  cost      Int
+  start     DateTime
+  end       DateTime?
+  status    String    @default("draft")
+  views     Int       @default(0)
+  clicks    Int       @default(0)
+  calls     Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([author, createdAt])
+  @@index([status, end])
 }

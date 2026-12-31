@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { loadMyDeliveries } from "@/features/driver/data";
@@ -13,6 +14,7 @@ export default async function DriverHistoryPage() {
   return (
     <>
       <PageHeader title="سجل التوصيل" />
+      <Link href="/driver/earnings" className="lc-btn">أرباحي وتسوياتي</Link>
       {result.status === "ready" ? <DeliveryList rows={result.data} actionable={false} emptyTitle="لا توجد توصيلات سابقة" emptyText="ستظهر توصيلاتك المنتهية هنا." /> : <ResultState result={result} />}
     </>
   );

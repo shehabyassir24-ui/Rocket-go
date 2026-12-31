@@ -611,8 +611,17 @@ model DeliveryRecord {
   pickedUpAt       DateTime?
   deliveredAt      DateTime?
   handoffCode      String? // 4-digit code only the customer sees; the driver must enter it to mark the order delivered
+  // Optional contract snapshot for independent Rocket riders; null = legacy / no split.
+  rocketRiderPercent Int?
+  rocketShareCents   Int?
+  rocketSettledAt    DateTime?
+  rocketSettledById  String?
+  rocketSettlementRef String?
   order            Order               @relation(fields: [orderId], references: [id])
   driver           Driver?             @relation(fields: [driverId], references: [id])
+
+  @@index([rocketSettledAt, collectionStatus, deliveredAt], map: "DeliveryRecord_rocket_cash_idx")
+  @@index([driverId, deliveredAt])
 }
 
 // ───────────── Audit ─────────────

@@ -15,9 +15,12 @@ export async function boardAction(_prev: FormState, formData: FormData): Promise
   if (orderId.length < 1 || orderId.length > 64) return { error: GENERIC_ERROR };
   try {
     if (command === "claim") {
-      const result = await claimOrder(user, orderId);
+      const rate = formData.get("riderPercent");
+      if (typeof rate !== "string" || (rate !== "" && (!/^\d{1,3}$/.test(rate) || Number(rate) > 100))) return { error: "حدّث الصفحة لمراجعة حصة التوصيل." };
+      const result = await claimOrder(user, orderId, rate === "" ? null : Number(rate));
       revalidatePath("/driver", "layout");
       if (result.ok) return { message: "قبلت الطلب. تابعه من «الطلبات المسندة»." };
+      if (result.error === "RATE_CHANGED") return { error: "تغيّرت حصة التوصيل. راجع السعر الجديد قبل قبول الطلب." };
       if (result.error === "TAKEN") return { error: result.takenBy ? `سبقك السائق ${result.takenBy} وقبل هذا الطلب.` : "سبقك سائق آخر وقبل هذا الطلب." };
       return { error: "هذا الطلب لم يعد متاحاً." };
     }

@@ -36,7 +36,7 @@ export async function assignDriver(actor: Actor, orderId: string, driverId: stri
     await tx.deliveryRecord.upsert({
       where: { orderId },
       create: { orderId, driverId, feeExpectedCents: order.deliveryFeeCents, assignedAt: now },
-      update: { driverId: driver!.id, assignedAt: now, pickedUpAt: null, deliveredAt: null },
+      update: { driverId: driver!.id, assignedAt: now, pickedUpAt: null, deliveredAt: null, rocketRiderPercent: null, rocketShareCents: null },
     });
     await setDeliveryStatus(tx, order, "DRIVER_ASSIGNED", actor.id, `driver ${driverId}`);
     await notifyInTx(tx, { userId: driver!.userId, type: "DELIVERY_ASSIGNED", title: "طلب توصيل جديد", body: `تم إسناد الطلب رقم ${order.number} إليك.`, data: { orderId }, dedupeKey: `delivery-assigned:${orderId}:${driverId}:${now.getTime()}` });
@@ -154,6 +154,8 @@ export async function listMyDeliveries(actor: Actor, scope: "ACTIVE" | "HISTORY"
     orderStatus: r.order.orderStatus,
     deliveryStatus: r.order.deliveryStatus,
     feeToCollectCents: r.feeExpectedCents,
+    rocketShareCents: r.rocketShareCents,
+    rocketSettledAt: r.rocketSettledAt,
     collectionStatus: r.collectionStatus,
     address: r.order.addressSnap,
     customer: { name: r.order.customer.name, phone: r.order.customer.phone },

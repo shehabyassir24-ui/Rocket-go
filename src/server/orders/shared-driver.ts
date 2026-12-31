@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { deliverySplit } from "@/lib/delivery-split";
 import { writeAudit } from "@/lib/audit";
 import { notifyInTx } from "@/server/notifications/service";
 
@@ -29,10 +30,12 @@ export async function siblingDriverId(tx: Tx, order: { id: string; parentOrderId
 
 /** Called once a shop accepted (and payment is confirmed): give the order to the driver of its siblings, if one holds them. */
 export async function joinSiblingDriver(tx: Tx, orderId: string, actorId: string): Promise<boolean> {
-  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, number: true, parentOrderId: true, deliveryStatus: true, paymentStatus: true, deliveryFeeCents: true, customerId: true, merchant: { select: { ownerId: true, name: true } } } });
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, number: true, parentOrderId: true, deliveryStatus: true, paymentStatus: true, deliveryFeeCents: true, rewardKind: true, customerId: true, merchant: { select: { ownerId: true, name: true } } } });
   if (order.paymentStatus !== "CONFIRMED" || !(FREE as readonly string[]).includes(order.deliveryStatus)) return false;
   const driverId = await siblingDriverId(tx, order);
   if (!driverId) return false;
+  const sibling = await tx.deliveryRecord.findFirst({ where: { driverId, order: { parentOrderId: order.parentOrderId, id: { not: orderId }, deliveryStatus: { in: [...HELD] } } }, orderBy: { assignedAt: "asc" }, select: { rocketRiderPercent: true } });
+  const split = deliverySplit(order.deliveryFeeCents, sibling?.rocketRiderPercent ?? null, order.rewardKind);
   const driver = await tx.driver.findUnique({ where: { id: driverId }, select: { isActive: true, userId: true, user: { select: { status: true, name: true } } } });
   if (!driver?.isActive || driver.user.status !== "ACTIVE") return false;
   const won = await tx.order.updateMany({ where: { id: order.id, deliveryStatus: order.deliveryStatus }, data: { deliveryStatus: "DRIVER_ASSIGNED" } });
@@ -41,8 +44,8 @@ export async function joinSiblingDriver(tx: Tx, orderId: string, actorId: string
   await tx.orderEvent.create({ data: { orderId: order.id, field: "deliveryStatus", fromValue: order.deliveryStatus, toValue: "DRIVER_ASSIGNED", actorId, note: `joined driver ${driverId} of the same customer order` } });
   await tx.deliveryRecord.upsert({
     where: { orderId: order.id },
-    create: { orderId: order.id, driverId, feeExpectedCents: order.deliveryFeeCents, assignedAt: now },
-    update: { driverId, assignedAt: now, pickedUpAt: null, deliveredAt: null },
+    create: { orderId: order.id, driverId, feeExpectedCents: order.deliveryFeeCents, assignedAt: now, ...split },
+    update: { driverId, assignedAt: now, pickedUpAt: null, deliveredAt: null, ...split },
   });
   await notifyInTx(
     tx,

@@ -19,6 +19,10 @@ export interface BoardRow {
   zone: string | null;
   ready: boolean;
   feeCents: number;
+  riderPercent: number | null;
+  eligibleFeeCents: number;
+  rocketShareCents: number;
+  excludedRewardCount: number;
   createdAt: string;
   /** Shops of this customer order, one driver for all of them. */
   stops: { shop: string; shopAddress: string | null; ready: boolean }[];
@@ -61,9 +65,16 @@ function BoardCard({ row }: { row: BoardRow }) {
         <div><dt className="text-ink-muted">منطقة التوصيل</dt><dd className="font-semibold">{row.zone ?? "—"}</dd></div>
         <div><dt className="text-ink-muted">رسوم التوصيل (تُحصَّل نقداً)</dt><dd className="num font-bold">{formatEgp(row.feeCents)}</dd></div>
       </dl>
+      {row.riderPercent !== null && <div className="rounded-control border border-line bg-surface-muted p-3 text-sm">
+        <p className="font-bold">حصة المندوب {row.riderPercent}٪ · حصة روكيت {100 - row.riderPercent}٪ من الرسوم المحصّلة المؤهلة</p>
+        <p className="mt-1">حصتك من الطلبات المؤهلة المعروضة: <b className="num">{formatEgp(row.eligibleFeeCents - row.rocketShareCents)}</b> · لروكيت: <b className="num">{formatEgp(row.rocketShareCents)}</b></p>
+        {row.excludedRewardCount > 0 && <p className="mt-1 text-ink-muted">طلبات التوصيل المجاني مستثناة من التقسيم وتُراجع مع الإدارة.</p>}
+        <p className="mt-1 text-xs text-ink-muted">تثبت النسبة عند القبول وتنطبق على المحلات التي تنضم لهذه الرحلة بنفس النسبة. التسوية مع الإدارة بعد التحصيل الفعلي.</p>
+      </div>}
       <p className="text-xs text-ink-muted">أُضيف {formatDateTime(row.createdAt)} · بيانات العميل تظهر بعد قبولك الطلب.</p>
       <form action={action} className="flex flex-col gap-2">
         <input type="hidden" name="orderId" value={row.orderId} />
+        <input type="hidden" name="riderPercent" value={row.riderPercent ?? ""} />
         <Button type="submit" name="command" value="claim" loading={pending}>{row.stops.length > 1 ? "قبول الرحلة كلها" : "قبول الطلب"}</Button>
         {state.error ? <Notice tone="danger">{state.error}</Notice> : null}
         {state.message ? <Notice tone="success">{state.message}</Notice> : null}

@@ -41,6 +41,10 @@ function DeliveryCard({ d, actionable }: { d: DriverDeliveryRow; actionable: boo
         <div><dt className="text-ink-muted">رسوم التوصيل المطلوب تحصيلها نقداً</dt><dd className="num font-bold">{formatEgp(d.feeToCollectCents)}</dd></div>
         <div><dt className="text-ink-muted">أُسند في</dt><dd className="num">{formatDateTime(d.assignedAt)}</dd></div>
       </dl>
+      {d.rocketShareCents !== null && <div className="rounded-control bg-surface-muted p-3 text-sm">
+        <p>حصة المندوب: <b>{formatEgp(d.feeToCollectCents - d.rocketShareCents)}</b> · حصة روكيت: <b>{formatEgp(d.rocketShareCents)}</b></p>
+        <p className="mt-1 text-xs text-ink-muted">{d.rocketSettledAt ? "تم تسجيل التسوية" : d.deliveryStatus === "DELIVERED" && d.collectionStatus === "COLLECTED" ? d.rocketShareCents > 0 ? "تسوية مع الإدارة بانتظار تسجيل السداد" : "لا توجد حصة مستحقة لروكيت" : "الحصة مشروطة بإتمام التسليم وتحصيل الرسوم"}</p>
+      </div>}
       {actionable && (d.shopMapUrl || d.customerMapUrl) ? (
         <div className="flex flex-wrap gap-2">
           {!picked && d.shopMapUrl ? (
@@ -103,7 +107,7 @@ export function DriverHomeView({ data, base }: { data: DriverHomeData; base: str
         <LinkButton href={`${base}/tasks`} variant="outline">الطلبات المسندة إليّ</LinkButton>
         <LinkButton href={`${base}/trip`} variant="outline">قيد التوصيل</LinkButton>
       </div>
-      <p className="text-xs text-ink-muted">النشاط هو من يُسند لك الطلبات. Rocket مجاني للسائقين: مفيش اشتراك ولا خصم على الطلبات أو الرحلات.</p>
+      <p className="text-xs text-ink-muted">تظهر حصة التوصيل المتفق عليها قبل قبول الطلب. راجع كشف التسويات من سجل التوصيل.</p>
     </div>
   );
 }

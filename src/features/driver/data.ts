@@ -30,6 +30,8 @@ export interface DriverDeliveryRow {
   orderStatus: string;
   deliveryStatus: "DRIVER_ASSIGNED" | "PICKED_UP" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FAILED" | string;
   feeToCollectCents: number;
+  rocketShareCents: number | null;
+  rocketSettledAt: string | null;
   collectionStatus: string;
   addressLine: string;
   landmark: string | null;
@@ -59,6 +61,8 @@ function toRow(r: Awaited<ReturnType<typeof listMyDeliveries>>[number]): DriverD
     orderStatus: r.orderStatus,
     deliveryStatus: r.deliveryStatus,
     feeToCollectCents: r.feeToCollectCents,
+    rocketShareCents: r.rocketShareCents,
+    rocketSettledAt: r.rocketSettledAt?.toISOString() ?? null,
     collectionStatus: r.collectionStatus,
     addressLine: typeof line === "string" ? line : "",
     landmark: typeof addr?.landmark === "string" && addr.landmark ? addr.landmark : null,

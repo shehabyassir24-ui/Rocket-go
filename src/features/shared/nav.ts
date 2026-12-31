@@ -80,7 +80,7 @@ export function driverNav(base = "/driver"): { groups: NavGroup[]; mobile: NavIt
   const history = { href: `${base}/history`, label: "سجل التوصيل", icon: "clock" } as const;
   return {
     groups: [
-      { items: [home, board, tasks, trip, history] },
+      { items: [home, board, tasks, trip, history, { href: `${base}/earnings`, label: "أرباحي وتسوياتي", icon: "wallet" }] },
       {
         title: "حسابي",
         items: [
@@ -117,6 +117,7 @@ export function adminNav(base = "/admin"): { groups: NavGroup[]; mobile: NavItem
         items: [
           payments,
           { href: `${base}/revenue`, label: "مركز الإيرادات", icon: "chart", permission: "settings.manage" },
+          { href: `${base}/delivery-finance`, label: "تسويات المناديب", icon: "wallet", permission: "settlements.manage" },
           { href: `${base}/local`, label: "الخدمات والإعلانات", icon: "layers", permission: "settings.manage" },
           { href: `${base}/packages`, label: "الاشتراكات والأسعار", icon: "star", permission: "settings.view" },
           { href: `${base}/settings#commissions`, label: "العمولات", icon: "percent", permission: "settings.view" },

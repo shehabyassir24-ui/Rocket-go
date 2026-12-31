@@ -5,59 +5,83 @@ import { createPortal } from "react-dom";
 import { ScooterArt, SkylineArt } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
-import { playLaunch, tryAutoplayLaunch } from "./launch-sound";
+import { tryAutoplayLaunch } from "./launch-sound";
 
 const SEEN = "rocket_intro_seen";
 /** When the scooter leaves the ground (ms): the launch sound starts here. Matches `intro-ride` in globals.css. */
-const TAKE_OFF_MS = 1000;
-const AUTO_CLOSE_MS = 5600;
+const TAKE_OFF_MS = 650;
+const AUTO_CLOSE_MS = 3500;
+const FADE_MS = 180;
 
 /**
- * Opening screen, once per browser session on the home page. The delivery scooter rides in, its exhaust lights up and it
- * takes off into the sky leaving an orange trail, then the logo lands. A rocket launch sound plays at take-off if the
- * browser allows it; otherwise on the first touch. Touch anywhere (or "تخطي") to enter. Skipped for reduced motion.
+ * Opening screen, once per browser session on the home page. The store renders
+ * behind it immediately; no API, timer or media download gates page loading.
+ * Skip, tap or Escape dismiss it immediately. Respect reduced motion and the
+ * browser's autoplay policy (never force sound on a click to dismiss).
  */
 export function IntroSplash() {
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const played = useRef(false);
+  const shouldShow = useRef<boolean | null>(null);
+  const stopSound = useRef<AbortController | null>(null);
+  const skipButton = useRef<HTMLButtonElement>(null);
+  const dismissing = useRef(false);
 
   useEffect(() => {
-    let seen = false;
-    try {
-      seen = window.sessionStorage.getItem(SEEN) === "1";
-      window.sessionStorage.setItem(SEEN, "1");
-    } catch {
-      /* no storage: show it, it will simply show again next time */
+    if (shouldShow.current === null) {
+      let seen = false;
+      try {
+        seen = window.sessionStorage.getItem(SEEN) === "1";
+      } catch {
+        /* Storage can be unavailable. */
+      }
+      shouldShow.current = !seen && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (shouldShow.current) {
+        try { window.sessionStorage.setItem(SEEN, "1"); } catch { /* continue */ }
+      }
     }
-    if (seen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Keep the decision across React's development effect cleanup/replay.
+    if (!shouldShow.current) return;
+    const audio = new AbortController();
+    stopSound.current = audio;
     setOpen(true);
     const launch = window.setTimeout(() => {
-      void tryAutoplayLaunch().then((ok) => { if (ok) played.current = true; });
+      if (!dismissing.current) void tryAutoplayLaunch(audio.signal);
     }, TAKE_OFF_MS);
-    const close = window.setTimeout(() => setLeaving(true), AUTO_CLOSE_MS);
-    return () => { window.clearTimeout(launch); window.clearTimeout(close); };
+    const close = window.setTimeout(() => {
+      dismissing.current = true;
+      audio.abort();
+      setLeaving(true);
+    }, AUTO_CLOSE_MS);
+    return () => {
+      window.clearTimeout(launch);
+      window.clearTimeout(close);
+      audio.abort();
+    };
   }, []);
 
   useEffect(() => {
     if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = ""; };
+    skipButton.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
   }, [open]);
 
   useEffect(() => {
     if (!leaving) return;
-    const timer = window.setTimeout(() => setOpen(false), 600);
+    const timer = window.setTimeout(() => setOpen(false), FADE_MS);
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
   function enter() {
-    if (!played.current) {
-      played.current = true;
-      playLaunch(); // allowed now: the person touched the page
-      window.setTimeout(() => setLeaving(true), 1600);
-      return;
-    }
+    if (dismissing.current) return;
+    dismissing.current = true;
+    stopSound.current?.abort();
     setLeaving(true);
   }
 
@@ -68,8 +92,12 @@ export function IntroSplash() {
       role="dialog"
       aria-modal="true"
       aria-label="مرحباً بك في Rocket"
-      onPointerDown={enter}
-      className={`intro fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-navy-950 text-white transition-all duration-500 ${leaving ? "scale-105 opacity-0" : "opacity-100"}`}
+      onClick={enter}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") { event.preventDefault(); enter(); }
+        if (event.key === "Tab") { event.preventDefault(); skipButton.current?.focus(); }
+      }}
+      className={`intro fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-navy-950 text-white transition-opacity duration-[180ms] ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}
     >
       {/* sky: glow, stars, skyline and the road */}
       <div aria-hidden="true" className="rocket-hero absolute inset-0" />
@@ -96,19 +124,20 @@ export function IntroSplash() {
       {/* the brand lands after the scooter leaves */}
       <div className="relative flex flex-col items-center gap-5 px-6 text-center">
         <div className="intro-logo relative flex size-44 items-center justify-center">
-          <span className="absolute inset-0 animate-[ring-expand_2.4s_ease-out_2.4s_infinite] rounded-full border border-accent/40" />
-          <span className="absolute inset-6 animate-[ring-expand_2.4s_ease-out_3.2s_infinite] rounded-full border border-accent/30" />
+          <span className="absolute inset-0 animate-[ring-expand_1.8s_ease-out_1.6s_infinite] rounded-full border border-accent/40" />
+          <span className="absolute inset-6 animate-[ring-expand_1.8s_ease-out_2.1s_infinite] rounded-full border border-accent/30" />
           <Logo size={128} priority className="relative shadow-gold" />
         </div>
-        <p className="intro-text text-5xl sm:text-6xl" style={{ animationDelay: "2.7s" }}><Wordmark tagline /></p>
-        <p className="intro-text text-lg font-bold" style={{ animationDelay: "3.05s" }}>كل اللي تحتاجه.. <span className="text-accent">نوصّلهولك!</span></p>
-        <p className="intro-text text-sm text-silver-dim" style={{ animationDelay: "3.5s" }}>المس الشاشة للدخول</p>
+        <p className="intro-text intro-title text-5xl sm:text-6xl"><Wordmark tagline /></p>
+        <p className="intro-text intro-tagline text-lg font-bold">كل اللي تحتاجه.. <span className="text-accent">نوصّلهولك!</span></p>
+        <p className="intro-text intro-hint text-sm text-silver-dim">المس الشاشة للدخول</p>
       </div>
 
       <button
         type="button"
-        onPointerDown={(e) => { e.stopPropagation(); setLeaving(true); }}
-        className="absolute end-4 top-4 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-silver backdrop-blur hover:bg-white/10"
+        ref={skipButton}
+        onClick={(event) => { event.stopPropagation(); enter(); }}
+        className="absolute end-4 top-[max(1rem,env(safe-area-inset-top))] min-h-11 rounded-full border border-white/20 bg-navy-900/60 px-5 py-2 text-sm font-semibold text-silver hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
       >
         تخطي
       </button>

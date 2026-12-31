@@ -111,7 +111,7 @@ function synthesizeLaunch(ctx: AudioContext): void {
   whistle.start(t + 0.4);
   whistle.stop(t + length);
 
-  window.setTimeout(() => void ctx.close(), (length + 0.5) * 1000);
+  window.setTimeout(() => { if (ctx.state !== "closed") void ctx.close().catch(() => {}); }, (length + 0.5) * 1000);
 }
 
 function audioContext(): AudioContext | null {
@@ -121,16 +121,21 @@ function audioContext(): AudioContext | null {
 
 /**
  * Tries to play without a touch first. Browsers allow that only for sites the person already uses often; otherwise the
- * context stays suspended and this resolves false, so the caller can wait for the first touch and call playLaunch().
+ * context stays suspended and this resolves false. The splash supports aborting playback when dismissed.
  */
-export async function tryAutoplayLaunch(): Promise<boolean> {
-  if (!isSoundOn()) return true;
+export async function tryAutoplayLaunch(signal?: AbortSignal): Promise<boolean> {
+  if (!isSoundOn() || signal?.aborted) return true;
   try {
     const ctx = audioContext();
     if (!ctx) return true;
+    const stop = () => {
+      if (ctx.state !== "closed") void ctx.close().catch(() => {});
+    };
+    signal?.addEventListener("abort", stop, { once: true });
     if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 150))]);
-    if (ctx.state !== "running") {
-      void ctx.close();
+    if (ctx.state !== "running" || signal?.aborted) {
+      stop();
+      signal?.removeEventListener("abort", stop);
       return false;
     }
     synthesizeLaunch(ctx);

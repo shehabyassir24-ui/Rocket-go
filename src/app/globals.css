@@ -232,11 +232,11 @@
 @layer components {
   /* Opening screen: the scooter rides in, leans back, ignites and flies off up and away. */
   .intro-ride {
-    animation: intro-ride 2.7s cubic-bezier(0.55, 0, 0.35, 1) both;
+    animation: intro-ride 1.8s cubic-bezier(0.55, 0, 0.35, 1) both;
     transform-origin: 60% 80%;
   }
   .intro-bob {
-    animation: intro-bob 0.22s ease-in-out 5 alternate;
+    animation: intro-bob 0.15s ease-in-out 5 alternate;
   }
   .intro-flame {
     opacity: 0;
@@ -244,24 +244,27 @@
     background: radial-gradient(closest-side at 15% 50%, #fff7e6 0%, #ffd08a 22%, #ff7a1a 55%, rgba(255, 122, 26, 0) 100%);
     filter: blur(2px);
     transform-origin: 0% 50%;
-    animation: intro-flame-on 2.7s ease-out both, intro-flicker 0.09s linear infinite alternate;
+    animation: intro-flame-on 1.8s ease-out both, intro-flicker 0.09s linear infinite alternate;
   }
   .intro-trail {
     stroke-dasharray: 1500;
     stroke-dashoffset: 1500;
     opacity: 0;
     filter: drop-shadow(0 0 8px rgba(255, 122, 26, 0.8));
-    animation: intro-trail 3.6s cubic-bezier(0.5, 0, 0.3, 1) 0.9s both;
+    animation: intro-trail 2.35s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both;
   }
   .intro-trail-2 {
-    animation-delay: 1s;
+    animation-delay: 0.68s;
   }
   .intro-logo {
-    animation: intro-logo 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 2.2s both;
+    animation: intro-logo 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.45s both;
   }
   .intro-text {
-    animation: intro-text 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: intro-text 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .intro-title { animation-delay: 1.75s; }
+  .intro-tagline { animation-delay: 1.98s; }
+  .intro-hint { animation-delay: 2.25s; }
   .intro-stars {
     background-image:
       radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.8), transparent),
@@ -275,7 +278,7 @@
     animation: twinkle 2.8s ease-in-out infinite alternate;
   }
   .intro-skyline {
-    animation: skyline-drift 2.6s cubic-bezier(0.55, 0, 0.35, 1) both;
+    animation: skyline-drift 1.75s cubic-bezier(0.55, 0, 0.35, 1) both;
   }
   .intro-road {
     background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 40px, transparent 40px 90px);

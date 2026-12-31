@@ -14,6 +14,28 @@ test("opening screen shows once and can be skipped", async ({ page }) => {
   await expect(intro).toBeHidden(); // already seen in this session
 });
 
+test("opening screen auto-dismisses and releases scrolling", async ({ page }) => {
+  await page.goto("/");
+  const intro = page.getByRole("dialog", { name: "مرحباً بك في Rocket" });
+  await expect(intro).toBeVisible();
+  await expect(intro).toBeHidden({ timeout: 4_500 });
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+});
+
+test("opening screen supports keyboard dismissal", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "تخطي", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "مرحباً بك في Rocket" })).toBeHidden();
+});
+
+test("opening screen respects the reduced-motion preference", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "مرحباً بك في Rocket" })).toHaveCount(0);
+});
+
 for (const path of PUBLIC_PAGES) {
   test(`public page ${path}: loads, no errors, fits the screen`, async ({ page }) => {
     await skipIntro(page);

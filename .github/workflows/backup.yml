@@ -60,7 +60,7 @@ jobs:
             | /usr/lib/postgresql/17/bin/pg_restore --no-owner --no-privileges --file=/dev/null
           sha256sum rocket.dump.gpg > rocket.dump.gpg.sha256
           echo "Encrypted backup validated."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rocket-db-${{ github.run_number }}
           path: |

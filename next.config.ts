@@ -14,6 +14,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Keep metadata standards-compliant in the initial head for all clients and link previews.
+  // Only shop/legal routes generate metadata from the database; other pages are static.
+  htmlLimitedBots: /.*/,
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   reactStrictMode: true,
   // The tasbeeh pages were removed; old links and installed shortcuts land on the home page instead of a 404.

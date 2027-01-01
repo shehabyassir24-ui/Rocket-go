@@ -31,7 +31,7 @@ export function SiteFrame({ children, accountHref, ordersHref = "/login", signed
       </a>
       <header className="rk-store-header sticky top-0 z-30 border-b border-line/80 bg-surface/90 text-ink backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3">
-          <Link href="/" aria-label="Rocket، الصفحة الرئيسية" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <Link href="/" aria-label="Rocket Deliver Everything، الصفحة الرئيسية" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <Logo size={34} className="size-7 sm:size-[34px]" priority />
             <Wordmark tagline taglineClassName="hidden sm:flex" className="text-lg text-ink sm:text-[1.35rem]" />
           </Link>

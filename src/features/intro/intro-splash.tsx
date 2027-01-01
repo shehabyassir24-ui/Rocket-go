@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScooterArt, SkylineArt } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
-import "./intro.css";
 
 const SEEN = "rocket_intro_seen";
 /** When the scooter leaves the ground (ms): the launch sound starts here. Matches `intro-ride` in intro.css. */
@@ -25,6 +24,7 @@ export function IntroSplash() {
   const shouldShow = useRef<boolean | null>(null);
   const stopSound = useRef<AbortController | null>(null);
   const skipButton = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const dismissing = useRef(false);
 
   useEffect(() => {
@@ -60,14 +60,16 @@ export function IntroSplash() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.body.style.overflow = "hidden";
+    // A real top-layer modal makes the rest of the document inert without toggling
+    // body overflow or resizing the storefront when the splash appears/disappears.
+    if (!dialog.open) dialog.showModal();
     skipButton.current?.focus({ preventScroll: true });
     return () => {
-      document.body.style.overflow = previousOverflow;
+      if (dialog.open) dialog.close();
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [open]);
@@ -88,8 +90,9 @@ export function IntroSplash() {
   if (!open) return null;
   // Portalled to <body> so it stays above page content and navigation.
   return createPortal(
-    <div
-      role="dialog"
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => { event.preventDefault(); enter(); }}
       aria-modal="true"
       aria-label="مرحباً بك في Rocket"
       onClick={enter}
@@ -108,7 +111,7 @@ export function IntroSplash() {
       </div>
 
       {/* orange trail drawn along the flight path */}
-      <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+      <svg aria-hidden="true" width="1000" height="600" viewBox="0 0 1000 600" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
         <path className="intro-trail" d="M640 520 C 520 520, 420 470, 330 360 S 160 90, -40 -40" fill="none" stroke="#FF7A1A" strokeWidth="6" strokeLinecap="round" />
         <path className="intro-trail intro-trail-2" d="M660 540 C 540 540, 440 500, 350 390 S 190 120, -10 -20" fill="none" stroke="#FFB066" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
@@ -141,7 +144,7 @@ export function IntroSplash() {
       >
         تخطي
       </button>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

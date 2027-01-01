@@ -9,6 +9,31 @@ assert.equal(process.env.DATABASE_URL,"postgresql://qa:qa@127.0.0.1:5432/rocket_
 const fixture=JSON.parse(fs.readFileSync(process.env.QA_FIXTURE,"utf8"));
 const results=[];
 async function main() {
+  // First-visit cinematic experience: verify the actual modal and repeat-visit behaviour.
+  const introBrowser=await chromium.launch({headless:true});
+  try {
+    const introCtx=await introBrowser.newContext({viewport:{width:1280,height:800},ignoreHTTPSErrors:true,reducedMotion:"no-preference"});
+    await introCtx.route("**/*",r=>r.request().url().startsWith(origin+"/")?r.continue():r.abort());
+    const introPage=await introCtx.newPage();
+    await introPage.addInitScript(()=>{
+      window.__rocketShifts=[];
+      if(PerformanceObserver.supportedEntryTypes.includes("layout-shift")) new PerformanceObserver(entries=>{
+        for(const e of entries.getEntries()) if(!e.hadRecentInput) window.__rocketShifts.push(e.value);
+      }).observe({type:"layout-shift",buffered:true});
+    });
+    await introPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
+    const modal=introPage.getByRole("dialog",{name:"مرحباً بك في Rocket"});
+    await modal.waitFor({state:"visible",timeout:15000});
+    assert.equal(await modal.evaluate(el=>el.matches(":modal")),true);
+    assert.equal(await introPage.evaluate(()=>document.body.style.overflow),"","intro must not toggle document layout");
+    // Let the full animation finish, then verify repeat visit does not replay it.
+    await modal.waitFor({state:"detached",timeout:8000});
+    const shifts=await introPage.evaluate(()=>window.__rocketShifts.reduce((a,b)=>a+b,0));
+    console.log("INTRO PASS",JSON.stringify({layoutShift:shifts,autoDismiss:true}));
+    assert.ok(shifts<0.1,"first visit accumulated layout shift must stay below 0.1");
+    await introPage.reload({waitUntil:"networkidle"});
+    assert.equal(await modal.count(),0,"intro repeated within the same session");
+  } finally {await introBrowser.close();}
   for(const [name,engine,device] of [["Android Chromium",chromium,"Pixel 7"],["iPhone WebKit",webkit,"iPhone 13"]]) {
     const browser=await engine.launch({headless:true});
     try {

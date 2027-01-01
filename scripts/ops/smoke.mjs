@@ -30,6 +30,7 @@ async function check() {
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp));
   const html = await page.text();
   assert.match(html, /Rocket/);
+  assert.ok(/<meta\s+name="description"\s+content="[^"]+"/i.test(html.split("</head>")[0]), "initial document head must contain description");
   const logo = html.match(/\/brand\/cache\/logo\.[a-f0-9]+\.svg/)?.[0];
   assert.ok(logo, "hashed logo missing");
   const asset = await get(logo, "brand");

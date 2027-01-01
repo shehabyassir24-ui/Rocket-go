@@ -1,3 +1,19 @@
+/* The cinematic screen occupies its own top-layer layout; the underlying page never resizes. */
+dialog.intro {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  contain: strict;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+dialog.intro::backdrop { background: transparent; }
   /* Opening screen: the scooter rides in, leans back, ignites and flies off up and away. */
   .intro-ride {
     animation: intro-ride 1.8s cubic-bezier(0.55, 0, 0.35, 1) both;

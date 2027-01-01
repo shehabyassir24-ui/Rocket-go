@@ -139,9 +139,6 @@
       transform: translateY(-2px);
     }
   }
-  main {
-    animation: rk-page-in 160ms ease-out;
-  }
 
   /* Avoid repainting every nested element on a theme toggle. */
   html.theme-switching body,
@@ -230,71 +227,6 @@
  * Everything here stops for people who ask their device for reduced motion (last block).
  */
 @layer components {
-  /* Opening screen: the scooter rides in, leans back, ignites and flies off up and away. */
-  .intro-ride {
-    animation: intro-ride 1.8s cubic-bezier(0.55, 0, 0.35, 1) both;
-    transform-origin: 60% 80%;
-  }
-  .intro-bob {
-    animation: intro-bob 0.15s ease-in-out 5 alternate;
-  }
-  .intro-flame {
-    opacity: 0;
-    border-radius: 9999px;
-    background: radial-gradient(closest-side at 15% 50%, #fff7e6 0%, #ffd08a 22%, #ff7a1a 55%, rgba(255, 122, 26, 0) 100%);
-    filter: blur(2px);
-    transform-origin: 0% 50%;
-    animation: intro-flame-on 1.8s ease-out both, intro-flicker 0.09s linear infinite alternate;
-  }
-  .intro-trail {
-    stroke-dasharray: 1500;
-    stroke-dashoffset: 1500;
-    opacity: 0;
-    filter: drop-shadow(0 0 8px rgba(255, 122, 26, 0.8));
-    animation: intro-trail 2.35s cubic-bezier(0.5, 0, 0.3, 1) 0.6s both;
-  }
-  .intro-trail-2 {
-    animation-delay: 0.68s;
-  }
-  .intro-logo {
-    animation: intro-logo 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.45s both;
-  }
-  .intro-text {
-    animation: intro-text 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .intro-title { animation-delay: 1.75s; }
-  .intro-tagline { animation-delay: 1.98s; }
-  .intro-hint { animation-delay: 2.25s; }
-  .intro-stars {
-    background-image:
-      radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.8), transparent),
-      radial-gradient(1px 1px at 28% 42%, rgba(255, 255, 255, 0.6), transparent),
-      radial-gradient(1.5px 1.5px at 47% 12%, rgba(255, 255, 255, 0.7), transparent),
-      radial-gradient(1px 1px at 63% 30%, rgba(255, 255, 255, 0.5), transparent),
-      radial-gradient(2px 2px at 78% 16%, rgba(255, 176, 102, 0.8), transparent),
-      radial-gradient(1px 1px at 88% 46%, rgba(255, 255, 255, 0.6), transparent),
-      radial-gradient(1.5px 1.5px at 6% 58%, rgba(255, 255, 255, 0.5), transparent),
-      radial-gradient(1px 1px at 38% 66%, rgba(255, 255, 255, 0.4), transparent);
-    animation: twinkle 2.8s ease-in-out infinite alternate;
-  }
-  .intro-skyline {
-    animation: skyline-drift 1.75s cubic-bezier(0.55, 0, 0.35, 1) both;
-  }
-  .intro-road {
-    background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 40px, transparent 40px 90px);
-    animation: road 0.35s linear 6;
-  }
-
-  /* Brand art in motion: spinning wheels and flickering speed streaks. */
-  .art-wheel {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: spin 0.4s linear 3 reverse;
-  }
-  .art-streaks {
-    animation: streaks 0.24s ease-in-out 4 alternate;
-  }
-
   /* Non-blocking reveal: cards are fully visible until entering the viewport. */
   .rk-scroll-enter {
     animation: rk-card-in 200ms cubic-bezier(.2,.75,.25,1);
@@ -320,109 +252,7 @@
     transform: translateX(120%);
   }
 
-  /* Hero: words rise one after another, the swoosh draws itself, the scooter floats. */
-  .hero-word {
-    display: inline-block;
-    animation: rk-card-in 230ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .draw-in path {
-    stroke-dasharray: 400;
-    stroke-dashoffset: 400;
-    animation: draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.7s forwards;
-  }
-  .glow-pulse {
-    animation: glow-pulse 4s ease-in-out infinite;
-  }
-  .group:hover .float-on-hover {
-    transform: translateY(-6px) rotate(-3deg);
-  }
-  .float-on-hover {
-    transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
 }
-
-@keyframes intro-ride {
-  0% { transform: translateX(105vw); }
-  36% { transform: translateX(0) rotate(0); }
-  44% { transform: translateX(-1vw) rotate(6deg); }
-  58% { transform: translate(-12vw, -16vh) rotate(14deg) scale(0.95); }
-  100% { transform: translate(-80vw, -115vh) rotate(24deg) scale(0.4); }
-}
-@keyframes intro-bob {
-  from { transform: translateY(0); }
-  to { transform: translateY(-3px); }
-}
-@keyframes intro-flame-on {
-  0%, 36% { opacity: 0; transform: scaleX(0.2); }
-  46% { opacity: 1; transform: scaleX(1.25); }
-  100% { opacity: 1; transform: scaleX(1.6); }
-}
-@keyframes intro-flicker {
-  from { filter: blur(2px) brightness(1); }
-  to { filter: blur(3px) brightness(1.3); }
-}
-@keyframes intro-trail {
-  0% { stroke-dashoffset: 1500; opacity: 0; }
-  10% { opacity: 1; }
-  40% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
-}
-@keyframes intro-logo {
-  from { opacity: 0; transform: scale(0.3) rotate(-20deg); }
-  to { opacity: 1; transform: scale(1) rotate(0); }
-}
-@keyframes intro-text {
-  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-@keyframes twinkle {
-  from { opacity: 0.45; }
-  to { opacity: 1; }
-}
-@keyframes skyline-drift {
-  from { transform: translateX(-6%); }
-  to { transform: translateX(0); }
-}
-@keyframes road {
-  from { background-position: 0 0; }
-  to { background-position: 90px 0; }
-}
-@keyframes streaks {
-  from { opacity: 0.55; transform: translateX(0); }
-  to { opacity: 1; transform: translateX(6px); }
-}
-@keyframes draw {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes glow-pulse {
-  0%, 100% { opacity: 0.6; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.12); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .draw-in path {
-    stroke-dashoffset: 0;
-  }
-}
-/* The scooter faces left (RTL forward), so it arrives from the right. */
-@keyframes ride-in {
-  0% { opacity: 0; transform: translateX(180px); }
-  60% { opacity: 1; transform: translateX(-10px); }
-  100% { opacity: 1; transform: translateX(0); }
-}
-
-/* ───────── Live delivery map pins (Leaflet divIcons; classes only, no inline styles) ───────── */
-.rk-pin { display: flex; align-items: center; justify-content: center; }
-.rk-pin .rk-pin-dot { display: block; width: 22px; height: 22px; border-radius: 9999px; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-.rk-pin-driver .rk-pin-dot { width: 26px; height: 26px; background: #FF7A1A; box-shadow: 0 0 0 6px rgba(255,122,26,.25), 0 2px 8px rgba(0,0,0,.35); animation: rk-pulse 1.8s ease-out infinite; }
-.rk-pin-shop .rk-pin-dot { background: #0B0B0C; }
-.rk-pin-home .rk-pin-dot { background: #16a34a; }
-.rk-legend { display: inline-block; width: 12px; height: 12px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
-.rk-legend.rk-pin-driver { background: #FF7A1A; }
-.rk-legend.rk-pin-shop { background: #0B0B0C; }
-.rk-legend.rk-pin-home { background: #16a34a; }
-@keyframes rk-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,122,26,.5), 0 2px 8px rgba(0,0,0,.35); } 100% { box-shadow: 0 0 0 14px rgba(255,122,26,0), 0 2px 8px rgba(0,0,0,.35); } }
-.leaflet-container { font-family: inherit; }
 
 @layer components {
  .lc,.lc-box,.lc form {display:flex;flex-direction:column;gap:1rem;min-width:0;overflow-wrap:anywhere}
@@ -455,14 +285,9 @@
 }
 
 /* Rocket Motion — no JS animation engine, nothing blocks input or first paint. */
-@keyframes rk-page-in { from { opacity:.94 } to { opacity:1 } }
 @keyframes rk-card-in {
   from { opacity:.86; transform:translateY(7px) }
   to { opacity:1; transform:translateY(0) }
-}
-@keyframes rk-scooter-in {
-  from { opacity:.86; transform:translateX(18px) scale(.97) }
-  to { opacity:1; transform:none }
 }
 @keyframes rk-tab-in {
   from { transform:scale(.88) translateY(2px) }
@@ -498,8 +323,6 @@
   .rk-home-tile:hover .rk-tile-icon { transform:scale(1.07) }
 }
 .rk-tile-icon { transition:transform 150ms cubic-bezier(.2,.75,.25,1) }
-.rk-hero-copy { animation:rk-card-in 220ms cubic-bezier(.2,.75,.25,1) }
-.rk-hero-scooter { animation:rk-scooter-in 360ms cubic-bezier(.16,.85,.25,1) }
 .rk-surface-in { animation:rk-card-in 180ms cubic-bezier(.2,.75,.25,1) }
 /* Opaque bars on phones avoid expensive backdrop-filter while scrolling. */
 @media(max-width:1023px){ .rk-store-header,.rk-store-tabs{background:rgb(var(--surface));backdrop-filter:none} }
@@ -507,8 +330,7 @@
   .rk-route-progress[data-phase="loading"] span{width:100%;animation:none;background:#FF7A1A}
   .rk-route-progress[data-phase="done"]{visibility:hidden}
   .rk-tab:active,.rk-home-tile:active,.rk-tab[aria-current="page"] .rk-tab-icon{transform:none}
-  .rk-scroll-enter,.rk-hero-copy,.rk-hero-scooter,.rk-surface-in,.rk-tab[aria-current="page"] .rk-tab-icon,.rk-tab-line{animation:none}
-  .art-wheel,.art-streaks{animation:none}
+  .rk-scroll-enter,.rk-surface-in,.rk-tab[aria-current="page"] .rk-tab-icon,.rk-tab-line{animation:none}
 }
 @media(prefers-reduced-motion:no-preference){
   .rk-drawer[open]{animation:rk-card-in 180ms cubic-bezier(.2,.75,.25,1)}

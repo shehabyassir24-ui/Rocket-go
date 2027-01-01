@@ -1,0 +1,13 @@
+# Native ES2022 features on current, still widely-used mobile & desktop browsers.
+[production]
+Chrome >= 105
+Edge >= 105
+Firefox >= 102
+Safari >= 15.4
+iOS >= 15.4
+Samsung >= 20
+
+[development]
+last 1 Chrome version
+last 1 Firefox version
+last 1 Safari version

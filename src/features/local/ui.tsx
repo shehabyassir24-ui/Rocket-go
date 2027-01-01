@@ -26,7 +26,7 @@ export function Media({ id, alt }: { id: string; alt: string }) {
   return (
     <a href={media(id)} target="_blank" rel="noopener noreferrer">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={media(id)} alt={alt} className="max-h-52 w-full rounded-xl object-contain" loading="lazy" />
+      <img src={media(id)} alt={alt} width={320} height={208} className="h-52 w-full rounded-xl object-contain" loading="lazy" decoding="async" />
     </a>
   );
 }

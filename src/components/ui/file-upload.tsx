@@ -85,7 +85,7 @@ export function FileUpload({ label, name, hint, error, disabled, required, accep
         <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control bg-canvas text-silver-dim">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="معاينة الصورة المختارة" className="size-full object-cover" />
+            <img src={preview} width={56} height={56} alt="معاينة الصورة المختارة" className="size-full object-cover" />
           ) : (
             <Icon name="upload" className="size-6" />
           )}

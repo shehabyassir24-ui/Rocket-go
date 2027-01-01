@@ -1,3 +1,4 @@
+import { BRAND_ASSETS } from "./brand-assets";
 import { cn } from "@/lib/cn";
 
 interface LogoProps {
@@ -12,7 +13,7 @@ export function Logo({ size = 96, className, priority = false }: LogoProps) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/brand/rocket-mark.svg"
+      src={BRAND_ASSETS.logo}
       alt=""
       width={size}
       height={size}

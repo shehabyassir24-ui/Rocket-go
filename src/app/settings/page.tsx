@@ -62,7 +62,7 @@ export default async function SettingsPage() {
             <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy-900 text-2xl font-bold text-white">
               {version ? (
                 // eslint-disable-next-line @next/next/no-img-element -- the user's own private picture
-                <img src={`/api/me/avatar?v=${version}`} alt="" className="size-full object-cover" />
+                <img src={`/api/me/avatar?v=${version}`} alt="" width={96} height={96} decoding="async" className="size-full object-cover" />
               ) : (
                 <span aria-hidden="true">{Array.from(session.user.name)[0] ?? "؟"}</span>
               )}

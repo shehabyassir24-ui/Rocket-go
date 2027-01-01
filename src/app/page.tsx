@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { SkeletonCards, SkeletonRegion } from "@/components/ui/skeleton";
 import { headers } from "next/headers";
 import { SiteShell } from "@/components/layout/site-shell";
-import { IntroSplash } from "@/features/intro/intro-splash";
+import { IntroGate } from "@/features/intro/intro-gate";
 import { loadBusinessTypes, loadHomeOffers, loadShops } from "@/features/public/data";
 import { HomeView, HomeListings } from "@/features/public/home-view";
 import { db } from "@/lib/db";
@@ -54,7 +54,7 @@ export default async function HomePage() {
         </script>
       ) : null}
 
-      <IntroSplash />
+      <IntroGate />
       <HomeView>
         <Suspense fallback={<SkeletonRegion className="space-y-4"><div className="h-6 w-36 rounded bg-canvas" /><SkeletonCards count={3} /></SkeletonRegion>}>
           <Listings />

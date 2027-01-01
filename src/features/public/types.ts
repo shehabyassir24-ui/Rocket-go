@@ -7,6 +7,7 @@ export interface ShopSummary {
   phoneRepairEnabled?: boolean;
   address: string | null;
   hasImage: boolean;
+  imageRevision?: string | null;
   isOpen: boolean;
   /** Open and eligible to receive sales orders; private balance is never exposed. */
   orderAvailable?: boolean;
@@ -41,6 +42,7 @@ export interface MenuProduct {
   isAvailable: boolean;
   categoryId: string;
   hasImage: boolean;
+  imageRevision?: string | null;
 }
 
 export interface BusinessTypeOption {

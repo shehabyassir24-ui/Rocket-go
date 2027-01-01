@@ -119,7 +119,7 @@ export function ShopImageUploader({ merchantId, hasImage }: { merchantId: string
       <p className="text-sm font-semibold">صورة النشاط</p>
       {hasImage || version > 0 ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/v1/shops/${merchantId}/image?v=${version}`} alt="" className="h-32 w-56 rounded-control border border-line object-cover" />
+        <img src={`/api/v1/shops/${merchantId}/image?v=${version}`} alt="" width={224} height={128} decoding="async" className="h-32 w-56 rounded-control border border-line object-cover" />
       ) : <p className="text-sm text-ink-muted">لا توجد صورة بعد. الصورة تظهر للعملاء بعد اعتماد النشاط.</p>}
       <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(ev) => void upload(ev.target.files?.[0])} aria-label="اختر صورة النشاط" />
       {status ? <p role="status" className={`text-sm font-medium ${status.tone === "ok" ? "text-success-ink" : "text-danger-ink"}`}>{status.text}</p> : null}

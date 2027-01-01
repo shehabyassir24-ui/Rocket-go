@@ -1,5 +1,6 @@
 import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
+import { publicImageRevision } from "@/server/uploads/public-image";
 import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
 import { parseSocialLinks, type SocialLinks } from "@/lib/catalog/shop-contact";
@@ -31,7 +32,7 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
     const busy = isPaused(r.pausedUntil, at);
     const isOpen = isOpenAt(hours?.ok ? hours.value : null, at) && !busy;
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen, orderAvailable: isOpen && (isFreeTrialAt(r.membership, at) || (r.owner.starAccount?.balance ?? 0) >= minimum), busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, imageRevision: publicImageRevision(r.imageKey), isOpen, orderAvailable: isOpen && (isFreeTrialAt(r.membership, at) || (r.owner.starAccount?.balance ?? 0) >= minimum), busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
   });
 }
 
@@ -56,7 +57,7 @@ export async function getPublicMenu(merchantId: string, filter: { q?: string; ca
   return {
     merchant: shop,
     hasMore: filter.page ? products.length > 60 : false,
-    products: (filter.page ? products.slice(0, 60) : products).map(({ imageKey, stockQuantity, ...p }) => ({ ...p, isAvailable: p.isAvailable && stockQuantity !== 0, hasImage: imageKey !== null })),
+    products: (filter.page ? products.slice(0, 60) : products).map(({ imageKey, stockQuantity, ...p }) => ({ ...p, isAvailable: p.isAvailable && stockQuantity !== 0, hasImage: imageKey !== null, imageRevision: publicImageRevision(imageKey) })),
   };
 }
 

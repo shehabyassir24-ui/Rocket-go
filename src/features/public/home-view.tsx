@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ScooterArt, SkylineArt } from "@/components/brand/art";
+import { StaticScooter, StaticSkyline } from "@/components/brand/static-art";
 import { Tile, type PublicAdTile } from "@/features/local/ui";
 import { Carousel } from "@/features/local/client";
 import { Icon } from "@/components/ui/icon";
@@ -17,9 +17,9 @@ export function HomeView({ children }: { children: ReactNode }) {
   return (
     <>
       <section className="rocket-hero relative overflow-hidden bg-navy-900 text-white">
-        <SkylineArt className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-40" />
+        <StaticSkyline className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-40" />
         <div className="relative mx-auto flex max-w-page items-center justify-between px-5 py-6 sm:px-8 sm:py-9">
-          <div className="rk-hero-copy relative z-10">
+          <div className="relative z-10">
             <p className="flex items-center gap-1 text-xs text-silver sm:text-base">
               <Icon name="pin" className="size-4 text-accent" />
               تفتيش كفر سعد والعزب المجاورة
@@ -30,7 +30,7 @@ export function HomeView({ children }: { children: ReactNode }) {
               <span className="text-accent">في مكان واحد</span>
             </h1>
           </div>
-          <ScooterArt moving className="rk-hero-scooter w-[38%] max-w-64 shrink-0" />
+          <StaticScooter priority className="w-[38%] max-w-64 shrink-0" />
         </div>
       </section>
       <div className="mx-auto flex w-full max-w-page flex-col gap-7 px-4 py-5 sm:px-6">
@@ -129,7 +129,7 @@ export function HomeListings({
             <SectionTitle>صنايعية مميزون • مموّل</SectionTitle>
             <div className="lc-grid mt-3">
               {promoted.map((a) => (
-                <Link key={a.id} className="lc-box" href={"/services?person=" + a.id}>
+                <Link key={a.id} prefetch={false} className="lc-box" href={"/services?person=" + a.id}>
                   {a.name} • {a.trade}
                 </Link>
               ))}
@@ -156,8 +156,8 @@ export function HomeListings({
                   return (
                     <li key={t.code} className="w-24 shrink-0 sm:w-auto">
                       <Link
-                        href={`/explore?type=${encodeURIComponent(t.code)}`}
-                        className="group flex h-full flex-col items-center gap-2 rounded-card border border-line bg-surface px-2 py-4 text-center transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card"
+                        prefetch={false} href={`/explore?type=${encodeURIComponent(t.code)}`}
+                        className="group flex h-full flex-col items-center gap-2 rounded-card border border-line bg-surface px-2 py-4 text-center motion-safe:transition-transform hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card"
                       >
                         <span
                           className={`flex size-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${style.tint}`}
@@ -191,8 +191,8 @@ export function HomeListings({
               {topOffers.map((o) => (
                 <li key={o.id} className="w-64 shrink-0 sm:w-auto">
                   <Link
-                    href={`/shops/${o.shop.id}`}
-                    className="relative flex h-full flex-col gap-2 overflow-hidden rounded-card bg-navy-900 p-5 text-white shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop"
+                    prefetch={false} href={`/shops/${o.shop.id}`}
+                    className="relative flex h-full flex-col gap-2 overflow-hidden rounded-card bg-navy-900 p-5 text-white shadow-card motion-safe:transition-transform hover:-translate-y-0.5 hover:shadow-pop"
                   >
                     <span aria-hidden="true" className="absolute -end-8 -top-8 size-24 rounded-full bg-accent/25" />
                     <span className="relative w-fit rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-navy-950">

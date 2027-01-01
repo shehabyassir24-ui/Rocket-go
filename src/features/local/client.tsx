@@ -120,13 +120,15 @@ export function AdTile({
   if (expired) return null;
   return (
     <article id={"ad-" + id} ref={ref} className="lc-box scroll-mt-24">
-      <Link onClick={() => hit("clicks")} href={"/ads?show=" + id} className="block">
+      <Link prefetch={false} onClick={() => hit("clicks")} href={"/ads?show=" + id} className="block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          alt={title}
-          className={compact ? "w-full h-40 rounded-xl object-contain bg-surface-muted" : "w-full max-h-80 rounded-xl object-contain"}
+          alt={title} width={640} height={compact ? 320 : 480}
+          className={compact ? "w-full h-40 rounded-xl object-contain bg-surface-muted" : "w-full h-64 sm:h-80 rounded-xl object-contain"}
           loading="lazy" decoding="async"
-          src={"/local/media?id=" + image}
+          src={"/local/media?id=" + encodeURIComponent(image) + "&w=640"}
+          srcSet={[320,640,960].map(w => `/local/media?id=${encodeURIComponent(image)}&w=${w} ${w}w`).join(", ")}
+          sizes={compact ? "(min-width: 1024px) 360px, 100vw" : "(min-width: 640px) 50vw, 100vw"}
         />
         <div className="mt-3 flex items-center gap-3">
           <span className="lc-pill shrink-0 text-xs">{priority ? "★ مميز · مموّل" : "مموّل"}</span>

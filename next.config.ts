@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/brand/cache/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/merchant/products/bulk", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), payment=(), geolocation=(self)" }] },
       // The service worker must always be revalidated so updates ship safely.
       {

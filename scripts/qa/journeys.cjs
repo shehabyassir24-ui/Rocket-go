@@ -143,6 +143,14 @@ async function main() {
     await click(m,"تطبيق للمحدد");
     await click(m,"حفظ 2 منتج");
     await until("bulk stock saved",async()=>await db.product.count({where:{id:{in:rows.map(x=>x.id)},stockQuantity:30}})===2);
+    await open(m,"/merchant/products/bulk");
+    await m.getByRole("textbox",{name:"بحث بالاسم أو الباركود"}).fill("QA bulk");
+    await click(m,"تحديد كل النتائج (2)");
+    await m.getByRole("combobox",{name:"نوع التعديل الجماعي"}).selectOption("price");
+    await m.getByRole("textbox",{name:"القيمة الجديدة"}).fill("27");
+    await click(m,"تطبيق للمحدد");
+    await click(m,"حفظ 2 منتج");
+    await until("bulk prices saved",async()=>await db.product.count({where:{id:{in:rows.map(x=>x.id)},priceCents:2700}})===2);
     const dl=m.waitForEvent("download"); await click(m,"تنزيل CSV"); const downloaded=await dl; assert.ok(downloaded.suggestedFilename().endsWith(".csv"));
     await open(m,"/merchant/products/bulk");
     await m.getByRole("textbox",{name:"الباركود",exact:true}).fill("5901234123457");
@@ -234,9 +242,10 @@ async function main() {
     if(repairTicket && returnTrip.id===(await readRepair(repairTicket.id)).courierTripId) assert.equal((await readRepair(repairTicket.id)).status,"RETURNED");
   },a);
   await scenario("wanted-request-merchant-offer-customer-accept",async()=>{
-    await open(c,"/account/wanted/new"); await fill(c,{title:"QA طلب قطعة جديدة",description:"وصف تجربة فقط",quantity:"2"}); await field(c,"businessType").selectOption("supermarket"); await click(c,"انشر طلبي للمحلات");
+    await open(c,"/account/wanted/new"); await fill(c,{title:"QA طلب قطعة جديدة",description:"وصف تجربة فقط",quantity:"2"}); await field(c,"businessType").selectOption("supermarket"); await c.locator('input[type="file"]').setInputFiles({name:"wanted-photo.png",mimeType:"image/png",buffer:image}); await click(c,"انشر طلبي للمحلات");
     const request=await until("wanted created",()=>db.wantedRequest.findFirst({where:{customerId:data.users.customer.id,title:"QA طلب قطعة جديدة"}}));
     wantedId=request.id;
+    await until("wanted photograph saved",async()=> (await db.wantedRequest.findUnique({where:{id:wantedId}})).imageKey);
     await open(m,`/merchant/wanted/${wantedId}`); await fill(m,{priceEgp:"45",deliveryFeeEgp:"10",note:"عرض تجريبي"}); await click(m,"ابعت عرضي للعميل");
     const offer=await until("wanted offer",()=>db.wantedOffer.findFirst({where:{requestId:wantedId,merchantId:data.shopId}}));
     await open(c,`/account/wanted/${wantedId}`); await click(c,"اختار العرض ده"); await click(c,/أكّد بـ/);

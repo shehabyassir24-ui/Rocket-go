@@ -1,5 +1,6 @@
 "use client";
 
+import { preparePhoto } from "@/lib/uploads/prepare-photo";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -76,16 +77,19 @@ export function AddPhoto({ requestId, has }: { requestId: string; has: boolean }
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (!f) return;
-          setBusy(true);
-          const body = new FormData();
-          body.set("file", f);
-          const res = await fetch(`/api/v1/wanted/${requestId}/image`, { method: "POST", body }).catch(() => null);
-          setBusy(false);
-          setMsg(res?.ok ? null : res?.status === 415 ? "الملف مش صورة صالحة." : res?.status === 413 ? "الصورة أكبر من 5 ميجا." : "معرفناش نرفع الصورة.");
-          router.refresh();
+          e.target.value = "";
+          setBusy(true); setMsg(null);
+          try {
+            const body = new FormData();
+            body.set("file", await preparePhoto(f, "scan"));
+            const res = await fetch(`/api/v1/wanted/${requestId}/image`, { method: "POST", body });
+            if (!res.ok) throw new Error(res.status === 415 ? "الملف مش صورة صالحة." : res.status === 413 ? "حجم الصورة أكبر من الحد المسموح." : "معرفناش نرفع الصورة. جرّب تاني.");
+            router.refresh();
+          } catch (error) { setMsg(error instanceof Error ? error.message : "تعذر رفع الصورة."); }
+          finally { setBusy(false); }
         }}
       />
-      {msg ? <span className="text-xs text-danger-ink">{msg}</span> : null}
+      {msg ? <span role="alert" className="text-xs text-danger-ink">{msg}</span> : null}
     </label>
   );
 }

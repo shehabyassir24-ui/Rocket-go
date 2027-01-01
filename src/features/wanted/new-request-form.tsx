@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
+import { preparePhoto } from "@/lib/uploads/prepare-photo";
 import { createWantedAction, type CreateState } from "./actions";
 
 const idle: CreateState = {};
@@ -19,6 +20,7 @@ export function NewRequestForm({ types, addresses, initialTitle }: { types: { co
   const [preview, setPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const router = useRouter();
   const errors = state.fieldErrors ?? {};
 
@@ -37,8 +39,8 @@ export function NewRequestForm({ types, addresses, initialTitle }: { types: { co
     const body = new FormData();
     body.set("file", file);
     fetch(`/api/v1/wanted/${id}/image`, { method: "POST", body })
-      .catch(() => null)
-      .finally(() => router.push(`/account/wanted/${id}?new=1`)); // the request exists either way; a failed photo can be re-tried later
+      .then(response => router.push(`/account/wanted/${id}?new=1${response.ok ? "" : "&photo=failed"}`))
+      .catch(() => router.push(`/account/wanted/${id}?new=1&photo=failed`)); // keep the saved request and visibly offer a retry
   }, [state.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -57,18 +59,23 @@ export function NewRequestForm({ types, addresses, initialTitle }: { types: { co
             <span className="flex size-20 items-center justify-center rounded-control bg-canvas text-ink-muted"><Icon name="image" className="size-8" /></span>
           )}
           <span className="flex flex-col text-sm">
-            <span className="font-bold">{file ? "غيّر الصورة" : "صوّر الحاجة أو القطعة القديمة"}</span>
-            <span className="text-ink-muted">JPG أو PNG أو WebP، لحد 5 ميجا</span>
+            <span className="font-bold">{preparing ? "بنجّهز الصورة..." : file ? "غيّر الصورة" : "صوّر الحاجة أو القطعة القديمة"}</span>
+            <span className="text-ink-muted">JPG أو PNG أو WebP، لحد 25 ميجا قبل الضغط</span>
           </span>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
             capture="environment"
             className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setPhotoError(f && f.size > 5 * 1024 * 1024 ? "الصورة أكبر من 5 ميجابايت." : null);
-              setFile(f && f.size <= 5 * 1024 * 1024 ? f : null);
+            disabled={preparing || pending || uploading}
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              setPhotoError(null); setFile(null); setPreparing(true);
+              try { setFile(await preparePhoto(f, "scan")); }
+              catch (error) { setPhotoError(error instanceof Error ? error.message : "تعذر تجهيز الصورة."); }
+              finally { setPreparing(false); }
             }}
           />
         </label>
@@ -96,7 +103,7 @@ export function NewRequestForm({ types, addresses, initialTitle }: { types: { co
         <Icon name="shield" className="mt-0.5 size-4 shrink-0" />
         طلبك هيظهر للمحلات وفي «قائمة المطلوب» من غير اسمك ولا رقمك ولا عنوانك، المنطقة بس علشان يحسبوا التوصيل. متكتبش أرقام تليفونات أو لينكات.
       </p>
-      <Button type="submit" loading={pending || uploading} className="w-full sm:w-fit">
+      <Button type="submit" loading={pending || uploading || preparing} className="w-full sm:w-fit">
         <Icon name="send" className="size-4" /> انشر طلبي للمحلات
       </Button>
     </form>

@@ -140,6 +140,7 @@ export default async function MerchantOverviewPage() {
         <SectionGate result={packages}>{(d) => <StatCard label="الاشتراك" icon="star" tone={d.membership.current.state === "ACTIVE" ? "success" : "warning"} value={d.membership.current.state === "ACTIVE" ? `${formatNumber(d.membership.current.daysLeft ?? 0)} يوم` : "منتهي"} note={`الرصيد ${formatNumber(d.stars.balance)} جنيه`} />}</SectionGate>
       </div>
 
+      {shop.status === "APPROVED" && (shop.businessType === "phones" || shop.businessType === "phone_repair") && <Link href="/merchant/repairs" className="flex items-center gap-3 rounded-card border border-accent/40 bg-surface p-4"><Icon name="smartphone" className="size-6 text-accent-deep" /><span><b>قسم صيانة الموبايلات</b><span className="block text-sm text-ink-muted">استلام الأجهزة والتقارير والتسليم</span></span></Link>}
       {shop.status === "APPROVED" && <Link href="/merchant/operations" className="flex items-center gap-3 rounded-card border border-accent/40 bg-surface p-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-control bg-brand-soft text-accent-deep"><Icon name="chart" /></span>
         <span className="min-w-0 flex-1"><b>مركز العمليات ومختبر القرارات</b><span className="block text-sm text-ink-muted">تحليل الطلبات والربحية والمخزون والطاقة التشغيلية</span></span>

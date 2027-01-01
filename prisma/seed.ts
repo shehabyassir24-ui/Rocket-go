@@ -58,7 +58,8 @@ async function main() {
   const businessTypes = [
     { code: "restaurant", nameAr: "مطاعم", sortOrder: 1 },
     { code: "supermarket", nameAr: "سوبر ماركت", sortOrder: 2 },
-    { code: "phones", nameAr: "تليفونات", sortOrder: 3 },
+    { code: "phones", nameAr: "موبايلات - مبيعات", sortOrder: 3 },
+    { code: "phone_repair", nameAr: "موبايلات - صيانة", sortOrder: 3 },
     { code: "pharmacy", nameAr: "صيدليات", sortOrder: 4 },
     { code: "bakery", nameAr: "مخابز وحلويات", sortOrder: 5 },
     { code: "greengrocer", nameAr: "خضار وفاكهة", sortOrder: 6 },

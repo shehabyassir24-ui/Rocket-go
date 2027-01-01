@@ -4,6 +4,7 @@ export interface ShopSummary {
   name: string;
   description: string | null;
   businessType: string;
+  phoneRepairEnabled?: boolean;
   address: string | null;
   hasImage: boolean;
   isOpen: boolean;

@@ -5,6 +5,7 @@ const ICONS: Record<string, IconName> = {
   restaurant: "utensils",
   supermarket: "cart",
   phones: "smartphone",
+  phone_repair: "smartphone",
   pharmacy: "pill",
   bakery: "cake",
   greengrocer: "apple",

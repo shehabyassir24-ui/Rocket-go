@@ -6,11 +6,11 @@ import { cn } from "@/lib/cn";
 import { categoryStyle } from "./category-style";
 import type { ShopSummary } from "./types";
 
-export function ShopCard({ shop, typeLabel }: { shop: ShopSummary; typeLabel?: string }) {
+export function ShopCard({ shop, typeLabel, repair = false }: { shop: ShopSummary; typeLabel?: string; repair?: boolean }) {
   const style = categoryStyle(shop.businessType);
   return (
     <Link
-      href={`/shops/${shop.id}`}
+      href={repair ? `/shops/${shop.id}/repair` : `/shops/${shop.id}`}
       className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop"
     >
       <div className="relative overflow-hidden">

@@ -18,18 +18,18 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
       status: "APPROVED",
       owner: { status: "ACTIVE" }, // a suspended owner account hides the shop from customers
       ...subscribedMerchantWhere(at), // listed only while the monthly subscription (or free first month) runs
-      ...(filter.businessType ? { businessType: filter.businessType } : {}),
+      ...(filter.businessType === "phone_repair" ? { OR: [{ businessType: "phone_repair" }, { businessType: "phones", phoneRepairEnabled: true }] } : filter.businessType ? { businessType: filter.businessType } : {}),
       ...(filter.ids ? { id: { in: filter.ids } } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
     },
     orderBy: [{ membership: { grantedTier: "desc" } }, { name: "asc" }], // premium shops first
     take: 100,
-    select: { id: true, name: true, description: true, businessType: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } } },
+    select: { id: true, name: true, description: true, businessType: true, phoneRepairEnabled: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } } },
   });
   return rows.map((r) => {
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
     const busy = isPaused(r.pausedUntil, at);
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
   });
 }
 

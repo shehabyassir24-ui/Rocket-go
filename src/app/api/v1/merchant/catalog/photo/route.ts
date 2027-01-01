@@ -32,6 +32,6 @@ export async function POST(request: NextRequest) {
       const category = args.kind === "shop" ? await db.businessType.findUnique({ where: { code: shop.businessType }, select: { nameAr: true } }) : null;
       const bytes = await generateCatalogPhoto(args.kind, product?.nameAr ?? category?.nameAr ?? shop.businessType, product?.description ?? "");
       return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
-    } catch { return apiError(502, "IMAGE_GENERATION_FAILED"); }
+    } catch (error) { return error instanceof Error && error.message === "AI_QUOTA_EXCEEDED" ? apiError(429, "AI_QUOTA_EXCEEDED", "وصلنا للحد المجاني اليوم. جرّب بكرة أو ارفع صورة.") : apiError(502, "IMAGE_GENERATION_FAILED"); }
   } catch (e) { return mapThrown(e); }
 }

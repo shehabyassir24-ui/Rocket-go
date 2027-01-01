@@ -8,6 +8,8 @@ export interface ShopSummary {
   address: string | null;
   hasImage: boolean;
   isOpen: boolean;
+  /** Open and eligible to receive sales orders; private balance is never exposed. */
+  orderAvailable?: boolean;
   /** The shop pressed "busy": it is not taking orders for a while. */
   busy?: boolean;
   /** Usual preparation time in minutes, set by the shop. */

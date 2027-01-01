@@ -57,11 +57,12 @@ export async function loadShopPage(merchantId: string, filter: { q?: string; cat
     businessType: "",
     address: null,
     hasImage: false,
-    isOpen: true,
+    isOpen: false,
+    orderAvailable: false,
   };
   const contact = contactResult ?? { phones: [], social: {} };
   const reviews: ShopReviewsView = { summary: raw.summary, reviews: raw.reviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
-  return { shop, products: menu.products, hasMore: menu.hasMore, contact, reviews };
+  return { shop, products: menu.products.map(p => ({ ...p, isAvailable: p.isAvailable && shop.isOpen && shop.orderAvailable !== false })), hasMore: menu.hasMore, contact, reviews };
 }
 
 export interface PublicOfferView {

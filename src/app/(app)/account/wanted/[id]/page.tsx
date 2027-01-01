@@ -18,7 +18,7 @@ import { getMyWanted } from "@/server/wanted/service";
 export const metadata: Metadata = { title: "عروض طلبك" };
 export const dynamic = "force-dynamic";
 
-export default async function MyWantedDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
+export default async function MyWantedDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; photo?: string }> }) {
   const { user } = await requireRole("CUSTOMER");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [r, addresses] = await Promise.all([getMyWanted(user, id), listMyAddresses(user)]);
@@ -29,6 +29,8 @@ export default async function MyWantedDetail({ params, searchParams }: { params:
     <div className="flex flex-col gap-5">
       <Link href="/account/wanted" className="flex w-fit items-center gap-1 text-sm font-bold text-ink-muted hover:text-ink"><Icon name="chevronRight" className="size-4" /> طلباتي في «مطلوب»</Link>
       {r.targetName ? <Notice tone="info">طلب خاص مع {r.targetName} بس. {live ? "اتفقوا هنا على الأصناف ومنطقة التوصيل، وأكّد السعر قبل الدفع." : ""}</Notice> : sp.new ? <Notice tone="success">اتنشر طلبك وبعتناه للمحلات. هيوصلك إشعار مع كل عرض، ولو محدش لقاه دلوقتي هيفضل في قائمة المطلوب {30} يوم.</Notice> : null}
+
+      {sp.photo === "failed" && !r.hasImage ? <Notice tone="warning">طلبك اتنشر، لكن الصورة مرفعتش. اضغط «ضيف صورة» للمحاولة مرة تانية من غير ما تعمل طلب جديد.</Notice> : null}
 
       <Card className="flex flex-col gap-4 p-5 sm:flex-row">
         <SafeImage src={r.hasImage ? `/api/v1/wanted/${r.id}/image` : null} alt={r.title} className="aspect-square w-full shrink-0 rounded-card sm:w-40" fallbackIcon="search" />

@@ -11,7 +11,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { countMerchantOrderTabs, loadMerchantOffers, loadMerchantPackages, loadMerchantToday } from "@/features/merchant/data";
 import { ShopControls } from "@/features/merchant/shop-controls";
 import { PushPrompt } from "@/features/pwa/push-toggle";
-import { isPaused } from "@/server/merchants/availability";
+import { getOrderBalanceRequired, isPaused } from "@/server/merchants/availability";
 import { formatEgp } from "@/lib/money";
 import { SectionGate } from "@/features/shared/section-gate";
 import { MERCHANT_STATUS } from "@/features/shared/status";
@@ -35,13 +35,14 @@ const statusText = {
 export default async function MerchantOverviewPage() {
   const { user } = await requireRole("MERCHANT");
   const shop = await getOwnMerchant(user);
-  const [counts, offers, packages, today, hub, productCounts] = await Promise.all([
+  const [counts, offers, packages, today, hub, productCounts, minimumBalance] = await Promise.all([
     countMerchantOrderTabs(user).catch(() => null),
     loadMerchantOffers(user),
     loadMerchantPackages(user),
     loadMerchantToday(user).catch(() => null),
     loadMerchantHub(user).catch(() => null),
     shop?.status === "APPROVED" ? db.product.groupBy({ by:["isAvailable"], where:{ merchantId:shop.id, archivedAt:null }, _count:{_all:true} }) : Promise.resolve([]),
+    getOrderBalanceRequired(),
   ]);
 
   if (!shop) {
@@ -94,6 +95,13 @@ export default async function MerchantOverviewPage() {
           <Icon name="alert" className="size-5 shrink-0 text-danger" />
           اشتراك محلك منتهي، فالمحل مش ظاهر للعملاء. جدّد الاشتراك عشان يرجع يستقبل طلبات.
           <Icon name="chevronLeft" className="ms-auto size-5" />
+        </Link>
+      ) : null}
+      {shop.status === "APPROVED" && packages.status === "ready" && packages.data.membership.current.state === "ACTIVE" && packages.data.stars.balance < minimumBalance ? (
+        <Link href="/merchant/packages" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/5 p-4 font-semibold text-ink">
+          <Icon name="alert" className="size-5 shrink-0 text-danger" />
+          <span>استقبال طلبات المبيعات متوقف مؤقتًا: رصيدك {formatNumber(packages.data.stars.balance)} جنيه، والمطلوب {formatNumber(minimumBalance)} جنيه على الأقل حسب إعدادات رسوم الطلب. اشحن الرصيد لتفعيل الاستقبال.</span>
+          <Icon name="chevronLeft" className="ms-auto size-5 shrink-0" />
         </Link>
       ) : null}
       {shop.status === "APPROVED" ? <PushPrompt text="يوصلك تنبيه بكل طلب جديد ورسالة من العميل، حتى والموقع مقفول." /> : null}

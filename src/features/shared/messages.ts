@@ -40,7 +40,7 @@ export const PLACE_ORDER_MESSAGES: Record<string, string> = {
   TRADING_NOT_CONFIGURED: "استقبال الطلبات لم يبدأ بعد (الإدارة لم تحدد مهلة رد التاجر).",
   POINTS_TOO_LOW: "نقاطك مش كفاية للمكافأة دي. اختار مكافأة تانية أو كمّل من غيرها.",
   REWARD_NOT_APPLICABLE: "المكافأة دي مش متاحة على الطلب ده (مثلاً التوصيل مجاني أصلاً).",
-  MERCHANT_UNAVAILABLE: "أحد الأنشطة في سلتك لا يستقبل طلبات الآن (مغلق أو متوقف مؤقتاً).",
+  MERCHANT_UNAVAILABLE: "أحد الأنشطة في سلتك لا يستقبل طلبات حاليًا. جرّب لاحقًا أو اختر نشاطًا آخر.",
 };
 
 export const ADDRESS_MESSAGES: Record<string, string> = {

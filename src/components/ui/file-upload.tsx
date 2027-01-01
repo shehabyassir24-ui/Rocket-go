@@ -5,7 +5,8 @@ import { cn } from "@/lib/cn";
 import { Icon } from "./icon";
 
 export const DEFAULT_ACCEPT = ["image/jpeg", "image/png", "image/webp"] as const;
-export const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+// Keep multipart server actions below the 4 MB request limit. Receipts stay unmodified.
+export const DEFAULT_MAX_BYTES = 3 * 1024 * 1024;
 
 export type FileCheck = { ok: true } | { ok: false; error: string };
 
@@ -90,8 +91,8 @@ export function FileUpload({ label, name, hint, error, disabled, required, accep
           )}
         </span>
         <span className="min-w-0 flex-1 text-sm">
-          <span className="block font-semibold text-ink">{fileName ?? "اختر صورة"}</span>
-          <span className="block text-ink-muted">{hint ?? "JPG أو PNG أو WebP حتى 5 ميجابايت"}</span>
+          <span className="block break-all font-semibold text-ink">{fileName ?? "اختر صورة"}</span>
+          <span className="block text-ink-muted">{hint ?? `JPG أو PNG أو WebP حتى ${Math.round(maxBytes / 1024 / 1024)} ميجابايت`}</span>
         </span>
         <input
           ref={inputRef}

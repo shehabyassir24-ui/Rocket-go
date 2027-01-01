@@ -9,7 +9,7 @@ import { PHOTO_PRESETS, type PhotoKind } from "@/lib/uploads/catalog-photo";
 type Draft = { file: File; originalBytes: number; generated: boolean };
 const messages: Record<number, string> = {
   403: "ليس لديك صلاحية لتنفيذ العملية.", 404: "العنصر غير موجود.", 409: "لا يمكن التعديل في الحالة الحالية.",
-  413: "الملف أكبر من الحجم المسموح.", 415: "الصورة غير صالحة.", 429: "تم بلوغ حد المحاولات. حاول لاحقًا.",
+  413: "الملف أكبر من الحجم المسموح.", 415: "الصورة غير صالحة.", 429: "وصلنا للحد اليومي لتوليد الصور. جرّب بكرة أو ارفع صورة من جهازك.",
   502: "تعذر إنشاء الصورة. يمكنك رفع صورة حقيقية.", 503: "خدمة إنشاء الصور غير مفعّلة حاليًا.",
 };
 const kb = (size: number) => `${Math.max(1, Math.round(size / 1024))} كيلوبايت`;
@@ -33,7 +33,7 @@ export function CatalogPhotoEditor({ kind, productId, uploadUrl, previewUrl, has
 
   async function pick(file?: File) {
     if (!file) return;
-    setStatus(null); setBusy("جاري ضغط الصورة وتجهيز المعاينة…");
+    setStatus(null); setDraft(null); setBusy("جاري ضغط الصورة وتجهيز المعاينة…");
     try { setDraft({ file: await preparePhoto(file, kind), originalBytes: file.size, generated: false }); }
     catch (e) { setStatus({ ok: false, text: e instanceof Error ? e.message : "تعذر قراءة الصورة." }); }
     finally { setBusy(""); }

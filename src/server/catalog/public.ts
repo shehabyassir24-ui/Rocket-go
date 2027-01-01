@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
 import { parseSocialLinks, type SocialLinks } from "@/lib/catalog/shop-contact";
-import { isPaused } from "@/server/merchants/availability";
+import { getOrderBalanceRequired, isPaused } from "@/server/merchants/availability";
 import { subscribedMerchantWhere } from "@/server/memberships/active";
 
 /**
@@ -13,7 +13,7 @@ import { subscribedMerchantWhere } from "@/server/memberships/active";
  */
 export async function listPublicMerchants(filter: { q?: string; businessType?: string; ids?: string[] } = {}, at: Date = new Date()) {
   const q = (filter.q ?? "").trim().slice(0, 60);
-  const rows = await db.merchant.findMany({
+  const [minimum, rows] = await Promise.all([getOrderBalanceRequired(), db.merchant.findMany({
     where: {
       status: "APPROVED",
       owner: { status: "ACTIVE" }, // a suspended owner account hides the shop from customers
@@ -24,12 +24,13 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
     },
     orderBy: [{ membership: { grantedTier: "desc" } }, { name: "asc" }], // premium shops first
     take: 100,
-    select: { id: true, name: true, description: true, businessType: true, phoneRepairEnabled: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } } },
-  });
+    select: { id: true, name: true, description: true, businessType: true, phoneRepairEnabled: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } }, owner: { select: { starAccount: { select: { balance: true } } } } },
+  })]);
   return rows.map((r) => {
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
     const busy = isPaused(r.pausedUntil, at);
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen: isOpenAt(hours?.ok ? hours.value : null, at) && !busy, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
+    const isOpen = isOpenAt(hours?.ok ? hours.value : null, at) && !busy;
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen, orderAvailable: isOpen && (r.owner.starAccount?.balance ?? 0) >= minimum, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
   });
 }
 

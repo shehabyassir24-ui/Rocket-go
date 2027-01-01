@@ -1,0 +1,82 @@
+name: Launch QA - real browser
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/qa/**"
+      - "prisma/**"
+      - ".github/workflows/launch-qa.yml"
+      - "package*.json"
+      - "next.config.ts"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: rocket_e2e_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U qa -d rocket_e2e_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ROCKET_QA: "1"
+      DATABASE_URL: postgresql://qa:qa@127.0.0.1:5432/rocket_e2e_test
+      APP_URL: https://127.0.0.1:3443
+      SESSION_SECRET: qa-only-generated-environment-not-production-0123456789
+      DATA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      OTP_PROVIDER: disabled
+      EMAIL_PROVIDER: disabled
+      CAPTCHA_PROVIDER: turnstile
+      TURNSTILE_SITE_KEY: "1x00000000000000000000AA"
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA"
+      STORAGE_PROVIDER: database
+      STORAGE_DIR: /tmp/rocket-qa-storage
+      QA_FIXTURE: /tmp/rocket-e2e-fixture.json
+      ROCKET_IMAGE_PROVIDER: cloudflare
+      ROCKET_CF_AI_ACCOUNT_ID: ""
+      ROCKET_CF_AI_TOKEN: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install isolated pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rocket-browser" --no-save --package-lock=false playwright@1.58.2
+          "$RUNNER_TEMP/rocket-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ROCKET_PLAYWRIGHT_PATH=$RUNNER_TEMP/rocket-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Prepare disposable schema and synthetic accounts
+        run: |
+          echo "QA_PASSWORD=Qa-$(openssl rand -hex 16)!" >> "$GITHUB_ENV"
+          echo "QA_TOTP_HEX=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+          npx prisma migrate deploy
+          npx tsx prisma/seed.ts
+      - run: npx tsx scripts/qa/seed.ts
+      - name: Build and run production app behind local TLS
+        run: |
+          npm run build
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/rocket-qa-key.pem -out /tmp/rocket-qa-cert.pem -days 1 -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+          npm run start -- --hostname 127.0.0.1 > /tmp/rocket-qa-next.log 2>&1 &
+          node scripts/qa/proxy.cjs > /tmp/rocket-qa-proxy.log 2>&1 &
+          for attempt in {1..80}; do curl --fail --insecure --silent https://127.0.0.1:3443/ > /dev/null && break; sleep 2; done
+          curl --fail --insecure --silent https://127.0.0.1:3443/ >/dev/null
+      - name: Run browser journeys and route audit
+        run: node scripts/qa/journeys.cjs
+      - name: Preserve QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-qa-evidence
+          path: |
+            /tmp/rocket-qa-report/
+            /tmp/rocket-qa-next.log
+          retention-days: 7

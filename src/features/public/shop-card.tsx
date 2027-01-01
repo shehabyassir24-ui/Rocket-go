@@ -8,6 +8,7 @@ import type { ShopSummary } from "./types";
 
 export function ShopCard({ shop, typeLabel, repair = false }: { shop: ShopSummary; typeLabel?: string; repair?: boolean }) {
   const style = categoryStyle(shop.businessType);
+  const takingOrders = shop.isOpen && (repair || shop.orderAvailable !== false);
   return (
     <Link
       href={repair ? `/shops/${shop.id}/repair` : `/shops/${shop.id}`}
@@ -15,9 +16,9 @@ export function ShopCard({ shop, typeLabel, repair = false }: { shop: ShopSummar
     >
       <div className="relative overflow-hidden">
         <SafeImage alt="" src={shop.hasImage ? `/api/v1/shops/${shop.id}/image` : null} fallbackIcon={style.icon} fit="contain" className="dot-grid-light aspect-video w-full bg-navy-900 text-accent transition-transform duration-300 group-hover:scale-105" />
-        <span className={cn("absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold backdrop-blur", shop.isOpen ? "bg-white/95 text-success-ink" : "bg-white/90 text-ink-muted")}>
-          <span className={cn("size-1.5 rounded-full", shop.isOpen ? "bg-success" : "bg-ink-faint")} />
-          {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}
+        <span className={cn("absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold backdrop-blur", takingOrders ? "bg-white/95 text-success-ink" : "bg-white/90 text-ink-muted")}>
+          <span className={cn("size-1.5 rounded-full", takingOrders ? "bg-success" : "bg-ink-faint")} />
+          {takingOrders ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : shop.isOpen ? "الطلبات متوقفة" : "مغلق الآن"}
         </span>
         {shop.featured ? (
           <span className="absolute end-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-navy-950 shadow-gold">

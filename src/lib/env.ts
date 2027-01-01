@@ -65,6 +65,12 @@ const schema = z
     // Providers that need credentials.
     if (env.OTP_PROVIDER === "http") {
       if (!env.SMS_API_URL) issue("SMS_API_URL", "required when OTP_PROVIDER=http");
+      else {
+        try {
+          const gateway = new URL(env.SMS_API_URL);
+          if (gateway.protocol !== "https:" || gateway.username || gateway.password) issue("SMS_API_URL", "must be a credential-free HTTPS API URL");
+        } catch { issue("SMS_API_URL", "invalid API URL"); }
+      }
       if (!env.SMS_API_TOKEN) issue("SMS_API_TOKEN", "required when OTP_PROVIDER=http");
     }
     if (env.EMAIL_PROVIDER === "resend") {

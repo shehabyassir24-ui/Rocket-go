@@ -71,6 +71,9 @@ async function login(p,role) {
   await click(p,"دخول");
   const dashboard = role==="admin"?"/admin":role==="driver"?"/driver":["merchant","repair","pending"].includes(role)?"/merchant":"/account";
   await p.waitForURL(u=>u.pathname===dashboard,{timeout:20000});
+  const cookie=(await p.context().cookies(origin)).find(c=>c.name==="__Host-rocket_session");
+  assert.ok(cookie,"production session cookie missing");
+  assert.equal(cookie.secure,true);assert.equal(cookie.httpOnly,true);assert.equal(cookie.sameSite,"Lax");assert.equal(cookie.path,"/");
   await p.waitForLoadState("networkidle",{timeout:5000}).catch(()=>{});
 }
 const readOrder = id => db.order.findUnique({where:{id}});
@@ -269,6 +272,28 @@ async function main() {
     await review.getByRole("button",{name:/حفظ|إرسال/}).click();
     await until("customer review",()=>db.shopReview.findFirst({where:{orderId:oid}}));
   },d);
+  await scenario("delivery-finance-80-20-and-idempotent-reconciliation",async()=>{
+    assert.ok(mainOrder,"order prerequisite missing");
+    const record=await db.deliveryRecord.findUniqueOrThrow({where:{orderId:mainOrder.id}});
+    assert.equal(record.collectionStatus,"COLLECTED");
+    assert.equal(record.feeExpectedCents,1000);
+    assert.equal(record.rocketRiderPercent,80);
+    assert.equal(record.rocketShareCents,200);
+    assert.equal(record.rocketSettledAt,null);
+    await open(a,"/admin/delivery-finance");
+    const form=a.locator(`form:has(input[name="id"][value="${record.id}"])`);
+    await form.locator('[name="reference"]').fill("QA-FINANCE-ONLY");
+    await form.locator('[name="received"]').check();
+    await form.getByRole("button",{name:"تسجيل الاستلام"}).click();
+    await until("Rocket share reconciled",async()=> (await db.deliveryRecord.findUniqueOrThrow({where:{id:record.id}})).rocketSettledAt);
+    const paid=await db.deliveryRecord.findUniqueOrThrow({where:{id:record.id}});
+    assert.equal(paid.rocketSettlementRef,"QA-FINANCE-ONLY");
+    const audits=await db.auditLog.count({where:{entityId:record.id,action:"ROCKET_DELIVERY_SHARE_RECEIVED"}});
+    assert.equal(audits,1);
+    await open(a,"/admin/delivery-finance");
+    assert.equal(await a.locator(`form:has(input[name="id"][value="${record.id}"])`).count(),0);
+    console.log("FINANCE",JSON.stringify({deliveryFeeCents:1000,riderCents:800,rocketCents:200,reconciled:true,auditRecords:audits}));
+  },a);
   await scenario("repair-intake-quote-approval-report-return-courier",async()=>{
     await open(c,`/shops/${data.repairShopId}/repair`);
     await fill(c,{device:"QA هاتف اختبار",issue:"اختبار الشاشة فقط",deviceValue:"4000"}); await click(c,"إرسال طلب صيانة");
@@ -322,6 +347,19 @@ async function main() {
     await open(c,"/admin",null); assert.ok(!(await c.getByText("لوحة الإدارة",{exact:true}).count()));
     await open(d,"/merchant/products",null); assert.ok(!(await d.getByText("لوحة التاجر",{exact:true}).count()));
   },g);
+  await scenario("protected-scheduler-all-jobs-and-no-credentials",async()=>{
+    const path=origin+"/api/internal/jobs/all";
+    assert.equal((await g.request.post(path)).status(),401);
+    assert.equal((await g.request.post(path,{headers:{Authorization:"Bearer incorrect-test-token"}})).status(),401);
+    const res=await g.request.post(path,{headers:{Authorization:"Bearer "+process.env.CRON_SECRET}});
+    assert.equal(res.status(),200);
+    const result=await res.json();
+    for(const key of ["whatsapp","membership-maintenance","daily-stars","plan-reminders","refund-overdue","monthly-rewards","settlements"]) {
+      assert.ok(Object.hasOwn(result,key),"missing job "+key);
+      assert.notEqual(result[key]?.failed,true,key+" failed");
+    }
+    assert.equal(result.whatsapp?.disabled,true,"QA must never send WhatsApp");
+  },g);
   // Discover every page in the actual source tree; resolve dynamic paths with synthetic IDs.
   const dynamic = {"/shops/[id]":`/shops/${data.shopId}`,"/shops/[id]/products/[productId]":`/shops/${data.shopId}/products/${data.productId}`,"/shops/[id]/repair":`/shops/${data.repairShopId}/repair`,"/merchant/products/[id]":`/merchant/products/${data.productId}`,"/admin/shops/[id]":`/admin/shops/${data.shopId}`,"/merchant/wanted/[id]":`/merchant/wanted/${data.wantedId}`,"/account/wanted/[id]":`/account/wanted/${wantedId}`,"/account/orders/[id]":parentId?`/account/orders/${parentId}`:null,"/merchant/orders/[id]":mainOrder?`/merchant/orders/${mainOrder.id}`:null,"/merchant/open/[target]":mainOrder?`/merchant/open/orders-${mainOrder.id}`:null,"/legal/[slug]":"/legal/privacy"};
   const discovered=fs.readdirSync(path.join(process.cwd(),"src/app"),{recursive:true}).filter(f=>f.endsWith("page.tsx")).map(f=>"/"+f.replace(/(^|\/)page\.tsx$/,"").split("/").filter(part=>!part.startsWith("(")).join("/")).map(p=>p.replace(/\/$/,"")||"/");
@@ -358,8 +396,8 @@ async function main() {
   if(report.pageErrors.length) console.error("PAGE_ERRORS", JSON.stringify(report.pageErrors));
   if(report.firstParty5xx.length) console.error("FIRST_PARTY_5XX", JSON.stringify(report.firstParty5xx));
   if(report.layout.length) console.log("OVERFLOW", JSON.stringify(report.layout));
-  // Genuine errors and missing scenarios stop launch; layout observations remain in evidence for review.
-  if(report.failures.length||report.pageErrors.length||report.firstParty5xx.length) process.exitCode=1;
+  // Genuine errors, failed scenarios and horizontal overflow stop the release.
+  if(report.failures.length||report.pageErrors.length||report.firstParty5xx.length||report.layout.length) process.exitCode=1;
  }
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

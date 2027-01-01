@@ -4,6 +4,7 @@ on:
     paths:
       - "src/**"
       - "scripts/qa/**"
+      - "scripts/ops/**"
       - "prisma/**"
       - ".github/workflows/launch-qa.yml"
       - "package*.json"
@@ -14,7 +15,7 @@ permissions:
 jobs:
   real-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 24
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -27,6 +28,7 @@ jobs:
           --health-cmd "pg_isready -U qa -d rocket_e2e_test" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       ROCKET_QA: "1"
+      CRON_SECRET: qa-only-scheduler-test-no-production-access
       DATABASE_URL: postgresql://qa:qa@127.0.0.1:5432/rocket_e2e_test
       APP_URL: https://127.0.0.1:3443
       SESSION_SECRET: qa-only-generated-environment-not-production-0123456789
@@ -51,8 +53,8 @@ jobs:
       - run: npm ci
       - name: Install isolated pinned browser test runner
         run: |
-          npm install --prefix "$RUNNER_TEMP/rocket-browser" --no-save --package-lock=false playwright@1.58.2
-          "$RUNNER_TEMP/rocket-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/rocket-browser" --no-save --package-lock=false playwright@1.58.2 lighthouse@12.8.2
+          "$RUNNER_TEMP/rocket-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
           echo "ROCKET_PLAYWRIGHT_PATH=$RUNNER_TEMP/rocket-browser/node_modules/playwright" >> "$GITHUB_ENV"
       - name: Prepare disposable schema and synthetic accounts
         run: |
@@ -71,6 +73,27 @@ jobs:
           curl --fail --insecure --silent https://127.0.0.1:3443/ >/dev/null
       - name: Run browser journeys and route audit
         run: node scripts/qa/journeys.cjs
+      - name: Verify security headers and readiness
+        env:
+          NODE_EXTRA_CA_CERTS: /tmp/rocket-qa-cert.pem
+        run: node scripts/ops/smoke.mjs --local
+      - name: Verify Android and iOS browser engines
+        run: node scripts/qa/mobile.cjs
+      - name: Load test up to 200 simultaneous requests (isolated only)
+        env:
+          NODE_EXTRA_CA_CERTS: /tmp/rocket-qa-cert.pem
+        run: node scripts/qa/load.cjs
+      - name: Lighthouse mobile and desktop baseline
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(node -e 'console.log(require(process.env.ROCKET_PLAYWRIGHT_PATH).chromium.executablePath())')"
+          launcher="$RUNNER_TEMP/rocket-browser/node_modules/.bin/lighthouse"
+          flags="--headless --no-sandbox --disable-dev-shm-usage --ignore-certificate-errors --disable-extensions"
+          "$launcher" "$APP_URL/" --chrome-flags="$flags" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/rocket-qa-report/lighthouse-mobile.json --quiet
+          "$launcher" "$APP_URL/" --preset=desktop --chrome-flags="$flags" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/rocket-qa-report/lighthouse-desktop.json --quiet
+          node scripts/qa/lighthouse-summary.cjs /tmp/rocket-qa-report/lighthouse-mobile.json /tmp/rocket-qa-report/lighthouse-desktop.json
+      - name: Restore encrypted snapshot into disposable database
+        run: bash scripts/qa/backup-restore.sh
       - name: Preserve QA evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -8,7 +8,7 @@ export interface HttpSmsConfig {
   timeoutMs?: number;
 }
 
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
+export type FetchLike = (url: string, init: { method: string; redirect: "error"; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
 const PURPOSE_TEXT: Record<string, string> = {
   SIGNUP: "رمز تفعيل حسابك في Rocket",
@@ -22,11 +22,13 @@ export function otpMessage(purpose: string, code: string): string {
 
 export async function sendOtpViaHttp(config: HttpSmsConfig, phone: string, purpose: string, code: string, fetchFn: FetchLike): Promise<void> {
   if (!/^\+?\d{8,15}$/.test(phone) || !/^\d{6}$/.test(code)) throw new Error("Invalid SMS arguments");
+  const url = new URL(config.url);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("SMS gateway must be a credential-free HTTPS URL");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 5000);
   try {
     const response = await fetchFn(config.url, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: `Bearer ${config.token}` },
       body: JSON.stringify({ to: phone, message: otpMessage(purpose, code), ...(config.sender ? { sender: config.sender } : {}) }),
       signal: controller.signal,

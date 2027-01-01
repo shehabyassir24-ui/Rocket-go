@@ -34,6 +34,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: node --test scripts/ops/*.test.mjs
       - name: Apply production migrations to the disposable CI database
         run: npx prisma migrate deploy
       - name: Integration tests (real PostgreSQL)

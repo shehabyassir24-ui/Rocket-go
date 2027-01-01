@@ -12,7 +12,7 @@ describe("AI catalog illustration", () => {
     const mock = vi.fn(async () => new Response(JSON.stringify({ data: [{ b64_json: source.toString("base64") }] }), { status: 200 }));
     const bytes = await generateCatalogPhoto("product", "Tea", "Box", mock as unknown as typeof fetch);
     expect(mock).toHaveBeenCalledTimes(1);
-    expect(mock).toHaveBeenCalledWith("https://api.openai.com/v1/images/generations", expect.objectContaining({ method: "POST", body: expect.stringContaining('"model":"gpt-image-2.6-flare"') }));
+    expect(mock).toHaveBeenCalledWith("https://api.openai.com/v1/images/generations", expect.objectContaining({ method: "POST", redirect: "error", body: expect.stringContaining('"model":"gpt-image-2.6-flare"') }));
     expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 768, height: 768 });
     expect(bytes.length).toBeLessThan(180 * 1024);
     const sample = await sharp(bytes).extract({ left: 560, top: 713, width: 1, height: 1 }).raw().toBuffer();
@@ -26,7 +26,7 @@ describe("AI catalog illustration", () => {
     const source = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
     const mock = vi.fn(async () => new Response(JSON.stringify({ success: true, result: { image: source.toString("base64") } }), { status: 200 }));
     const bytes = await generateCatalogPhoto("shop", "Grocery", "", mock as unknown as typeof fetch);
-    expect(mock).toHaveBeenCalledWith(`https://api.cloudflare.com/client/v4/accounts/${"a".repeat(32)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, expect.objectContaining({ method: "POST", body: expect.stringContaining('"steps":4') }));
+    expect(mock).toHaveBeenCalledWith(`https://api.cloudflare.com/client/v4/accounts/${"a".repeat(32)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, expect.objectContaining({ method: "POST", redirect: "error", body: expect.stringContaining('"steps":4') }));
     expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 960, height: 540 });
     const quota = vi.fn(async () => new Response("quota", { status: 429 }));
     await expect(generateCatalogPhoto("product", "Tea", "", quota as unknown as typeof fetch)).rejects.toThrow("AI_QUOTA_EXCEEDED");

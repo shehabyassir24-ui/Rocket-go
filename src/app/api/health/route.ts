@@ -19,7 +19,12 @@ export async function GET(): Promise<NextResponse> {
   }
   const dbStart = performance.now();
   try {
-    await db.$queryRaw`SELECT 1 FROM "BusinessType" LIMIT 1`;
+    // Resolve a required application table and detect unfinished/failed migrations without returning row data.
+    const [status] = await db.$queryRaw<{ incomplete: boolean; schemaPresent: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM "BusinessType" LIMIT 1) AS "schemaPresent",
+             EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS incomplete
+    `;
+    if (status?.incomplete) return NextResponse.json({ ok: false, problem: "MIGRATIONS" }, { status: 503, headers });
   } catch (error) {
     const code = (error as { code?: string; meta?: { code?: string } })?.meta?.code;
     const missing = code === "42P01";

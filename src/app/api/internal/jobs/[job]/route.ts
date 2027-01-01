@@ -33,8 +33,8 @@ async function runAllJobs(): Promise<Record<string, unknown>> {
   for (const [name, run] of steps) {
     try {
       out[name] = await run();
-    } catch (error) {
-      console.error(`job ${name} failed`, error);
+    } catch {
+      console.error(`job ${name} failed`);
       out[name] = { failed: true };
     }
   }

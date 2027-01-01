@@ -1,51 +1,70 @@
-name: Weekly database backup
-# An encrypted copy of the production database, kept as a private workflow artifact for 30 days.
-# Needs two repository secrets (Settings > Secrets and variables > Actions):
-#   BACKUP_DATABASE_URL  the direct (unpooled) Neon connection string
-#   BACKUP_PASSPHRASE    a long random passphrase; keep a copy somewhere safe, without it the backup cannot be opened
-# Restore: gpg -d rocket.dump.gpg > rocket.dump && pg_restore --no-owner -d "$TARGET_URL" rocket.dump
+name: Daily encrypted database backup
+# Production data must never be uploaded to a public repository, even if encrypted.
+# Owner enables this workflow by moving it to a private repository with the required secrets.
 on:
   schedule:
-    - cron: "17 2 * * 5" # Fridays, 02:17 UTC
+    - cron: "17 2 * * *"
   workflow_dispatch:
-
 permissions:
   contents: read
-
+concurrency:
+  group: rocket-production-backup
+  cancel-in-progress: false
 jobs:
   backup:
+    if: github.event.repository.private || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    timeout-minutes: 25
     steps:
-      - name: Check configuration
-        id: cfg
+      - name: Require private storage and strong credentials
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$BACKUP_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "Backup secrets are not set; skipping." && echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
+            echo "::error::Production backups are blocked on public repositories. Configure a private backup repository or storage first."
+            exit 1
           fi
-      - name: Install PostgreSQL 17 client
-        if: steps.cfg.outputs.ready == 'true'
+          if [ -z "$BACKUP_DATABASE_URL" ] || [ "${#BACKUP_PASSPHRASE}" -lt 32 ]; then
+            echo "::error::Configure a direct production database URL and a random passphrase of at least 32 characters."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, sys
+          from urllib.parse import urlsplit, parse_qs
+          url = urlsplit(os.environ["BACKUP_DATABASE_URL"])
+          if url.scheme not in ("postgres", "postgresql") or not url.hostname or "-pooler" in url.hostname or parse_qs(url.query).get("sslmode", [""])[0] not in ("require", "verify-full", "verify-ca"):
+              sys.exit("A direct PostgreSQL TLS connection (sslmode=require or stronger) is required.")
+          PY
+      - name: Install PostgreSQL client 17
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
-      - name: Dump and encrypt
-        if: steps.cfg.outputs.ready == 'true'
+      - name: Stream encrypted backup and verify archive
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
-          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
-            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o rocket.dump.gpg 3<<<"$BACKUP_PASSPHRASE"
+          umask 077
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges --dbname="$BACKUP_DATABASE_URL" \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 --passphrase-fd 3 -o rocket.dump.gpg 3<<<"$BACKUP_PASSPHRASE"
           test -s rocket.dump.gpg
-          ls -lh rocket.dump.gpg
+          # Full decryption authenticates the encrypted stream. pg_restore reads and decompresses the whole archive.
+          # No plaintext dump is written to disk or uploaded.
+          gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 rocket.dump.gpg 3<<<"$BACKUP_PASSPHRASE" \
+            | /usr/lib/postgresql/17/bin/pg_restore --no-owner --no-privileges --file=/dev/null
+          sha256sum rocket.dump.gpg > rocket.dump.gpg.sha256
+          echo "Encrypted backup validated."
       - uses: actions/upload-artifact@v4
-        if: steps.cfg.outputs.ready == 'true'
         with:
           name: rocket-db-${{ github.run_number }}
-          path: rocket.dump.gpg
+          path: |
+            rocket.dump.gpg
+            rocket.dump.gpg.sha256
           retention-days: 30
           if-no-files-found: error

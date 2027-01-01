@@ -487,6 +487,17 @@ describe("tracked inventory", () => {
     expect(await db.parentOrder.count()).toBe(1);
     expect((await db.product.findUniqueOrThrow({where:{id:w.a.product.id}})).stockQuantity).toBe(0);
   });
+  it("twenty concurrent checkouts cannot oversell eight available units", async () => {
+    await db.product.update({ where: { id: w.a.product.id }, data: { stockQuantity: 8 } });
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+      placeOrder(w.customer, { idempotencyKey: "load-order-" + i, addressId: w.addressId, lines: [{ productId: w.a.product.id, quantity: 1 }] })));
+    expect(results.filter(r => r.ok)).toHaveLength(8);
+    expect(results.filter(r => !r.ok)).toHaveLength(12);
+    expect(results.filter(r => !r.ok).every(r => r.error === "PRODUCT_UNAVAILABLE")).toBe(true);
+    expect(await db.parentOrder.count()).toBe(8);
+    expect(await db.order.count()).toBe(8);
+    expect((await db.product.findUniqueOrThrow({ where: { id: w.a.product.id } })).stockQuantity).toBe(0);
+  }, 30_000);
   it("only one of two competing carts can reserve the final unit", async () => {
     await db.product.update({where:{id:w.a.product.id},data:{stockQuantity:1}});
     const results = await Promise.all(["inventory-race-1","inventory-race-2"].map(idempotencyKey=>placeOrder(w.customer,{idempotencyKey,addressId:w.addressId,lines:[{productId:w.a.product.id,quantity:1}]})));

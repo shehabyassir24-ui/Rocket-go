@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { apiError, apiOk, checkMutation, currentActor, mapThrown } from "@/server/api/http";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { listOwnProducts } from "@/server/catalog/products";
 import { saveCatalogBatch } from "@/server/catalog/bulk";
 
 export async function POST(request: NextRequest) {
@@ -15,6 +16,14 @@ export async function POST(request: NextRequest) {
     let raw: unknown;
     try { raw = JSON.parse(body); } catch { return apiError(400, "INVALID_JSON"); }
     const result = await saveCatalogBatch(actor, raw);
-    return apiOk(result, result.ok ? 200 : 422);
+    if (!result.ok) return apiOk(result, 422);
+    // A committed batch must remain a success even if the follow-up read fails.
+    const products = await listOwnProducts(actor).catch(() => null);
+    const catalog = products?.map(p => ({
+      id: p.id, version: p.updatedAt.toISOString(), name: p.nameAr, description: p.description ?? "",
+      price: (p.priceCents / 100).toFixed(2), categoryId: p.categoryId, barcode: p.barcode ?? "",
+      stock: p.stockQuantity === null ? "" : String(p.stockQuantity), isAvailable: p.isAvailable,
+    })) ?? null;
+    return apiOk({ ...result, catalog });
   } catch (e) { return mapThrown(e); }
 }

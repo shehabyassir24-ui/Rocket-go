@@ -25,6 +25,7 @@ async function readResponse(response: Response) {
 
 export function BulkCatalog({ initial, categories, aiEnabled }: { initial: CatalogRow[]; categories: Category[]; aiEnabled: boolean }) {
   const [catalog, setCatalog] = useState(initial);
+  const [baseline, setBaseline] = useState(initial);
   const [draft, setDraft] = useState<CatalogRow[]>([]);
   const [tab, setTab] = useState<Tab>("catalog");
   const [search, setSearch] = useState("");
@@ -41,7 +42,7 @@ export function BulkCatalog({ initial, categories, aiEnabled }: { initial: Catal
   const [error, setError] = useState("");
   const [problems, setProblems] = useState<RowProblem[]>([]);
   const rows = tab === "catalog" ? catalog : draft;
-  const dirty = useMemo(() => catalog.filter((r,i) => JSON.stringify(r) !== JSON.stringify(initial[i])), [catalog, initial]);
+  const dirty = useMemo(() => catalog.filter((r,i) => JSON.stringify(r) !== JSON.stringify(baseline[i])), [catalog, baseline]);
   const filtered = useMemo(() => rows.map((r,i) => ({ r, i })).filter(({r}) => (!categoryFilter || r.categoryId === categoryFilter) && (!search.trim() || (r.name + " " + r.barcode).toLowerCase().includes(search.trim().toLowerCase()))), [rows, search, categoryFilter]);
   const lastPage = Math.max(0, Math.ceil(filtered.length / PAGE) - 1);
   const currentPage = Math.min(page, lastPage);
@@ -135,8 +136,14 @@ export function BulkCatalog({ initial, categories, aiEnabled }: { initial: Catal
     try {
       const result = await readResponse(await fetch("/api/v1/merchant/catalog", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ rows: changed }) }));
       if (!result.ok) { setProblems(result.problems); setError("لم يتم الحفظ. راجع الأخطاء."); return; }
-      window.alert("تم إضافة " + result.created + " وتعديل " + result.updated + " منتج بنجاح.");
-      window.location.reload();
+      const success = "تم إضافة " + result.created + " وتعديل " + result.updated + " منتج بنجاح.";
+      if (!Array.isArray(result.catalog)) {
+        window.alert(success + " حدّث الصفحة لعرض البيانات الجديدة.");
+        window.location.reload();
+        return;
+      }
+      setCatalog(result.catalog); setBaseline(result.catalog); setDraft([]);
+      switchTab("catalog"); setMessage(success);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر الحفظ."); }
     finally { setBusy(false); }
   }
@@ -214,7 +221,7 @@ export function BulkCatalog({ initial, categories, aiEnabled }: { initial: Catal
       {message && <Notice tone="info">{message}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" loading={busy} disabled={busy || (tab === "catalog" ? dirty.length === 0 : draft.length === 0) || (tab === "catalog" ? draft.length > 0 : dirty.length > 0)} onClick={() => void save()}>حفظ {tab === "catalog" ? dirty.length : draft.length} منتج</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => { if (window.confirm("إلغاء التعديلات غير المحفوظة في هذه القائمة؟")) { if (tab === "catalog") setCatalog(initial); else setDraft([]); setSelected(new Set()); clear(); } }}>إلغاء التعديلات</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => { if (window.confirm("إلغاء التعديلات غير المحفوظة في هذه القائمة؟")) { if (tab === "catalog") setCatalog(baseline); else setDraft([]); setSelected(new Set()); clear(); } }}>إلغاء التعديلات</Button>
         {(tab === "catalog" ? draft.length > 0 : dirty.length > 0) && <span className="text-xs text-ink-muted">احفظ المسودة الأخرى في CSV أو ألغها أولًا لتجنب فقد التعديلات.</span>}
       </div>
     </Card>

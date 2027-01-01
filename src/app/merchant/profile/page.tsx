@@ -12,17 +12,18 @@ import { PhonePanel } from "@/features/shared/phone-panel";
 import { MERCHANT_STATUS } from "@/features/shared/status";
 import { canEditOwnProfile } from "@/lib/catalog/catalog-policy";
 import { parseSocialLinks } from "@/lib/catalog/shop-contact";
-import { emptyWeek, validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
+import { alwaysOpenWeek, emptyWeek, validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
 import { requireRole } from "@/server/auth/guards";
 import { listBusinessTypes } from "@/server/catalog/categories";
 import { getOwnMerchant } from "@/server/merchants/service";
 import { ProfileForm, type ProfileDefaults } from "../profile-form";
+import { photoAIConfigured } from "@/server/catalog/photo-ai";
 import { ShopPicture } from "../shop-picture";
 
 export const metadata: Metadata = { title: "بيانات النشاط" };
 
 function weekFrom(json: unknown): OpeningHours {
-  if (json === null || json === undefined) return emptyWeek();
+  if (json === null || json === undefined) return alwaysOpenWeek();
   const parsed = validateOpeningHours(json);
   return parsed.ok ? parsed.value : emptyWeek();
 }
@@ -85,7 +86,7 @@ export default async function MerchantProfilePage({ searchParams }: { searchPara
       {!canEdit ? <Notice tone="warning">لا يمكن تعديل البيانات في حالتها الحالية.</Notice> : null}
       {shop ? (
         <Card className="max-w-3xl">
-          <ShopPicture hasImage={Boolean(shop.imageKey)} canEdit={canEdit} />
+          <ShopPicture hasImage={Boolean(shop.imageKey)} canEdit={canEdit} ai={shop.status === "APPROVED" && photoAIConfigured()} />
         </Card>
       ) : null}
       <Card className="max-w-3xl">

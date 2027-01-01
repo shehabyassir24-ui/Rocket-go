@@ -9,9 +9,9 @@ import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { canEditOwnProfile } from "@/lib/catalog/catalog-policy";
 import { validateMerchantInput, type MerchantField, type MerchantInput } from "@/lib/catalog/merchant-input";
 import { applyMerchantAction, type MerchantAction } from "@/lib/catalog/merchant-status";
-import { validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
+import { alwaysOpenWeek, validateOpeningHours, type OpeningHours } from "@/lib/catalog/opening-hours";
 import { validateShopContact, type ShopContactField, type SocialKey } from "@/lib/catalog/shop-contact";
-import { detectImage, MAX_RECEIPT_BYTES } from "@/lib/uploads/image-sniff";
+import { optimizeCatalogPhoto } from "@/server/uploads/catalog-photo";
 import { getStorage } from "@/server/uploads/storage";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 
@@ -84,7 +84,7 @@ export async function saveOwnMerchant(
     };
 
     if (!existing) {
-      const created = await tx.merchant.create({ data: { ownerId: actor.id, ...data } });
+      const created = await tx.merchant.create({ data: { ownerId: actor.id, openingHours: alwaysOpenWeek() as unknown as Prisma.InputJsonValue, ...data } });
       await writeAudit({ actorId: actor.id, action: "MERCHANT_CREATED", entityType: "Merchant", entityId: created.id, after: { name: input.name, businessType: input.businessType } }, tx);
       return { ok: true, created: true };
     }
@@ -117,14 +117,13 @@ export async function uploadOwnShopImage(actor: Actor, bytes: Uint8Array): Promi
   const shop = await db.merchant.findUnique({ where: { ownerId: actor.id } });
   if (!shop) return { ok: false, error: "NO_SHOP" };
   if (!canEditOwnProfile(actor, shop)) return { ok: false, error: "LOCKED" };
-  if (bytes.length > MAX_RECEIPT_BYTES) return { ok: false, error: "FILE_TOO_LARGE" };
-  const kind = detectImage(bytes);
-  if (!kind) return { ok: false, error: "INVALID_FILE" };
-  const key = `shop-images/${shop.id}/${randomUUID()}.${kind.ext}`;
-  await getStorage().put(key, bytes);
+  const optimized = await optimizeCatalogPhoto(bytes, "shop");
+  if (!optimized.ok) return optimized;
+  const key = `shop-images/${shop.id}/${randomUUID()}.webp`;
+  await getStorage().put(key, optimized.bytes);
   await db.$transaction(async (tx) => {
     await tx.merchant.update({ where: { id: shop.id }, data: { imageKey: key } });
-    await writeAudit({ actorId: actor.id, action: "MERCHANT_IMAGE_SET", entityType: "Merchant", entityId: shop.id, before: { imageKey: shop.imageKey }, after: { imageKey: key, sizeBytes: bytes.length } }, tx);
+    await writeAudit({ actorId: actor.id, action: "MERCHANT_IMAGE_SET", entityType: "Merchant", entityId: shop.id, before: { imageKey: shop.imageKey }, after: { imageKey: key, sizeBytes: optimized.bytes.length, originalBytes: bytes.length } }, tx);
   });
   return { ok: true };
 }

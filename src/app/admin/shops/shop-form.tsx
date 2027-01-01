@@ -1,5 +1,7 @@
 "use client";
 
+import { preparePhoto } from "@/lib/uploads/prepare-photo";
+
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LocationPicker } from "@/features/shared/location-picker";
@@ -100,7 +102,7 @@ export function ShopImageUploader({ merchantId, hasImage }: { merchantId: string
     setStatus(null);
     try {
       const body = new FormData();
-      body.set("file", file);
+      body.set("file", await preparePhoto(file, "shop"));
       const res = await fetch(`/api/v1/admin/shops/${merchantId}/image`, { method: "POST", body });
       if (res.ok) {
         setStatus({ tone: "ok", text: "تم رفع الصورة." });

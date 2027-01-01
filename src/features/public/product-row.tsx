@@ -58,7 +58,7 @@ export function ProductRow({ product, merchantId, merchantName }: { product: Men
         {isOpen ? (
           <>
         <div className="relative">
-          <SafeImage alt={product.nameAr} src={imageSrc(product)} fallbackIcon="box" className="aspect-[4/3] w-full" />
+          <SafeImage alt={product.nameAr} src={imageSrc(product)} fallbackIcon="box" fit="contain" className="aspect-square w-full bg-white" />
           <button type="button" onClick={close} aria-label="إغلاق" className="absolute end-3 top-3 flex size-10 items-center justify-center rounded-full bg-surface/95 text-ink shadow-card">
             <Icon name="x" className="size-5" />
           </button>

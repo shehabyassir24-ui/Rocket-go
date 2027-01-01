@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { alwaysOpenWeek, emptyWeek } from "@/lib/catalog/opening-hours";
 /**
  * Merchant's own profile extras (real PostgreSQL):  DATABASE_URL=... npm run test:integration
  * WARNING: they TRUNCATE tables (including "User"). Use a throwaway database.
@@ -19,7 +21,7 @@ async function merchant() {
   return { u, actor: { id: u.id, role: "MERCHANT", isSuperAdmin: false, permissions: [] } as Actor };
 }
 const base = { name: "مطعم التجربة", description: "مشويات", businessType: "restaurant", phone: "", address: "", lat: "", lng: "" };
-const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(40).fill(1)]);
+const png = () => sharp({ create: { width: 100, height: 100, channels: 3, background: "#ffaa00" } }).png().toBuffer();
 
 beforeEach(async () => {
   await db.$executeRawUnsafe('TRUNCATE "AuditLog","RateLimitHit","Merchant","BusinessType","User" RESTART IDENTITY CASCADE');
@@ -27,6 +29,17 @@ beforeEach(async () => {
 });
 
 describe("merchant's own profile", () => {
+  it("defaults new shops to a full 24-hour week and preserves explicitly edited hours", async () => {
+    const { actor, u } = await merchant();
+    expect(await saveOwnMerchant(actor, base, null)).toEqual({ ok: true, created: true });
+    expect((await db.merchant.findUniqueOrThrow({ where: { ownerId: u.id } })).openingHours).toEqual(alwaysOpenWeek());
+    const changed = { ...alwaysOpenWeek(), "5": [] };
+    expect((await saveOwnMerchant(actor, base, changed)).ok).toBe(true);
+    expect((await saveOwnMerchant(actor, base, null)).ok).toBe(true);
+    expect((await db.merchant.findUniqueOrThrow({ where: { ownerId: u.id } })).openingHours).toEqual(changed);
+    expect((await saveOwnMerchant(actor, base, emptyWeek())).ok).toBe(true);
+    expect((await db.merchant.findUniqueOrThrow({ where: { ownerId: u.id } })).openingHours).toEqual(emptyWeek());
+  });
   it("saves and clears WhatsApp, extra phones and social links, and rejects bad links", async () => {
     const { actor, u } = await merchant();
     expect(await saveOwnMerchant(actor, base, null)).toEqual({ ok: true, created: true });
@@ -47,19 +60,21 @@ describe("merchant's own profile", () => {
 
   it("lets the owner upload and read back their shop picture, only an image, only when editable", async () => {
     const { actor, u } = await merchant();
-    expect(await uploadOwnShopImage(actor, png)).toEqual({ ok: false, error: "NO_SHOP" });
+    expect(await uploadOwnShopImage(actor, await png())).toEqual({ ok: false, error: "NO_SHOP" });
     await saveOwnMerchant(actor, base, null);
 
     expect(await uploadOwnShopImage(actor, new Uint8Array(64))).toEqual({ ok: false, error: "INVALID_FILE" });
-    expect(await uploadOwnShopImage(actor, png)).toEqual({ ok: true });
+    expect(await uploadOwnShopImage(actor, await png())).toEqual({ ok: true });
     const image = await readOwnShopImage(actor);
-    expect(image?.contentType).toBe("image/png");
+    expect(image?.contentType).toBe("image/webp");
+    expect(await sharp(image!.bytes).metadata()).toMatchObject({ width: 960, height: 540 });
+    expect(image!.bytes.length).toBeLessThanOrEqual(180 * 1024);
     expect(await db.auditLog.count({ where: { action: "MERCHANT_IMAGE_SET" } })).toBe(1);
 
     await db.merchant.update({ where: { ownerId: u.id }, data: { status: "SUSPENDED" } });
-    expect(await uploadOwnShopImage(actor, png)).toEqual({ ok: false, error: "LOCKED" });
+    expect(await uploadOwnShopImage(actor, await png())).toEqual({ ok: false, error: "LOCKED" });
 
     const customer: Actor = { id: "c1", role: "CUSTOMER", isSuperAdmin: false, permissions: [] };
-    await expect(uploadOwnShopImage(customer, png)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(uploadOwnShopImage(customer, await png())).rejects.toBeInstanceOf(AuthorizationError);
   });
 });

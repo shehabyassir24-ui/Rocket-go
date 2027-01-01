@@ -14,7 +14,7 @@ export function ShopCard({ shop, typeLabel, repair = false }: { shop: ShopSummar
       className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop"
     >
       <div className="relative overflow-hidden">
-        <SafeImage alt="" src={shop.hasImage ? `/api/v1/shops/${shop.id}/image` : null} fallbackIcon={style.icon} className="dot-grid-light h-40 w-full bg-navy-900 text-accent transition-transform duration-300 group-hover:scale-105" />
+        <SafeImage alt="" src={shop.hasImage ? `/api/v1/shops/${shop.id}/image` : null} fallbackIcon={style.icon} fit="contain" className="dot-grid-light aspect-video w-full bg-navy-900 text-accent transition-transform duration-300 group-hover:scale-105" />
         <span className={cn("absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold backdrop-blur", shop.isOpen ? "bg-white/95 text-success-ink" : "bg-white/90 text-ink-muted")}>
           <span className={cn("size-1.5 rounded-full", shop.isOpen ? "bg-success" : "bg-ink-faint")} />
           {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}

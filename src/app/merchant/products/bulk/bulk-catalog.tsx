@@ -1,4 +1,6 @@
 "use client";
+
+import { preparePhoto } from "@/lib/uploads/prepare-photo";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -91,10 +93,11 @@ export function BulkCatalog({ initial, categories, aiEnabled }: { initial: Catal
   }
   async function extract() {
     clear(); if (!file || !consent) return;
-    if (file.size > MAX_CATALOG_FILE) { setError("الملف أكبر من 3 ميجابايت."); return; }
     setBusy(true);
     try {
-      const body = new FormData(); body.append("file", file); body.append("consent", "yes");
+      const prepared = file.type.startsWith("image/") ? await preparePhoto(file, "scan") : file;
+      if (prepared.size > MAX_CATALOG_FILE) throw new Error("ملف PDF أكبر من 3 ميجابايت. قسّمه إلى صفحات أصغر.");
+      const body = new FormData(); body.append("file", prepared); body.append("consent", "yes");
       const result = await readResponse(await fetch("/api/v1/merchant/catalog/extract", { method: "POST", body }));
       append(result.rows); setFile(null);
       setMessage("تم استخراج " + result.rows.length + " صف. راجع الاسم والسعر والكمية والتصنيف مع الملف الأصلي قبل الحفظ.");
@@ -166,7 +169,7 @@ export function BulkCatalog({ initial, categories, aiEnabled }: { initial: Catal
       </Card>
       <Card className="flex flex-col gap-3">
         <h2 className="font-bold">استخراج من صورة أو PDF</h2>
-        <p className="text-sm text-ink-muted">حتى 3 ميجابايت و200 صف في الملف. قسّم القوائم الكبيرة؛ راجع نتائج القراءة قبل الحفظ.</p>
+        <p className="text-sm text-ink-muted">ضغط تلقائي للصور؛ PDF حتى 3 ميجابايت و200 صف في الملف. قسّم القوائم الكبيرة؛ راجع نتائج القراءة قبل الحفظ.</p>
         {!aiEnabled ? <Notice tone="warning">الخدمة تحتاج تفعيل مزود الذكاء الاصطناعي من الإدارة.</Notice> : <>
           <input aria-label="صورة أو PDF" className={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e => setFile(e.target.files?.[0] ?? null)} />
           <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> أوافق على إرسال قائمة المنتجات لمزود الذكاء الاصطناعي للتحليل. لا ترفع بيانات شخصية أو سرية.</label>

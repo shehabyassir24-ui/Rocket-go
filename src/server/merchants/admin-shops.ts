@@ -8,7 +8,8 @@ import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { validateMerchantInput, type MerchantField } from "@/lib/catalog/merchant-input";
 import { validateShopContact, type ShopContactField, type SocialKey } from "@/lib/catalog/shop-contact";
-import { detectImage, MAX_RECEIPT_BYTES } from "@/lib/uploads/image-sniff";
+import { alwaysOpenWeek } from "@/lib/catalog/opening-hours";
+import { optimizeCatalogPhoto } from "@/server/uploads/catalog-photo";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { getStorage } from "@/server/uploads/storage";
 
@@ -65,6 +66,7 @@ export async function createShopByAdmin(actor: Actor, ownerId: string, input: Ad
     const created = await tx.merchant.create({
       data: {
         ownerId: owner.id,
+        openingHours: alwaysOpenWeek() as unknown as Prisma.InputJsonValue,
         ...base.value,
         contactPhones: contact.value.contactPhones,
         ...(contact.value.socialLinks ? { socialLinks: contact.value.socialLinks as Prisma.InputJsonValue } : {}),
@@ -116,14 +118,13 @@ export async function uploadShopImage(actor: Actor, merchantId: string, bytes: U
   need(actor);
   const shop = await db.merchant.findUnique({ where: { id: merchantId }, select: { id: true, imageKey: true } });
   if (!shop) throw new NotFoundError();
-  if (bytes.length > MAX_RECEIPT_BYTES) return { ok: false, error: "FILE_TOO_LARGE" };
-  const kind = detectImage(bytes);
-  if (!kind) return { ok: false, error: "INVALID_FILE" };
-  const key = `shop-images/${shop.id}/${randomUUID()}.${kind.ext}`;
-  await getStorage().put(key, bytes);
+  const optimized = await optimizeCatalogPhoto(bytes, "shop");
+  if (!optimized.ok) return optimized;
+  const key = `shop-images/${shop.id}/${randomUUID()}.webp`;
+  await getStorage().put(key, optimized.bytes);
   await db.$transaction(async (tx) => {
     await tx.merchant.update({ where: { id: shop.id }, data: { imageKey: key } });
-    await writeAudit({ actorId: actor.id, action: "MERCHANT_IMAGE_SET", entityType: "Merchant", entityId: shop.id, before: { imageKey: shop.imageKey }, after: { imageKey: key, sizeBytes: bytes.length } }, tx);
+    await writeAudit({ actorId: actor.id, action: "MERCHANT_IMAGE_SET", entityType: "Merchant", entityId: shop.id, before: { imageKey: shop.imageKey }, after: { imageKey: key, sizeBytes: optimized.bytes.length, originalBytes: bytes.length } }, tx);
   });
   return { ok: true };
 }

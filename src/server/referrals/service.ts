@@ -72,7 +72,7 @@ export async function referralSummary(userId: string) {
  * customer and the inviter once, on the first such order. Safe to call on every delivery.
  */
 export async function settleReferralOnDelivery(tx: Tx, order: { id: string; customerId: string }, actorId: string): Promise<void> {
-  const bonus = await getSetting("points.referral_bonus");
+  const bonus = await getSetting("points.referral_bonus", tx);
   if (bonus <= 0) return;
   const invitee = await tx.user.findUnique({ where: { id: order.customerId }, select: { referredById: true, name: true } });
   const inviterId = invitee?.referredById;
@@ -80,7 +80,7 @@ export async function settleReferralOnDelivery(tx: Tx, order: { id: string; cust
   if (await tx.starLedgerEntry.findUnique({ where: { idempotencyKey: inviteeKey(order.customerId) }, select: { id: true } })) return; // already paid
 
   const inviter = await tx.user.findUnique({ where: { id: inviterId }, select: { role: true, status: true, deletedAt: true } });
-  const maxPerMonth = await getSetting("points.referral_max_per_month");
+  const maxPerMonth = await getSetting("points.referral_max_per_month", tx);
   const thisMonth = await tx.starLedgerEntry.count({
     where: { account: { userId: inviterId }, reason: "REFERRAL_BONUS", idempotencyKey: { startsWith: "referral-inviter:" }, createdAt: { gte: cairoMonthBounds(new Date()).start } },
   });

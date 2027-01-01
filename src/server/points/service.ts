@@ -29,19 +29,19 @@ export interface PointsSummary {
   options: PointsRewardOption[];
 }
 
-export async function pointsRules() {
+export async function pointsRules(client?: Tx) {
   const [perOrder, minOrderEgp, freeDeliveryCost, discountCost, discountEgp] = await Promise.all([
-    getSetting("points.per_order"),
-    getSetting("points.min_order_egp"),
-    getSetting("points.free_delivery_cost"),
-    getSetting("points.discount_cost"),
-    getSetting("points.discount_egp"),
+    getSetting("points.per_order", client),
+    getSetting("points.min_order_egp", client),
+    getSetting("points.free_delivery_cost", client),
+    getSetting("points.discount_cost", client),
+    getSetting("points.discount_egp", client),
   ]);
   return { perOrder, minOrderEgp, freeDeliveryCost, discountCost, discountCents: discountEgp * 100 };
 }
 
 export async function pointsSummary(tx: Tx, userId: string): Promise<PointsSummary> {
-  const [balance, rules] = await Promise.all([getStarBalance(tx, userId), pointsRules()]);
+  const [balance, rules] = await Promise.all([getStarBalance(tx, userId), pointsRules(tx)]);
   return {
     balance,
     perOrder: rules.perOrder,
@@ -66,7 +66,7 @@ interface OrderForPoints {
 
 /** Delivered: the customer earns points, and a shop that honoured a points reward is credited its value. Both once. */
 export async function settlePointsOnDelivery(tx: Tx, order: OrderForPoints, actorId: string): Promise<void> {
-  const rules = await pointsRules();
+  const rules = await pointsRules(tx);
   const qualifies = order.subtotalCents >= rules.minOrderEgp * 100;
   if (rules.perOrder > 0 && qualifies) {
     const earned = await applyStarMove(tx, { userId: order.customerId, amount: rules.perOrder, reason: "POINTS_EARNED", orderId: order.id, actorId, idempotencyKey: `points-earned:${order.id}`, note: `order ${order.number}` });

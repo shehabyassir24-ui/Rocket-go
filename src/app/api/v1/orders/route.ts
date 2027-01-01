@@ -49,7 +49,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await placeOrder(actor, body.data);
     if (!result.ok) {
-      return NextResponse.json({ error: { code: result.error, productId: result.productId, merchantId: result.merchantId } }, { status: statusForCode(result.error), headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ error: { code: result.error, productId: result.productId, merchantId: result.merchantId } }, { status: statusForCode(result.error), headers: { "Cache-Control": "no-store", ...(result.error === "CHECKOUT_BUSY" ? { "Retry-After": "2" } : {}) } });
     }
     return apiOk(
       { parentOrderId: result.parentOrderId, suborderIds: result.suborderIds, subtotalCents: result.quote.subtotalCents, deliveryFeeCents: result.quote.deliveryFeeCents, totalCents: result.quote.totalCents, replayed: result.replayed },

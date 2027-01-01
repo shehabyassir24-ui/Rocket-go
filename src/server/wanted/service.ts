@@ -86,7 +86,7 @@ export async function createDirectRequest(actor: Actor, merchantId: string, body
       const hours = shop?.openingHours ? validateOpeningHours(shop.openingHours) : null;
       if (!shop || shop.status !== "APPROVED" || shop.owner.status !== "ACTIVE" || !isSubscribed(shop.membership, now)
         || isPaused(shop.pausedUntil, now) || !isOpenAt(hours?.ok ? hours.value : null, now)
-        || (!isFreeTrialAt(shop.membership, now) && (await getStarBalance(tx, shop.ownerId)) < (await getOrderBalanceRequired())))
+        || (!isFreeTrialAt(shop.membership, now) && (await getStarBalance(tx, shop.ownerId)) < (await getOrderBalanceRequired(tx))))
         return { ok: false, error: "MERCHANT_UNAVAILABLE" };
       const request = await tx.wantedRequest.create({
         data: {
@@ -361,7 +361,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
       if (r.status !== "OPEN" || r.closedByAdminId) throw new Abort("NOT_OPEN");
       if (r.expiresAt <= now) throw new Abort("EXPIRED");
       if (offer.status !== "PENDING") throw new Abort("OFFER_NOT_AVAILABLE");
-      if ((await getSetting("orders.merchant_response_minutes")) === null) throw new Abort("TRADING_NOT_CONFIGURED");
+      if ((await getSetting("orders.merchant_response_minutes", tx)) === null) throw new Abort("TRADING_NOT_CONFIGURED");
 
       const m = offer.merchant;
       const hours = m.openingHours === null ? null : validateOpeningHours(m.openingHours);
@@ -371,7 +371,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
         isSubscribed(m.membership, now) &&
         isOpenAt(hours?.ok ? hours.value : null, now) &&
         !isPaused(m.pausedUntil, now) &&
-        (isFreeTrialAt(m.membership, now) || (await getStarBalance(tx, m.ownerId)) >= (await getOrderBalanceRequired()));
+        (isFreeTrialAt(m.membership, now) || (await getStarBalance(tx, m.ownerId)) >= (await getOrderBalanceRequired(tx)));
       if (!canTrade) throw new Abort("MERCHANT_UNAVAILABLE");
 
       const address = await tx.address.findFirst({ where: { id: input.addressId, userId: actor.id } }); // owner-scoped (IDOR)

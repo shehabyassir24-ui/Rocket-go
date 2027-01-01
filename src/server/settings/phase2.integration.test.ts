@@ -61,6 +61,18 @@ describe("settings: saving, validation, permissions, audit", () => {
     expect(typeof (entry?.after as { effectiveFrom: string }).effectiveFrom).toBe("string");
   });
 
+  it("reads transaction-local settings without leaking a rolled-back value into the shared cache", async () => {
+    const now = new Date();
+    expect(await getSettingAt("refunds.deadline_hours", now)).toBe(24);
+    await expect(db.$transaction(async (tx) => {
+      await tx.platformSettingVersion.create({ data: { key: "refunds.deadline_hours", value: { v: 12 }, effectiveFrom: new Date("2000-01-01"), createdById: admin.id } });
+      expect(await getSettingAt("refunds.deadline_hours", now, tx)).toBe(12);
+      throw new Error("rollback fixture");
+    })).rejects.toThrow("rollback fixture");
+    expect(await getSettingAt("refunds.deadline_hours", now)).toBe(24);
+    expect(await db.platformSettingVersion.count()).toBe(0);
+  });
+
   it("rejects invalid values, unknown keys and out-of-range values without writing anything", async () => {
     for (const [key, value] of [
       ["refunds.deadline_hours", "25"], // above the agreed 24h ceiling

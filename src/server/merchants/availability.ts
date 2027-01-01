@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -15,6 +16,12 @@ export const PAUSE_CHOICES = [30, 60, 120] as const;
 
 export function isPaused(pausedUntil: Date | null | undefined, at: Date = new Date()): boolean {
   return Boolean(pausedUntil && pausedUntil.getTime() > at.getTime());
+}
+
+/** Keep the customer-facing readiness and final order charge in agreement. */
+export async function getOrderBalanceRequired(): Promise<number> {
+  const [minimum, fee] = await Promise.all([getSetting("stars.min_balance_merchant"), getSetting("orders.merchant_fee_per_order")]);
+  return Math.max(minimum, fee);
 }
 
 async function ownShop(actor: Actor) {

@@ -104,6 +104,8 @@ async function main() {
     await open(a,"/admin/merchants?status=PENDING_REVIEW");
     await a.locator(`form:has(input[name="merchantId"][value="${pendingShop.id}"]):has(input[name="action"][value="APPROVE"])`).getByRole("button",{name:"اعتماد"}).click();
     await until("shop approval",async()=> (await db.merchant.findUnique({where:{id:pendingShop.id}})).status==="APPROVED");
+    await open(n,"/merchant");
+    await n.getByText(/استقبال طلبات المبيعات متوقف مؤقتًا/).waitFor();
     await screenshot(n,"merchant-working-hours");
   },n);
   await scenario("create-product-compressed-photo-private-preview",async()=>{

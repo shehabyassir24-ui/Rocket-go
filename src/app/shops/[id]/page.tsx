@@ -132,9 +132,9 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className={shop.isOpen ? "inline-flex items-center gap-1.5 rounded-full bg-success px-2.5 py-1 text-white" : "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-silver"}>
+              <span className={shop.isOpen && shop.orderAvailable !== false ? "inline-flex items-center gap-1.5 rounded-full bg-success px-2.5 py-1 text-white" : "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-silver"}>
                 <span className="size-1.5 rounded-full bg-current" />
-                {shop.isOpen ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : "مغلق الآن"}
+                {shop.isOpen && shop.orderAvailable !== false ? "مفتوح الآن" : shop.busy ? "مشغول دلوقتي" : shop.isOpen ? "الطلبات متوقفة" : "مغلق الآن"}
               </span>
               {typeLabel ? <span className="rounded-full bg-white/10 px-2.5 py-1 text-silver">{typeLabel}</span> : null}
             </div>
@@ -174,7 +174,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
 
       <div className="mx-auto grid w-full max-w-page gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {!shop.isOpen ? <Notice tone="warning">{shop.busy ? "المحل عنده ضغط ووقّف استقبال الطلبات شوية. تقدر تتصفح القائمة وترجع بعد شوية." : "النشاط مغلق الآن. يمكنك تصفح القائمة، وقد لا يُقبل الطلب حتى يفتح."}</Notice> : null}
+          {(!shop.isOpen || shop.orderAvailable === false) ? <Notice tone="warning">{shop.busy ? "المحل عنده ضغط ووقّف استقبال الطلبات شوية. تقدر تتصفح القائمة وترجع بعد شوية." : shop.isOpen ? "المحل لا يستقبل طلبات مبيعات حاليًا. تقدر تتصفح القائمة وترجع لاحقًا." : "النشاط مغلق الآن. يمكنك تصفح القائمة والطلب عند فتحه."}</Notice> : null}
 
           <form action={base} role="search" className="flex items-center gap-2 rounded-full border border-line bg-surface p-1.5">
             {categoryId ? <input type="hidden" name="c" value={categoryId} /> : null}
@@ -211,7 +211,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          {isCustomerOrGuest ? <OrderInWords shopName={shop.name} shopId={shop.id} signedIn={Boolean(session)} open={shop.isOpen} /> : null}
+          {isCustomerOrGuest ? <OrderInWords shopName={shop.name} shopId={shop.id} signedIn={Boolean(session)} open={shop.isOpen && shop.orderAvailable !== false} /> : null}
           <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 text-sm">
             <p className="font-bold">طريقة الطلب</p>
             {[

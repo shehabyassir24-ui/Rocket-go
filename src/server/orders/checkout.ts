@@ -15,7 +15,7 @@ import { resolveOfferDiscounts } from "@/server/offers/service";
 import { applyStarMove, getStarBalance, InsufficientStarsError } from "@/server/stars/ledger";
 import { isSubscribed } from "@/server/memberships/active";
 import { pointsRules, type RewardKind } from "@/server/points/service";
-import { isPaused } from "@/server/merchants/availability";
+import { getOrderBalanceRequired, isPaused } from "@/server/merchants/availability";
 
 export type PlaceOrderError =
   | CheckoutError
@@ -119,7 +119,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       });
 
       // A product is only purchasable if its shop is approved, open, and its category is visible.
-      const minMerchant = await getSetting("stars.min_balance_merchant");
+      const minMerchant = await getOrderBalanceRequired();
       const merchantOk = new Map<string, boolean>();
       const products = new Map<string, PricedProduct>();
       for (const row of rows) {

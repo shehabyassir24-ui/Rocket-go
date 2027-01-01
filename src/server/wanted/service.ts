@@ -26,7 +26,7 @@ import {
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { buildCommissionSnapshot } from "@/server/commissions/service";
 import { isSubscribed } from "@/server/memberships/active";
-import { isPaused } from "@/server/merchants/availability";
+import { getOrderBalanceRequired, isPaused } from "@/server/merchants/availability";
 import { notifyInTx, type NewNotification } from "@/server/notifications/service";
 import { getStarBalance } from "@/server/stars/ledger";
 import { getStorage } from "@/server/uploads/storage";
@@ -85,7 +85,7 @@ export async function createDirectRequest(actor: Actor, merchantId: string, body
       const hours = shop?.openingHours ? validateOpeningHours(shop.openingHours) : null;
       if (!shop || shop.status !== "APPROVED" || shop.owner.status !== "ACTIVE" || !isSubscribed(shop.membership, now)
         || isPaused(shop.pausedUntil, now) || !isOpenAt(hours?.ok ? hours.value : null, now)
-        || (await getStarBalance(tx, shop.ownerId)) < (await getSetting("stars.min_balance_merchant")))
+        || (await getStarBalance(tx, shop.ownerId)) < (await getOrderBalanceRequired()))
         return { ok: false, error: "MERCHANT_UNAVAILABLE" };
       const request = await tx.wantedRequest.create({
         data: {
@@ -370,7 +370,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
         isSubscribed(m.membership, now) &&
         isOpenAt(hours?.ok ? hours.value : null, now) &&
         !isPaused(m.pausedUntil, now) &&
-        (await getStarBalance(tx, m.ownerId)) >= (await getSetting("stars.min_balance_merchant"));
+        (await getStarBalance(tx, m.ownerId)) >= (await getOrderBalanceRequired());
       if (!canTrade) throw new Abort("MERCHANT_UNAVAILABLE");
 
       const address = await tx.address.findFirst({ where: { id: input.addressId, userId: actor.id } }); // owner-scoped (IDOR)

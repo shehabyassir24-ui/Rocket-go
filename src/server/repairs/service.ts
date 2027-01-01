@@ -46,7 +46,7 @@ export async function requestRepair(actor: Actor, shopId: string, input: { devic
     const row = await tx.repairTicket.create({ data: { customerId: actor.id, merchantId: shop.id, device, issue, deviceValueCents } });
     await notifyInTx(tx, { userId: shop.ownerId, type: "REPAIR_UPDATE", title: "طلب صيانة جديد #" + row.number, body: "راجع طلب الجهاز وأكّد الاستلام الفعلي.", data: { href: merchantHref }, dedupeKey: "repair:" + row.id + ":REQUESTED" });
     await writeAudit({ actorId: actor.id, action: "REPAIR_REQUESTED", entityType: "RepairTicket", entityId: row.id }, tx);
-    return { ok: true, id: row.id };
+    return { ok: true as const, id: row.id };
   }, { isolationLevel: "Serializable" }).catch((e: unknown) => {
     if (typeof e === "object" && e && "code" in e && e.code === "P2034") return fail("طلب تاني بيتحفظ. حاول مرة أخرى.");
     throw e;

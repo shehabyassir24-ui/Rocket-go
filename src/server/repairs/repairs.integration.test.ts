@@ -12,7 +12,7 @@ it("separates sales and enabled repair shops, records receipt, rejects foreign a
     const row = await db.user.create({ data: { name, phone: "test-repair-" + suffix + "-" + name, passwordHash: "test", role, status: "ACTIVE", isSuperAdmin: role === "ADMIN" } });
     return { id: row.id, role, isSuperAdmin: role === "ADMIN", permissions: [] };
   };
-  for (const [code, nameAr] of [["phones", "موبايلات - مبيعات"], ["phone_repair", "موبايلات - صيانة"]]) await db.businessType.upsert({ where: { code }, update: { isActive: true }, create: { code, nameAr } });
+  for (const [code, nameAr] of ([["phones", "موبايلات - مبيعات"], ["phone_repair", "موبايلات - صيانة"]] as const)) await db.businessType.upsert({ where: { code }, update: { isActive: true }, create: { code, nameAr } });
   const owner = await mk("MERCHANT", "Repair owner"), other = await mk("MERCHANT", "Other owner"), customer = await mk("CUSTOMER", "Device owner"), stranger = await mk("CUSTOMER", "Stranger"), admin = await mk("ADMIN", "Dispatcher");
   const shop = await db.merchant.create({ data: { name: "Repair " + suffix, ownerId: owner.id, businessType: "phones", status: "APPROVED", address: "عنوان المحل", lat: 31.4, lng: 31.6 } });
   await subscribeShop(db, shop.id);

@@ -202,9 +202,9 @@ export async function rejectPayment(actor: Actor, orderId: string, reason: strin
 /** The shop's per-order fee, from its prepaid balance. Customers pay nothing per order (points instead). */
 async function chargeStars(tx: Tx, order: OrderRow, actorId: string): Promise<void> {
   if (order.merchantTrialFeeWaived) return; // preserved even if payment/approval comes after the free month
-  const fee = await getSetting("orders.merchant_fee_per_order");
+  const fee = await getSetting("orders.merchant_fee_per_order", tx);
   if (fee === 0) return;
-  const minMerchant = await getSetting("stars.min_balance_merchant");
+  const minMerchant = await getSetting("stars.min_balance_merchant", tx);
   if ((await getStarBalance(tx, order.merchant.ownerId)) < Math.max(minMerchant, fee)) fail("INSUFFICIENT_STARS");
   const moves: StarMove[] = [
     { userId: order.merchant.ownerId, amount: -fee, reason: "ORDER_CHARGE", orderId: order.id, actorId, idempotencyKey: ledgerKeys.orderCharge(order.merchant.ownerId, order.id) },
@@ -231,7 +231,7 @@ async function openRefundIfPaid(tx: Tx, order: OrderRow, actorId: string): Promi
   if (order.paymentStatus !== "CONFIRMED") return;
   const payment = await tx.payment.findFirst({ where: { orderId: order.id, confirmedAt: { not: null } }, orderBy: { confirmedAt: "desc" } });
   if (!payment) return;
-  const hours = await getSetting("refunds.deadline_hours");
+  const hours = await getSetting("refunds.deadline_hours", tx);
   await tx.refund.create({ data: { orderId: order.id, amountCents: payment.amountCents, dueAt: new Date(Date.now() + hours * 3_600_000) } });
   const changed = await tx.order.updateMany({ where: { id: order.id, refundStatus: "NONE" }, data: { refundStatus: "PENDING" } });
   if (changed.count !== 1) fail("CONFLICT");

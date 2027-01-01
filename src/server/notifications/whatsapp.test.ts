@@ -1,18 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAlerts, whatsappConfigured } from "./whatsapp";
 
-const { findMany, send } = vi.hoisted(() => ({ findMany: vi.fn(), send: vi.fn() }));
+const { findMany, send, claim, update, shop } = vi.hoisted(() => ({ findMany: vi.fn(), send: vi.fn(), claim: vi.fn(), update: vi.fn(), shop: vi.fn() }));
 const optedAt = new Date();
 const path = "wanted-testorder";
 vi.mock("@/lib/db", () => ({
   db: {
     merchantAlert: {
-      findMany, updateMany: async () => ({ count: 1 }), update: async () => ({}),
+      findMany, updateMany: claim, update,
     },
-    merchant: { findUnique: async () => ({
-      ownerId: "shop-owner", status: "APPROVED", whatsappOptInPhone: "+201000000001", whatsappOptInAt: optedAt,
-      owner: { phone: "+201000000001", status: "ACTIVE" },
-    }) },
+    merchant: { findUnique: shop },
   },
 }));
 
@@ -25,7 +22,13 @@ beforeEach(() => {
   vi.stubEnv("WHATSAPP_TOKEN", "meta-test-token");
   vi.stubEnv("WHATSAPP_GRAPH_VERSION", "v23.0");
   vi.stubGlobal("fetch", send);
-  send.mockResolvedValue({ ok: true, status: 200 });
+  send.mockReset().mockResolvedValue({ ok: true, status: 200 });
+  claim.mockReset().mockResolvedValue({count:1});
+  update.mockReset().mockResolvedValue({});
+  shop.mockReset().mockResolvedValue({
+    ownerId:"shop-owner",status:"APPROVED",whatsappOptInPhone:"+201000000001",whatsappOptInAt:optedAt,
+    owner:{phone:"+201000000001",status:"ACTIVE"},
+  });
   findMany.mockResolvedValue([{ path: "wanted/testorder", merchantId: "shop", ownerId: "shop-owner", optInAt: optedAt, createdAt: new Date(), attempts: 0, dueAt: new Date() }]);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -50,6 +53,25 @@ describe("WhatsApp transport", () => {
     const [url, options] = send.mock.calls[0]!;
     expect(url).toBe("https://graph.facebook.com/v23.0/123456789/messages");
     expect(options.headers).toEqual({ Authorization: "Bearer meta-test-token", "Content-Type": "application/json" });
+  });
+  it("does not send a duplicate if another worker claimed the alert", async () => {
+    claim.mockResolvedValueOnce({count:0});
+    expect(await dispatchAlerts()).toEqual({checked:1,accepted:0});
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("revoked or changed opt-in never delivers information to an old number", async () => {
+    shop.mockResolvedValueOnce({ownerId:"shop-owner",status:"APPROVED",whatsappOptInPhone:null,whatsappOptInAt:null,owner:{phone:"+201000000001",status:"ACTIVE"}});
+    expect(await dispatchAlerts()).toEqual({checked:1,accepted:0});
+    expect(send).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({lastError:"SKIPPED",dueAt:null,acceptedAt:null})}));
+  });
+  it("boundedly retries rate limits and does not retry an ambiguous transport failure", async () => {
+    send.mockResolvedValueOnce({ok:false,status:429});
+    expect(await dispatchAlerts()).toEqual({checked:1,accepted:0});
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({data:expect.objectContaining({lastError:"HTTP_429",dueAt:expect.any(Date),acceptedAt:null})}));
+    send.mockRejectedValueOnce(new Error("timeout"));
+    expect(await dispatchAlerts()).toEqual({checked:1,accepted:0});
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({data:expect.objectContaining({lastError:"UNKNOWN_DELIVERY",dueAt:null,acceptedAt:null})}));
   });
   it("never falls back to an unrelated token when configuration is missing", async () => {
     vi.stubEnv("KAPSO_API_KEY", "");

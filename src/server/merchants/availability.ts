@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 import { getSetting } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/permissions";
@@ -19,8 +20,8 @@ export function isPaused(pausedUntil: Date | null | undefined, at: Date = new Da
 }
 
 /** Keep the customer-facing readiness and final order charge in agreement. */
-export async function getOrderBalanceRequired(): Promise<number> {
-  const [minimum, fee] = await Promise.all([getSetting("stars.min_balance_merchant"), getSetting("orders.merchant_fee_per_order")]);
+export async function getOrderBalanceRequired(client: Prisma.TransactionClient | typeof db = db): Promise<number> {
+  const [minimum, fee] = await Promise.all([getSetting("stars.min_balance_merchant", client), getSetting("orders.merchant_fee_per_order", client)]);
   return Math.max(minimum, fee);
 }
 

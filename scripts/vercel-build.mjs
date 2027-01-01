@@ -1,7 +1,7 @@
 // Vercel runs `vercel-build` instead of `build` when it exists (see docs/DEPLOYMENT.md).
 // On every PRODUCTION deploy it: generates the Prisma client, applies the migrations, runs the idempotent seed,
 // then builds the app. Preview deployments of other branches skip the database step.
-// If DATABASE_URL is missing the database step is skipped with a warning (the site still builds, /api/health reports it).
+// Production fails closed if DATABASE_URL is absent, so a broken release cannot replace a healthy deployment.
 // If it is set and the migration fails, the build fails on purpose so a broken database is never deployed.
 import { spawnSync } from "node:child_process";
 
@@ -24,7 +24,8 @@ const vercelEnv = process.env.VERCEL_ENV; // "production" | "preview" | "develop
 if (vercelEnv !== "production") {
   console.log(`\n• Database step skipped (VERCEL_ENV=${vercelEnv ?? "not set"}: only production deploys migrate the database).`);
 } else if (!process.env.DATABASE_URL) {
-  console.warn("\n⚠ DATABASE_URL is not set: skipping migrations and seed. Set it in Vercel > Settings > Environment Variables and redeploy.");
+  console.error("\n✖ Production DATABASE_URL is missing. Configure it in Vercel and redeploy.");
+  process.exit(1);
 } else {
   // Migrations need a direct (non-pooled) PostgreSQL connection.
   const direct = [process.env.DATABASE_URL_UNPOOLED, process.env.POSTGRES_URL_NON_POOLING, process.env.DATABASE_URL, process.env.POSTGRES_URL].find(isPlainPostgres);

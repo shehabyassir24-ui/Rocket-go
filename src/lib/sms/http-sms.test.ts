@@ -37,6 +37,15 @@ describe("sendOtpViaHttp", () => {
     expect(called).toBe(false);
   });
 
+  it("rejects plaintext or credential-bearing provider URLs and forbids redirects", async () => {
+    let calls = 0;
+    const fake: FetchLike = async (_url, init) => { calls++; expect(init.redirect).toBe("error"); return { ok: true, status: 200 }; };
+    await expect(sendOtpViaHttp({...cfg,url:"http://sms.example.test"}, "+201012345678", "SIGNUP", "123456", fake)).rejects.toThrow("HTTPS");
+    await expect(sendOtpViaHttp({...cfg,url:"https://user:pass@sms.example.test"}, "+201012345678", "SIGNUP", "123456", fake)).rejects.toThrow("HTTPS");
+    expect(calls).toBe(0);
+    await sendOtpViaHttp(cfg, "+201012345678", "SIGNUP", "123456", fake);
+    expect(calls).toBe(1);
+  });
   it("has a message for each purpose", () => {
     for (const p of ["SIGNUP", "LOGIN", "PASSWORD_RESET"]) expect(otpMessage(p, "111111")).toContain("111111");
   });

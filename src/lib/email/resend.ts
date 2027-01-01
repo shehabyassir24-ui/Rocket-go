@@ -9,7 +9,7 @@ export interface ResendConfig {
   timeoutMs?: number;
 }
 
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
+export type FetchLike = (url: string, init: { method: string; redirect: "error"; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
 export const EMAIL_CODE_MINUTES = 10;
 const APP_NAME = "Rocket";
@@ -43,7 +43,7 @@ export async function sendCodeEmail(config: ResendConfig, to: string, purpose: E
   const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 8000);
   try {
     const response = await fetchFn("https://api.resend.com/emails", {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify(payload),
       signal: controller.signal,

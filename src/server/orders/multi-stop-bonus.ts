@@ -6,8 +6,8 @@ import { notifyInTx } from "@/server/notifications/service";
 import type { Tx } from "@/server/orders/lifecycle";
 
 /** Stars per extra shop, as set by the admin (0 = no bonus). */
-export async function multiStopBonusPerShop(): Promise<number> {
-  return (await getSetting("stars.driver_multi_stop_bonus")) ?? 0;
+export async function multiStopBonusPerShop(client?: Tx): Promise<number> {
+  return (await getSetting("stars.driver_multi_stop_bonus", client)) ?? 0;
 }
 
 /**
@@ -16,7 +16,7 @@ export async function multiStopBonusPerShop(): Promise<number> {
  */
 export async function grantMultiStopBonus(tx: Tx, input: { parentOrderId: string | null; driverId: string; driverUserId: string; actorId: string }): Promise<number> {
   if (!input.parentOrderId) return 0;
-  const perShop = await multiStopBonusPerShop();
+  const perShop = await multiStopBonusPerShop(tx);
   if (perShop <= 0) return 0;
   const legs = await tx.order.findMany({ where: { parentOrderId: input.parentOrderId, delivery: { driverId: input.driverId } }, select: { id: true, number: true, deliveryStatus: true } });
   if (legs.length < 2 || legs.some((l) => l.deliveryStatus !== "DELIVERED")) return 0;

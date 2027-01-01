@@ -1,0 +1,22 @@
+name: Production health monitor
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rocket-production-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ops/smoke.mjs
+      - if: failure()
+        run: echo "::error::Rocket production health or security-header check failed. Review Actions and Vercel logs."

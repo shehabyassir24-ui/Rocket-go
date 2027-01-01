@@ -10,6 +10,7 @@ import { FaqAssistant } from "@/components/rocket/faq-assistant";
 import { ToastProvider } from "@/components/ui/toast";
 import { CartProvider } from "@/features/cart/cart-provider";
 import "./globals.css";
+import "@/features/intro/intro.css";
 
 const arabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600", "700"], variable: "--font-arabic", display: "swap" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap", preload: false });

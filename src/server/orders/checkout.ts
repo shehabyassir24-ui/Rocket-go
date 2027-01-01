@@ -28,7 +28,8 @@ export type PlaceOrderError =
   | "POINTS_TOO_LOW"
   | "REWARD_NOT_APPLICABLE"
   | "MERCHANT_UNAVAILABLE"
-  | "TOTAL_CHANGED";
+  | "TOTAL_CHANGED"
+  | "CHECKOUT_BUSY";
 
 export type PlaceOrderResult =
   | { ok: true; parentOrderId: string; suborderIds: string[]; quote: CheckoutQuote; replayed: boolean }
@@ -81,6 +82,20 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
   if (!KEY_PATTERN.test(input.idempotencyKey) || typeof input.addressId !== "string" || !Array.isArray(input.lines)) {
     return { ok: false, error: "INVALID_REQUEST" };
   }
+  try {
+    return await placeOrderOnce(actor, input);
+  } catch (error) {
+    // Pool exhaustion and transaction conflicts are temporary. The caller retries with the
+    // SAME key; if the prior attempt committed, existingParent returns that order.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2024", "P2028", "P2034"].includes(error.code)) {
+      console.warn("checkout temporarily busy", error.code);
+      return { ok: false, error: "CHECKOUT_BUSY" };
+    }
+    throw error;
+  }
+}
+
+async function placeOrderOnce(actor: Actor, input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const replay = await existingParent(actor.id, input.idempotencyKey);
   if (replay) return replay;
 
@@ -95,7 +110,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       if (!user || user.status !== "ACTIVE" || user.role !== "CUSTOMER") fail("ACCOUNT_NOT_ACTIVE");
 
       // Trading stays closed until the business sets the merchant response window (docs/PHASE2.md, decision 4).
-      if ((await getSetting("orders.merchant_response_minutes")) === null) fail("TRADING_NOT_CONFIGURED");
+      if ((await getSetting("orders.merchant_response_minutes", tx)) === null) fail("TRADING_NOT_CONFIGURED");
 
       const reward = input.reward ?? null;
       if (reward !== null && reward !== "FREE_DELIVERY" && reward !== "DISCOUNT") fail("INVALID_REQUEST");
@@ -120,7 +135,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       });
 
       // A product is only purchasable if its shop is approved, open, and its category is visible.
-      const minMerchant = await getOrderBalanceRequired();
+      const minMerchant = await getOrderBalanceRequired(tx);
       const merchantOk = new Map<string, boolean>();
       const products = new Map<string, PricedProduct>();
       for (const row of rows) {
@@ -167,7 +182,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       // Points reward: one per checkout, on the shop with the biggest basket. Priced here from settings, never by the client.
       let rewardFor: { merchantId: string; kind: RewardKind; valueCents: number; cost: number } | null = null;
       if (reward) {
-        const rules = await pointsRules();
+        const rules = await pointsRules(tx);
         const target = [...quote.suborders].sort((a, b) => b.subtotalCents - a.subtotalCents)[0]!;
         const cost = reward === "FREE_DELIVERY" ? rules.freeDeliveryCost : rules.discountCost;
         const valueCents = reward === "FREE_DELIVERY" ? target.deliveryFeeCents : Math.min(rules.discountCents, target.subtotalCents);
@@ -258,7 +273,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
         ? { ...quote, totalCents: quote.totalCents - rewardCents, suborders: quote.suborders.map((q) => (q.merchantId === rewardFor!.merchantId ? { ...q, totalCents: q.totalCents - rewardCents } : q)) }
         : quote;
       return { ok: true, parentOrderId: parent.id, suborderIds, quote: finalQuote, replayed: false };
-    });
+    }, { maxWait: 10_000, timeout: 15_000 });
   } catch (error) {
     if (error instanceof Abort) {
       // A concurrent retry with the same key can reach a sold-out row AFTER the first transaction reserved it.

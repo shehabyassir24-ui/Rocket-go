@@ -11,7 +11,7 @@ function provider() {
 export function photoAIConfigured() {
   return provider() === "openai"
     ? !!process.env.ROCKET_IMAGE_API_KEY?.trim()
-    : !!(process.env.ROCKET_CF_AI_ACCOUNT_ID?.trim() && process.env.ROCKET_CF_AI_TOKEN?.trim());
+    : !!(process.env.ROCKET_CF_AI_ACCOUNT_ID?.trim().match(/^[a-fA-F0-9]{32}$/) && process.env.ROCKET_CF_AI_TOKEN?.trim());
 }
 
 async function requestImage(kind: PhotoKind, prompt: string, fetcher: typeof fetch): Promise<string> {
@@ -20,7 +20,7 @@ async function requestImage(kind: PhotoKind, prompt: string, fetcher: typeof fet
     const account = process.env.ROCKET_CF_AI_ACCOUNT_ID!.trim();
     if (!/^[a-fA-F0-9]{32}$/.test(account)) throw new Error("AI_NOT_CONFIGURED");
     const response = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { Authorization: `Bearer ${process.env.ROCKET_CF_AI_TOKEN!.trim()}`, "Content-Type": "application/json" },
       body: JSON.stringify({ prompt: prompt.slice(0, 2048), steps: 4 }),
       signal: AbortSignal.timeout(65_000),
@@ -32,7 +32,7 @@ async function requestImage(kind: PhotoKind, prompt: string, fetcher: typeof fet
     return data.result.image;
   }
   const response = await fetcher("https://api.openai.com/v1/images/generations", {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { Authorization: `Bearer ${process.env.ROCKET_IMAGE_API_KEY!.trim()}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model: process.env.ROCKET_IMAGE_AI_MODEL?.trim() || "gpt-image-2.6-flare", prompt, size: kind === "shop" ? "1536x1024" : "1024x1024", output_format: "webp", quality: "medium", n: 1 }),
     signal: AbortSignal.timeout(75_000),

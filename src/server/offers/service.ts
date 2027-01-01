@@ -171,7 +171,7 @@ class ExtraOfferUnpaid extends Error {}
  */
 export async function resolveOfferDiscounts(client: Prisma.TransactionClient | typeof db, products: readonly { id: string; priceCents: number }[], now: Date): Promise<Map<string, { offerId: string; unitDiscountCents: number }>> {
   const result = new Map<string, { offerId: string; unitDiscountCents: number }>();
-  if (products.length === 0 || (await getSetting("offers.discount.enabled")) !== 1) return result;
+  if (products.length === 0 || (await getSetting("offers.discount.enabled", client)) !== 1) return result;
   const price = new Map(products.map((p) => [p.id, p.priceCents]));
   const rows = await client.offerProduct.findMany({
     where: { productId: { in: [...price.keys()] }, offer: { ...ACTIVE_DISCOUNTED(now), merchant: { status: "APPROVED" } } },

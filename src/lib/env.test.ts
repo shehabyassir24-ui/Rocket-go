@@ -28,6 +28,12 @@ describe("production environment guards", () => {
   it("a lookalike host does not count as vercel.app", () => {
     expect(fields({ ...base, APP_URL: "https://evil-vercel.app.example.com", PREVIEW_MODE: "true" })).toContain("PREVIEW_MODE");
   });
+  it("refuses sending OTP over plaintext HTTP or credential-bearing URLs", () => {
+    const cfg = { ...base, APP_URL: "https://rocket.example", OTP_PROVIDER: "http", SMS_API_TOKEN: "test-token", EMAIL_PROVIDER: "disabled", CAPTCHA_PROVIDER: "turnstile", TURNSTILE_SECRET_KEY: "test-secret", TURNSTILE_SITE_KEY: "test-site" };
+    expect(fields({...cfg, SMS_API_URL:"http://sms.example.test/send"})).toContain("SMS_API_URL");
+    expect(fields({...cfg, SMS_API_URL:"https://user:pass@sms.example.test/send"})).toContain("SMS_API_URL");
+    expect(fields({...cfg, SMS_API_URL:"https://sms.example.test/send"})).toEqual([]);
+  });
   it("a fully configured real deployment passes", () => {
     expect(
       fields({ ...base, APP_URL: "https://rocket.example", OTP_PROVIDER: "disabled", EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_12345678", EMAIL_FROM: "Rocket <no-reply@rocket.example>", CAPTCHA_PROVIDER: "turnstile", TURNSTILE_SECRET_KEY: "12345678", TURNSTILE_SITE_KEY: "12345678" }),

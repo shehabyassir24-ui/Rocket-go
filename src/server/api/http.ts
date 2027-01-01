@@ -86,5 +86,6 @@ const STATUS_BY_CODE: Record<string, number> = {
   MONTH_NOT_CLOSED: 409,
   USER_NOT_ELIGIBLE: 422,
   RATE_LIMITED: 429,
+  CHECKOUT_BUSY: 503,
 };
 export const statusForCode = (code: string): number => STATUS_BY_CODE[code] ?? 409;

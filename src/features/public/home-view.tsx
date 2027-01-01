@@ -17,7 +17,7 @@ export function HomeView({ children }: { children: ReactNode }) {
   return (
     <>
       <section className="rocket-hero relative overflow-hidden bg-navy-900 text-white">
-        <StaticSkyline className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-40" />
+        <StaticSkyline priority className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-40" />
         <div className="relative mx-auto flex max-w-page items-center justify-between px-5 py-6 sm:px-8 sm:py-9">
           <div className="relative z-10">
             <p className="flex items-center gap-1 text-xs text-silver sm:text-base">

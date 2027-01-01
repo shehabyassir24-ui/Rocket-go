@@ -26,6 +26,7 @@ export const UPLOAD_MESSAGES: Record<string, string> = {
 
 export const PLACE_ORDER_MESSAGES: Record<string, string> = {
   EMPTY_CART: "السلة فارغة.",
+  CHECKOUT_BUSY: "في ضغط مؤقت على الطلبات. استنى لحظات وحاول تأكيد نفس الطلب تاني.",
   TOO_MANY_LINES: "عدد المنتجات في السلة أكبر من المسموح.",
   INVALID_QUANTITY: "كمية غير صحيحة في السلة.",
   PRODUCT_NOT_FOUND: "أحد المنتجات لم يعد موجوداً.",

@@ -466,3 +466,66 @@ describe("complaint types and delivery directions", () => {
     expect((await placeOrder(w.customer, { idempotencyKey: "key-total-03", addressId: w.addressId, lines, expectedTotalCents: 9000 })).ok).toBe(true); // cheaper than shown is fine
   });
 });
+
+describe("independent Rocket rider settlements", () => {
+  const admin: Actor = { id: "finance-admin", role: "ADMIN", isSuperAdmin: false, permissions: ["settlements.manage"] };
+  it("freezes the shown 80% quote, separates cash and receivable, settles only once", async () => {
+    const { confirmRocketReceipt, deliveryFinanceOverview, myDeliveryEarnings } = await import("@/server/delivery-finance/service");
+    const driver = await user("DRIVER");
+    const id = await approvedOrder();
+    await db.platformSettingVersion.create({ data: { key: "orders.rocket_rider_percent", value: { v: 80 }, effectiveFrom: past, createdById: "test" } });
+    invalidateSettingsCache();
+    expect((await listBoard(driver)).find(r => r.orderId === id)).toMatchObject({ riderPercent: 80, rocketShareCents: 400 });
+    expect(await claimOrder(driver, id, null)).toEqual({ ok: false, error: "RATE_CHANGED" });
+    expect(await claimOrder(driver, id, 80)).toEqual({ ok: true });
+    const row = await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: id } });
+    expect(row).toMatchObject({ rocketRiderPercent: 80, rocketShareCents: 400, rocketSettledAt: null });
+    expect(await confirmRocketReceipt(admin, row.id, "test cash")).toBe(false);
+    await db.platformSettingVersion.create({ data: { key: "orders.rocket_rider_percent", value: { v: 90 }, effectiveFrom: new Date(Date.now()-1000), createdById: "test" } });
+    invalidateSettingsCache();
+    await advanceOrder(w.owner, id, "PREPARING");
+    await advanceOrder(w.owner, id, "READY");
+    expect((await pickUp(driver, id)).ok).toBe(true);
+    expect((await deliver(driver, id, { code: await codeOf(id), feeCollected: true })).ok).toBe(true);
+    expect((await myDeliveryEarnings(driver)).open._sum.rocketShareCents).toBe(400);
+    const { adminWorkQueue } = await import("@/server/platform/work-queue");
+    expect(await adminWorkQueue(admin)).toMatchObject([{ href: "/admin/delivery-finance", count: 1 }]);
+    await expect(adminWorkQueue(driver)).rejects.toBeInstanceOf(AuthorizationError);
+    expect((await myDeliveryEarnings(await user("DRIVER"))).open._count).toBe(0);
+    await expect(confirmRocketReceipt(w.customer, row.id, "test cash")).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await confirmRocketReceipt(admin, row.id, " ")).toBe(false);
+    const results = await Promise.all([confirmRocketReceipt(admin, row.id, "cash-001"), confirmRocketReceipt(admin, row.id, "cash-002")]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const overview = await deliveryFinanceOverview(admin);
+    expect(overview.open._count).toBe(0);
+    expect(await adminWorkQueue(admin)).toMatchObject([{ href: "/admin/delivery-finance", count: 0 }]);
+    expect(overview.paid._sum.rocketShareCents).toBe(400);
+    expect(overview.collected._sum.feeExpectedCents).toBe(2000);
+    expect(await db.auditLog.count({ where: { action: "ROCKET_DELIVERY_SHARE_RECEIVED", entityId: row.id } })).toBe(1);
+  });
+
+  it("does not charge noncollected deliveries, and never backfills disabled or shop-assigned deliveries", async () => {
+    const { confirmRocketReceipt, deliveryFinanceOverview } = await import("@/server/delivery-finance/service");
+    const driver = await user("DRIVER");
+    const legacyId = await approvedOrder();
+    expect((await claimOrder(driver, legacyId)).ok).toBe(true);
+    expect((await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: legacyId } })).rocketShareCents).toBeNull();
+    await db.platformSettingVersion.create({ data: { key: "orders.rocket_rider_percent", value: { v: 80 }, effectiveFrom: past, createdById: "test" } });
+    invalidateSettingsCache();
+    const id = await approvedOrder();
+    expect((await claimOrder(driver, id, 80)).ok).toBe(true);
+    await advanceOrder(w.owner, id, "PREPARING");
+    await advanceOrder(w.owner, id, "READY");
+    expect((await pickUp(driver, id)).ok).toBe(true);
+    expect((await deliver(driver, id, { code: await codeOf(id), feeCollected: false, note: "not collected" })).ok).toBe(true);
+    const row = await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: id } });
+    expect(await confirmRocketReceipt(admin, row.id, "cash pending")).toBe(false);
+    expect((await deliveryFinanceOverview(admin)).reviewCount).toBe(1);
+    expect((await deliveryFinanceOverview(admin)).open._count).toBe(0);
+    const shopDriver = await user("DRIVER");
+    const shopDriverRow = await db.driver.create({ data: { userId: shopDriver.id, merchantId: w.shopId } });
+    const ownId = await approvedOrder();
+    expect((await assignDriver(w.owner, ownId, shopDriverRow.id)).ok).toBe(true);
+    expect((await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: ownId } })).rocketShareCents).toBeNull();
+  });
+});

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { hasPermission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/server/auth/guards";
 import { formatEgp } from "@/lib/money";
 import { config } from "@/features/local/data";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "مركز الإيرادات" };
 
 export default async function RevenuePage() {
-  await requirePermission("settings.manage");
+  const { user } = await requirePermission("settings.manage");
   const [c, plan, approved, pending, memberships, membershipPending, credits, paid, due, priority, deliveries, courier] = await Promise.all([
     config(),
     db.membershipPlan.findFirst({ where: { isActive: true, durationDays: 30 }, orderBy: { priceCents: "asc" }, select: { priceCents: true } }),
@@ -61,6 +62,7 @@ export default async function RevenuePage() {
       <h2 className="font-bold">مشاوير روكيت · {courier._count} مشوار تم تأكيد تحصيله</h2>
       <p className="mt-2 text-sm">القيمة المحصلة {formatEgp(courier._sum.priceCents ?? 0)} · مستحقات المندوبين {formatEgp(courier._sum.riderCents ?? 0)} · الهامش قبل بقية التكاليف {formatEgp((courier._sum.priceCents ?? 0) - (courier._sum.riderCents ?? 0))}</p>
     </Link>
+    {hasPermission(user, "settlements.manage") && <Link href="/admin/delivery-finance" className="lc-btn">كشف حصة روكيت من طلبات المحلات وتحصيل المناديب</Link>}
     <RevenueCalculator dailyAd={c.daily} premiumAd={c.daily + c.priorityDaily} monthlyMerchant={plan?.priceCents ?? 0} />
     <div className="flex flex-wrap gap-3">
       <Link className="lc-btn" href="/admin/settings#delivery">أسعار مناطق التوصيل</Link>

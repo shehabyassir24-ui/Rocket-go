@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/merchant/products/bulk", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), payment=(), geolocation=(self)" }] },
       // The service worker must always be revalidated so updates ship safely.
       {
         source: "/sw.js",

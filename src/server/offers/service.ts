@@ -290,7 +290,7 @@ export async function listPublicOffers() {
     select: {
       id: true, title: true, description: true, endsAt: true, discountType: true, discountValue: true,
       merchant: { select: { id: true, name: true } },
-      products: { select: { product: { select: { id: true, nameAr: true, priceCents: true, archivedAt: true } } } },
+      products: { select: { product: { select: { id: true, nameAr: true, priceCents: true, archivedAt: true, stockQuantity: true } } } },
     },
   })]);
   const discountsOn = enabled === 1;
@@ -300,7 +300,7 @@ export async function listPublicOffers() {
       id: o.id, title: o.title, description: o.description, endsAt: o.endsAt, shop: o.merchant,
       discount,
       products: discount
-        ? o.products.filter((p) => p.product.archivedAt === null).map((p) => {
+        ? o.products.filter((p) => p.product.archivedAt === null && p.product.stockQuantity !== 0).map((p) => {
             const unit = appliedUnitDiscountCents(discount, p.product.priceCents);
             return { id: p.product.id, name: p.product.nameAr, priceCents: p.product.priceCents, finalPriceCents: p.product.priceCents - unit };
           })

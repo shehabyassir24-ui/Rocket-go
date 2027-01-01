@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "تفاصيل المنتج" };
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string; productId: string }> }) {
   const { id, productId } = await params;
-  const page = await loadShopPage(id.slice(0, 64));
+  const page = await loadShopPage(id.slice(0, 64), { productId: productId.slice(0, 64) });
   const product = page?.products.find((p) => p.id === productId);
   if (!page || !product) notFound();
   const { shop } = page;

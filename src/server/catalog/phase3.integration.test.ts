@@ -11,6 +11,8 @@ import { archiveCategory, createBusinessType, createCategory, setBusinessTypeAct
 import { adminArchiveProduct, adminCreateProduct, adminRestoreProduct, adminSetProductAvailability, adminUpdateProduct, listProductsForAdmin, listShopOptions } from "@/server/catalog/admin-products";
 import { archiveProduct, createProduct, listOwnProducts, setProductAvailability, updateProduct } from "@/server/catalog/products";
 import { getPublicMenu, listPublicMerchants } from "@/server/catalog/public";
+import { saveCatalogBatch, lookupCatalogBarcode } from "@/server/catalog/bulk";
+import { blankRow } from "@/lib/catalog/bulk";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { createShopByAdmin, listOwnerCandidates, readShopImage, updateShopByAdmin, uploadShopImage } from "@/server/merchants/admin-shops";
 import { setStorageForTests } from "@/server/uploads/storage";
@@ -413,5 +415,43 @@ describe("admin adds and edits shops", () => {
     } finally {
       setStorageForTests(undefined);
     }
+  });
+});
+
+describe("bulk inventory", () => {
+  it("imports and edits 700 SKUs in one atomic batch, with public pagination and direct lookup", async () => {
+    const owner = await approvedMerchant();
+    const category = await usableCategory();
+    const shop = await db.merchant.findUniqueOrThrow({where:{ownerId:owner.id}});
+    const rows = Array.from({length:700},(_,i)=>({...blankRow(),name:"منتج "+i,categoryId:category.id,price:"10.50",stock:"20",barcode:"00"+String(i).padStart(6,"0")}));
+    expect(await saveCatalogBatch(owner,{rows})).toEqual({ok:true,created:700,updated:0});
+    expect(await db.product.count()).toBe(700);
+    expect((await getPublicMenu(shop.id,{page:1}))?.products).toHaveLength(60);
+    expect((await getPublicMenu(shop.id,{page:12}))?.products).toHaveLength(40);
+    const saved = await db.product.findMany({where:{merchantId:shop.id}});
+    const updates = saved.map(p=>({...blankRow(),id:p.id,version:p.updatedAt.toISOString(),name:p.nameAr,categoryId:p.categoryId,barcode:p.barcode!,price:"12.75",stock:"0"}));
+    expect(await saveCatalogBatch(owner,{rows:updates})).toEqual({ok:true,created:0,updated:700});
+    expect(await db.product.count({where:{priceCents:1275,stockQuantity:0}})).toBe(700);
+    const product = await getPublicMenu(shop.id,{productId:saved[699]!.id});
+    expect(product?.products[0]).toMatchObject({id:saved[699]!.id,isAvailable:false,priceCents:1275});
+    expect(await saveCatalogBatch(owner,{rows:updates})).toMatchObject({ok:false}); // stale export
+    expect(await db.product.count()).toBe(700);
+    expect((await auditFor("CATALOG_BATCH_SAVED")).length).toBe(2);
+  });
+  it("rejects invalid, repeated and cross-shop changes without any partial rows", async () => {
+    const a = await approvedMerchant("محل أول"), b = await approvedMerchant("محل ثاني");
+    const category = await usableCategory();
+    const row = {...blankRow(),name:"منتج",categoryId:category.id,price:"15",stock:"1",barcode:"00123456"};
+    expect(await saveCatalogBatch(a,{rows:[row]})).toMatchObject({ok:true});
+    const p = await db.product.findFirstOrThrow();
+    expect(await lookupCatalogBarcode(a,row.barcode)).toMatchObject({ownId:p.id});
+    expect(await lookupCatalogBarcode(b,row.barcode)).toEqual({ownId:null,archived:false,name:row.name});
+    const update = {...row,id:p.id,version:p.updatedAt.toISOString(),price:"20"};
+    expect(await saveCatalogBatch(b,{rows:[update,{...row,name:"جديد",barcode:"5555"}]})).toMatchObject({ok:false});
+    expect(await saveCatalogBatch(a,{rows:[{...row,name:"مكرر"},{...row,name:"جديد",barcode:"2345"}]})).toMatchObject({ok:false});
+    expect(await saveCatalogBatch(a,{rows:[{...row,name:"جديد",barcode:"2345"},{...row,name:"خطأ",barcode:"7890",stock:"-1"}]})).toMatchObject({ok:false});
+    expect(await db.product.count()).toBe(1);
+    expect((await db.product.findUniqueOrThrow({where:{id:p.id}})).priceCents).toBe(1500);
+    await expect(saveCatalogBatch({...a,role:"CUSTOMER"},{rows:[row]})).rejects.toBeInstanceOf(AuthorizationError);
   });
 });

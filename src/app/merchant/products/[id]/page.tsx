@@ -23,7 +23,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         <ProductForm
           mode="edit"
           categories={categories}
-          defaults={{ id: product.id, name: product.nameAr, description: product.description ?? "", price: (product.priceCents / 100).toFixed(2), categoryId: product.categoryId, isAvailable: product.isAvailable }}
+          defaults={{ id: product.id, version: product.updatedAt.toISOString(), name: product.nameAr, description: product.description ?? "", price: (product.priceCents / 100).toFixed(2), categoryId: product.categoryId, isAvailable: product.isAvailable, barcode: product.barcode ?? "", stock: product.stockQuantity === null ? "" : String(product.stockQuantity) }}
         />
       </Card>
       <Card className="flex max-w-2xl flex-col gap-3">

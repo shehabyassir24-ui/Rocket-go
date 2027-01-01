@@ -41,7 +41,7 @@ export async function publicAnswer(question: string, previous = ""): Promise<Ans
   const productTerm = initialTopics.includes("services") ? undefined : n.match(/^(?:فين الاقي|عندكم|عندكوا|بتبيعوا|بدور علي|ابحث عن|عايز اشتري|عاوز اشتري) (.{2,60})$/)?.[1];
   if (productTerm) {
     const found = await db.product.findMany({
-      where: { isAvailable: true, archivedAt: null, OR: [...new Set([productTerm, productTerm.replace(/ه$/,"ة"), productTerm.replace(/ي$/,"ى"), productTerm.replace(/^ا/,"أ"), productTerm.replace(/^ا/,"إ")])].map(term => ({ nameAr: { contains: term, mode: "insensitive" as const } })),
+      where: { isAvailable: true, archivedAt: null, AND: [{ OR: [{ stockQuantity: null }, { stockQuantity: { gt: 0 } }] }], OR: [...new Set([productTerm, productTerm.replace(/ه$/,"ة"), productTerm.replace(/ي$/,"ى"), productTerm.replace(/^ا/,"أ"), productTerm.replace(/^ا/,"إ")])].map(term => ({ nameAr: { contains: term, mode: "insensitive" as const } })),
         merchant: { status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere() },
         category: { isActive: true, archivedAt: null, OR: [{ parentId: null }, { parent: { isActive: true, archivedAt: null } }] } },
       select: { nameAr: true, priceCents: true, merchant: { select: { id: true, name: true } } }, take: 5, orderBy: { nameAr: "asc" },

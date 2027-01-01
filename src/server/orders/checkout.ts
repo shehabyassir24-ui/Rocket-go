@@ -257,7 +257,11 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       return { ok: true, parentOrderId: parent.id, suborderIds, quote: finalQuote, replayed: false };
     });
   } catch (error) {
-    if (error instanceof Abort) return error.failure; // the transaction was rolled back: nothing was stored
+    if (error instanceof Abort) {
+      // A concurrent retry with the same key can reach a sold-out row AFTER the first transaction reserved it.
+      // The committed parent still wins: retries must return the original order, not a false sold-out error.
+      return (await existingParent(actor.id, input.idempotencyKey)) ?? error.failure;
+    }
     if (error instanceof InsufficientStarsError) return { ok: false, error: "POINTS_TOO_LOW" }; // points spent elsewhere meanwhile
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const again = await existingParent(actor.id, input.idempotencyKey); // a concurrent retry won the race

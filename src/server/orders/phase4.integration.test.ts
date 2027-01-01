@@ -433,3 +433,27 @@ describe("customer points", () => {
     expect((await db.notification.findMany({ where: { userId: w.customer.id, type: "POINTS_EARNED" } })).length).toBe(1);
   });
 });
+
+describe("tracked inventory", () => {
+  it("reserves available units once, rejects overselling, restores on cancellation once", async () => {
+    await db.product.update({where:{id:w.a.product.id},data:{stockQuantity:2}});
+    const r = await place("inventory-test-1");
+    if(!r.ok) throw new Error(r.error);
+    expect((await db.product.findUniqueOrThrow({where:{id:w.a.product.id}})).stockQuantity).toBe(0);
+    expect((await place("inventory-test-1")).ok).toBe(true);
+    expect(await placeOrder(w.customer,{idempotencyKey:"inventory-test-2",addressId:w.addressId,lines:[{productId:w.a.product.id,quantity:1}]})).toMatchObject({ok:false,error:"PRODUCT_UNAVAILABLE"});
+    const order = await db.order.findFirstOrThrow({where:{parentOrderId:r.parentOrderId,merchantId:w.a.merchant.id}});
+    expect(await cancelOrder(w.customer,order.id,"غيرت رأيي")).toMatchObject({ok:true});
+    expect((await db.product.findUniqueOrThrow({where:{id:w.a.product.id}})).stockQuantity).toBe(2);
+    expect(await cancelOrder(w.customer,order.id,"غيرت رأيي")).toMatchObject({ok:false});
+    expect((await db.product.findUniqueOrThrow({where:{id:w.a.product.id}})).stockQuantity).toBe(2);
+    expect((await db.product.findUniqueOrThrow({where:{id:w.b.product.id}})).stockQuantity).toBeNull();
+  });
+  it("only one of two competing carts can reserve the final unit", async () => {
+    await db.product.update({where:{id:w.a.product.id},data:{stockQuantity:1}});
+    const results = await Promise.all(["inventory-race-1","inventory-race-2"].map(idempotencyKey=>placeOrder(w.customer,{idempotencyKey,addressId:w.addressId,lines:[{productId:w.a.product.id,quantity:1}]})));
+    expect(results.filter(r=>r.ok)).toHaveLength(1);
+    expect(results.filter(r=>!r.ok)).toMatchObject([{ok:false,error:"PRODUCT_UNAVAILABLE"}]);
+    expect((await db.product.findUniqueOrThrow({where:{id:w.a.product.id}})).stockQuantity).toBe(0);
+  });
+});

@@ -81,6 +81,11 @@ export async function moveStatus(tx: Tx, order: OrderRow, to: OrderStatus, actor
   if (!canTransition(order.orderStatus as OrderStatusName, to as OrderStatusName)) fail("WRONG_STATE");
   const changed = await tx.order.updateMany({ where: { id: order.id, orderStatus: order.orderStatus }, data: { orderStatus: to, ...extra } });
   if (changed.count !== 1) fail("CONFLICT");
+  // The compare-and-set above guarantees a cancelled/rejected order returns its reserved stock only once.
+  if (to === "CANCELLED" || to === "REJECTED") {
+    const items = await tx.orderItem.findMany({ where: { orderId: order.id, stockReserved: true, productId: { not: null } }, orderBy: { productId: "asc" }, select: { productId: true, quantity: true } });
+    for (const item of items) await tx.product.updateMany({ where: { id: item.productId!, stockQuantity: { not: null } }, data: { stockQuantity: { increment: item.quantity } } });
+  }
   await tx.orderEvent.create({ data: { orderId: order.id, field: "orderStatus", fromValue: order.orderStatus, toValue: to, actorId, note } });
 }
 

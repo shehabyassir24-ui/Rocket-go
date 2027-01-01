@@ -11,11 +11,14 @@ import { createProductAction, updateProductAction } from "./actions";
 
 export interface ProductDefaults {
   id?: string;
+  version?: string;
   name: string;
   description: string;
   price: string; // EGP text, e.g. "85.5"
   categoryId: string;
   isAvailable: boolean;
+  barcode?: string;
+  stock?: string;
 }
 
 const initial: FormState = {};
@@ -26,6 +29,7 @@ export function ProductForm({ categories, defaults, mode }: { categories: { id: 
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
+      {defaults.version ? <input type="hidden" name="version" value={defaults.version} /> : null}
       {defaults.id ? <input type="hidden" name="productId" value={defaults.id} /> : null}
       <Field label="اسم المنتج" name="name" defaultValue={defaults.name} required error={errors.name} />
       <Field label="الوصف (اختياري)" name="description" defaultValue={defaults.description} error={errors.description} />
@@ -38,6 +42,11 @@ export function ProductForm({ categories, defaults, mode }: { categories: { id: 
           ))}
         </Select>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="الباركود (اختياري)" name="barcode" dir="ltr" defaultValue={defaults.barcode ?? ""} error={errors.barcode} />
+        <Field label="الكمية المتاحة (اختياري)" name="stock" inputMode="numeric" dir="ltr" defaultValue={defaults.stock ?? ""} error={errors.stock} />
+      </div>
+      <p className="text-xs text-ink-muted">اترك الكمية فارغة لو لا تريد تتبع المخزون، أو اكتب صفر لو المنتج نفد.</p>
       <div className="flex flex-col gap-2">
         <FileUpload label="صورة المنتج (اختياري)" name="image" disabled />
         <Notice tone="info">رفع صور المنتجات غير مفعّل بعد (يحتاج تخزيناً للملفات على الخادم).</Notice>

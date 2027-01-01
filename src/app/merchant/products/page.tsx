@@ -14,7 +14,7 @@ import { archiveProductAction, toggleAvailabilityAction } from "../actions";
 
 export const metadata: Metadata = { title: "المنتجات" };
 
-export default async function MerchantProductsPage() {
+export default async function MerchantProductsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { user } = await requireRole("MERCHANT");
   const shop = await getOwnMerchant(user);
   if (shop?.status !== "APPROVED") {
@@ -26,16 +26,21 @@ export default async function MerchantProductsPage() {
     );
   }
   const products = await listOwnProducts(user);
+  const { page } = await searchParams;
+  const last = Math.max(1, Math.ceil(products.length / 60));
+  const current = /^\d{1,5}$/.test(page ?? "") ? Math.max(1, Math.min(last, Number(page))) : 1;
   return (
     <>
-      <PageHeader title="المنتجات" description="أضف منتجاتك وعدّل أسعارها وتوفرها." actions={<LinkButton href="/merchant/products/new">إضافة منتج</LinkButton>} />
+      {/* Full document navigation is required to activate the route-specific camera Permissions-Policy. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <PageHeader title="المنتجات" description="أضف منتجاتك وعدّل أسعارها وتوفرها." actions={<div className="flex flex-wrap gap-2"><a href="/merchant/products/bulk" className="inline-flex h-11 items-center justify-center rounded-control bg-accent px-5 font-bold text-navy-950">استيراد وتعديل بالجملة</a><LinkButton href="/merchant/products/new" variant="outline">إضافة منتج</LinkButton></div>} />
       {products.length === 0 ? (
         <EmptyState icon="store" title="لا توجد منتجات بعد" action={<LinkButton href="/merchant/products/new">أضف أول منتج</LinkButton>}>
           المنتجات تظهر للعملاء فور إضافتها.
         </EmptyState>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
-          {products.map((p) => (
+          {products.slice((current - 1) * 60, current * 60).map((p) => (
             <li key={p.id}>
               <Card className="flex gap-3 p-3">
                 <SafeImage alt="" src={p.imageKey ? `/api/v1/products/${p.id}/image` : null} fallbackIcon="box" className="size-20 shrink-0 rounded-control" />
@@ -45,9 +50,9 @@ export default async function MerchantProductsPage() {
                       <p className="truncate font-bold">{p.nameAr}</p>
                       <p className="text-xs text-ink-muted">{p.category.nameAr}</p>
                     </div>
-                    <Badge tone={p.isAvailable ? "success" : "neutral"}>{p.isAvailable ? "متاح" : "غير متاح"}</Badge>
+                    <Badge tone={p.isAvailable && p.stockQuantity !== 0 ? "success" : "neutral"}>{p.stockQuantity === 0 ? "نفد المخزون" : p.isAvailable ? "متاح" : "غير متاح"}</Badge>
                   </div>
-                  <p className="num font-bold">{formatEgp(p.priceCents)}</p>
+                  <p className="num font-bold">{formatEgp(p.priceCents)}</p><p className="text-xs text-ink-muted">المخزون: {p.stockQuantity ?? "غير متتبع"}</p>
                   <div className="flex flex-wrap gap-2">
                     <LinkButton href={`/merchant/products/${p.id}`} size="sm" variant="outline">تعديل</LinkButton>
                     <form action={toggleAvailabilityAction}>
@@ -66,6 +71,11 @@ export default async function MerchantProductsPage() {
           ))}
         </ul>
       )}
+      {last > 1 && <nav aria-label="صفحات المنتجات" className="flex items-center justify-center gap-3">
+        {current > 1 && <LinkButton href={`/merchant/products?page=${current - 1}`} variant="outline" size="sm">السابق</LinkButton>}
+        <span className="text-sm">صفحة {current} من {last}</span>
+        {current < last && <LinkButton href={`/merchant/products?page=${current + 1}`} variant="outline" size="sm">التالي</LinkButton>}
+      </nav>}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/layout/site-shell";
 import { Stars } from "@/components/rocket/stars";
@@ -91,13 +92,14 @@ function ReviewsSection({ data }: { data: ShopReviewsView }) {
   );
 }
 
-export default async function ShopPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string; q?: string }> }) {
+export default async function ShopPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string; q?: string; page?: string }> }) {
   const { id } = await params;
-  const { c, q = "" } = await searchParams;
+  const { c, q = "", page: rawPage } = await searchParams;
+  const pageNumber = /^\d{1,5}$/.test(rawPage ?? "") ? Math.max(1, Math.min(10000, Number(rawPage))) : 1;
   const [categories, types] = await Promise.all([loadCategories(), loadBusinessTypes()]);
   const categoryId = categories.find((x) => x.id === c)?.id;
   const term = q.trim().slice(0, 60);
-  const page = await loadShopPage(id.slice(0, 64), { ...(term ? { q: term } : {}), ...(categoryId ? { categoryId } : {}) });
+  const page = await loadShopPage(id.slice(0, 64), { ...(term ? { q: term } : {}), ...(categoryId ? { categoryId } : {}), page: pageNumber });
   if (!page) notFound();
   const { shop, products, contact, reviews } = page;
   const typeLabel = types.find((t) => t.code === shop.businessType)?.nameAr;
@@ -201,6 +203,11 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
               ))}
             </ul>
           )}
+          {(pageNumber > 1 || page.hasMore) ? <nav aria-label="صفحات المنتجات" className="flex items-center justify-center gap-5 text-sm font-semibold">
+            {pageNumber > 1 ? <Link href={qs({ c: categoryId, q: term, page: String(pageNumber - 1) })}>السابق</Link> : null}
+            <span>صفحة {pageNumber}</span>
+            {page.hasMore ? <Link href={qs({ c: categoryId, q: term, page: String(pageNumber + 1) })}>التالي</Link> : null}
+          </nav> : null}
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">

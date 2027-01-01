@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/permissions";
@@ -14,7 +14,7 @@ export type ProductResult = { ok: true } | { ok: false; error: "INVALID"; errors
  * The merchant whose catalog this actor may change. Derived from the SESSION user, never from the request,
  * and only for an owner whose shop is approved. Anything else is an authorization error.
  */
-async function requireOwnApprovedMerchant(actor: Actor, client: Client) {
+export async function requireOwnApprovedMerchant(actor: Actor, client: Client) {
   if (actor.role !== "MERCHANT") throw new AuthorizationError();
   const shop = await client.merchant.findUnique({ where: { ownerId: actor.id } });
   if (!shop || !canManageOwnCatalog(actor, shop)) throw new AuthorizationError();
@@ -22,7 +22,7 @@ async function requireOwnApprovedMerchant(actor: Actor, client: Client) {
 }
 
 /** A product can only be placed in a category customers can actually browse. */
-async function categoryUsable(client: Client, categoryId: string): Promise<boolean> {
+export async function categoryUsable(client: Client, categoryId: string): Promise<boolean> {
   const category = await client.category.findUnique({ where: { id: categoryId } });
   if (!category || !category.isActive || category.archivedAt) return false;
   if (category.parentId) {
@@ -49,14 +49,17 @@ export async function createProduct(actor: Actor, raw: Parameters<typeof validat
     const shop = await requireOwnApprovedMerchant(actor, tx);
     if (!(await categoryUsable(tx, parsed.value.categoryId))) return { ok: false, error: "CATEGORY_UNAVAILABLE" };
     const product = await tx.product.create({
-      data: { merchantId: shop.id, categoryId: parsed.value.categoryId, nameAr: parsed.value.nameAr, description: parsed.value.description, priceCents: parsed.value.priceCents, isAvailable: parsed.value.isAvailable },
+      data: { merchantId: shop.id, ...parsed.value },
     });
-    await writeAudit({ actorId: actor.id, action: "PRODUCT_CREATED", entityType: "Product", entityId: product.id, after: { nameAr: product.nameAr, priceCents: product.priceCents } }, tx);
+    await writeAudit({ actorId: actor.id, action: "PRODUCT_CREATED", entityType: "Product", entityId: product.id, after: { nameAr: product.nameAr, priceCents: product.priceCents, barcode: product.barcode, stockQuantity: product.stockQuantity } }, tx);
     return { ok: true };
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, error: "INVALID", errors: { barcode: "هذا الباركود مستخدم في نشاطك." } } as const;
+    throw error;
   });
 }
 
-export async function updateProduct(actor: Actor, productId: string, raw: Parameters<typeof validateProductInput>[0]): Promise<ProductResult> {
+export async function updateProduct(actor: Actor, productId: string, raw: Parameters<typeof validateProductInput>[0], expectedVersion?: string): Promise<ProductResult> {
   const parsed = validateProductInput(raw);
   if (!parsed.ok) {
     await requireOwnApprovedMerchant(actor, db);
@@ -68,16 +71,21 @@ export async function updateProduct(actor: Actor, productId: string, raw: Parame
     if (current.categoryId !== parsed.value.categoryId && !(await categoryUsable(tx, parsed.value.categoryId))) {
       return { ok: false, error: "CATEGORY_UNAVAILABLE" };
     }
-    await tx.product.update({
-      where: { id: current.id },
-      data: { categoryId: parsed.value.categoryId, nameAr: parsed.value.nameAr, description: parsed.value.description, priceCents: parsed.value.priceCents, isAvailable: parsed.value.isAvailable },
+    if (expectedVersion !== undefined && current.updatedAt.toISOString() !== expectedVersion) return { ok: false, error: "INVALID", errors: { stock: "تغير المنتج أثناء التعديل. حدّث الصفحة وراجع الكمية." } };
+    const changed = await tx.product.updateMany({
+      where: { id: current.id, merchantId: shop.id, archivedAt: null, ...(expectedVersion === undefined ? {} : { updatedAt: current.updatedAt }) },
+      data: { ...parsed.value },
     });
+    if (changed.count !== 1) return { ok: false, error: "INVALID", errors: { stock: "تغير المنتج أثناء التعديل. حدّث الصفحة وراجع الكمية." } };
     // Existing orders keep their own price snapshot, so a price change only affects future orders.
     await writeAudit(
-      { actorId: actor.id, action: "PRODUCT_UPDATED", entityType: "Product", entityId: current.id, before: { nameAr: current.nameAr, priceCents: current.priceCents, isAvailable: current.isAvailable }, after: { nameAr: parsed.value.nameAr, priceCents: parsed.value.priceCents, isAvailable: parsed.value.isAvailable } },
+      { actorId: actor.id, action: "PRODUCT_UPDATED", entityType: "Product", entityId: current.id, before: { nameAr: current.nameAr, priceCents: current.priceCents, isAvailable: current.isAvailable, barcode: current.barcode, stockQuantity: current.stockQuantity }, after: { nameAr: parsed.value.nameAr, priceCents: parsed.value.priceCents, isAvailable: parsed.value.isAvailable, barcode: parsed.value.barcode === undefined ? current.barcode : parsed.value.barcode, stockQuantity: parsed.value.stockQuantity === undefined ? current.stockQuantity : parsed.value.stockQuantity } },
       tx,
     );
     return { ok: true };
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, error: "INVALID", errors: { barcode: "هذا الباركود مستخدم في نشاطك." } } as const;
+    throw error;
   });
 }
 

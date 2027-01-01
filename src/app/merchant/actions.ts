@@ -85,6 +85,8 @@ function productFields(formData: FormData) {
     price: text(formData, "price"),
     categoryId: text(formData, "categoryId"),
     isAvailable: formData.get("isAvailable") === "on",
+    barcode: text(formData, "barcode"),
+    stock: text(formData, "stock"),
   };
 }
 
@@ -110,7 +112,7 @@ export async function updateProductAction(_prev: FormState, formData: FormData):
   try {
     const id = idSchema.safeParse(formData.get("productId"));
     if (!id.success) return { error: GENERIC };
-    const result = await updateProduct(user, id.data, productFields(formData));
+    const result = await updateProduct(user, id.data, productFields(formData), text(formData, "version") || undefined);
     if (result.ok) revalidatePath("/merchant");
     return productFailure(result);
   } catch (error) {

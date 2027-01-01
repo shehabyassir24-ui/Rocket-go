@@ -33,7 +33,7 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
   });
 }
 
-export async function getPublicMenu(merchantId: string, filter: { q?: string; categoryId?: string } = {}) {
+export async function getPublicMenu(merchantId: string, filter: { q?: string; categoryId?: string; productId?: string; page?: number } = {}) {
   const shop = await db.merchant.findFirst({ where: { id: merchantId, status: "APPROVED", owner: { status: "ACTIVE" }, ...subscribedMerchantWhere() }, select: { id: true, name: true, description: true } });
   if (!shop) return null;
   const q = (filter.q ?? "").trim().slice(0, 60);
@@ -42,16 +42,19 @@ export async function getPublicMenu(merchantId: string, filter: { q?: string; ca
       merchantId: shop.id,
       archivedAt: null,
       category: { isActive: true, archivedAt: null, OR: [{ parentId: null }, { parent: { isActive: true, archivedAt: null } }] },
+      ...(filter.productId ? { id: filter.productId } : {}),
       ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(q ? { nameAr: { contains: q, mode: "insensitive" as const } } : {}),
     },
-    orderBy: [{ category: { sortOrder: "asc" } }, { nameAr: "asc" }],
-    take: 300,
-    select: { id: true, nameAr: true, description: true, priceCents: true, isAvailable: true, categoryId: true, imageKey: true },
+    orderBy: [{ category: { sortOrder: "asc" } }, { nameAr: "asc" }, { id: "asc" }],
+    skip: filter.page ? (Math.max(1, Math.min(10000, filter.page)) - 1) * 60 : 0,
+    take: filter.page ? 61 : filter.productId ? 1 : 300,
+    select: { id: true, nameAr: true, description: true, priceCents: true, isAvailable: true, stockQuantity: true, categoryId: true, imageKey: true },
   });
   return {
     merchant: shop,
-    products: products.map(({ imageKey, ...p }) => ({ ...p, hasImage: imageKey !== null })),
+    hasMore: filter.page ? products.length > 60 : false,
+    products: (filter.page ? products.slice(0, 60) : products).map(({ imageKey, stockQuantity, ...p }) => ({ ...p, isAvailable: p.isAvailable && stockQuantity !== 0, hasImage: imageKey !== null })),
   };
 }
 

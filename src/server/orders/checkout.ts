@@ -111,6 +111,8 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       }
 
       const ids = [...new Set(input.lines.map((l) => (typeof l?.productId === "string" ? l.productId : "")))].filter(Boolean);
+      // Lock stock rows in a stable order before reading prices/stock. Merchant edits and simultaneous carts serialize.
+      if (ids.length) await tx.$queryRaw`SELECT id FROM "Product" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
       const rows = await tx.product.findMany({
         where: { id: { in: ids } },
         include: { merchant: { include: { owner: true, membership: true } }, category: { include: { parent: true } } },
@@ -139,7 +141,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
           merchantId: row.merchantId,
           nameAr: row.nameAr,
           priceCents: row.priceCents,
-          isAvailable: row.isAvailable && ok && categoryVisible,
+          isAvailable: row.isAvailable && ok && categoryVisible && row.stockQuantity !== 0,
           isArchived: row.archivedAt !== null,
         });
       }
@@ -174,6 +176,17 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       }
       const rewardCents = rewardFor?.valueCents ?? 0;
       if (typeof input.expectedTotalCents === "number" && quote.totalCents - rewardCents > input.expectedTotalCents) fail("TOTAL_CHANGED");
+
+      // Quote merges duplicate lines; reserve each tracked quantity once, atomically with the order.
+      const tracked = new Set<string>();
+      for (const item of quote.suborders.flatMap(s => s.items).sort((a,b) => a.productId.localeCompare(b.productId))) {
+        const row = rows.find(r => r.id === item.productId)!;
+        if (row.stockQuantity === null) continue;
+        if (row.stockQuantity < item.quantity) fail("PRODUCT_UNAVAILABLE", { productId: row.id });
+        const updated = await tx.product.updateMany({ where: { id: row.id, stockQuantity: { gte: item.quantity } }, data: { stockQuantity: { decrement: item.quantity } } });
+        if (updated.count !== 1) fail("PRODUCT_UNAVAILABLE", { productId: row.id });
+        tracked.add(row.id);
+      }
 
       const parent = await tx.parentOrder.create({
         data: {
@@ -218,6 +231,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
                 discountCents: i.discountCents,
                 offerId: i.offerId,
                 quantity: i.quantity,
+                stockReserved: tracked.has(i.productId),
                 lineTotalCents: i.lineTotalCents,
               })),
             },

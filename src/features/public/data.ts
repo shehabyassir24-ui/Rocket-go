@@ -30,6 +30,7 @@ export async function loadCategories(): Promise<CategoryOption[]> {
 export interface ShopPage {
   shop: ShopSummary;
   products: MenuProduct[];
+  hasMore: boolean;
   contact: { phones: string[]; social: SocialLinks };
   reviews: ShopReviewsView;
 }
@@ -38,7 +39,7 @@ export interface ShopPage {
  * Shop details + menu. `getPublicMenu` returns only name/description, so address, type and open/closed come
  * from `listPublicMerchants` (matched by id). Backend wish: a `getPublicMerchant(id)` that returns them directly.
  */
-export async function loadShopPage(merchantId: string, filter: { q?: string; categoryId?: string } = {}): Promise<ShopPage | null> {
+export async function loadShopPage(merchantId: string, filter: { q?: string; categoryId?: string; productId?: string; page?: number } = {}): Promise<ShopPage | null> {
   const menu = await getPublicMenu(merchantId, filter);
   if (!menu) return null;
   // Read only this shop, not an arbitrary page of similarly named shops.
@@ -60,7 +61,7 @@ export async function loadShopPage(merchantId: string, filter: { q?: string; cat
   };
   const contact = contactResult ?? { phones: [], social: {} };
   const reviews: ShopReviewsView = { summary: raw.summary, reviews: raw.reviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
-  return { shop, products: menu.products, contact, reviews };
+  return { shop, products: menu.products, hasMore: menu.hasMore, contact, reviews };
 }
 
 export interface PublicOfferView {

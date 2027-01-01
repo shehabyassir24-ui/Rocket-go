@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { R2Storage } from "./r2-storage";
 
 const KEY = "receipts/abcdefgh12/123e4567-e89b-12d3-a456-426614174000.jpg";
@@ -18,7 +18,9 @@ describe("R2Storage", () => {
     await store.put(KEY, Uint8Array.from([1, 2, 3]));
     expect(await store.get(KEY)).toBeNull();
     expect(calls[0]!.url).toBe(`https://acc123.r2.cloudflarestorage.com/rocket-private/${KEY}`);
-    expect(calls[0]!.headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKID\/20261031\/auto\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/);
+    expect(calls[0]!.headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKID\/20261031\/auto\/s3\/aws4_request, SignedHeaders=host;if-none-match;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/);
+    expect(calls[0]!.headers["if-none-match"]).toBe("*");
+    expect(calls[1]!.headers["if-none-match"]).toBeUndefined();
     expect(calls[0]!.headers["x-amz-date"]).toBe("20261031T120000Z");
     expect(JSON.stringify(calls)).not.toContain("SECRET");
   });
@@ -29,4 +31,25 @@ describe("R2Storage", () => {
     await expect(store.put(KEY, new Uint8Array(1))).rejects.toThrow("R2 put failed (500)");
     await expect(store.get(KEY)).rejects.toThrow("R2 get failed (500)");
   });
+  it("uses a conditional PUT and rejects a collision without overwriting", async () => {
+    const fetcher = vi.fn(async (_url: string, init: { headers: Record<string, string> }) => {
+      expect(init.headers["if-none-match"]).toBe("*");
+      return { ok: false, status: 412, arrayBuffer: async () => new ArrayBuffer(0) };
+    });
+    const store = new R2Storage(config, fetcher);
+    await expect(store.put(KEY, new Uint8Array([1]))).rejects.toThrow("R2 put failed (412)");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads exact object bytes and signs probe cleanup", async () => {
+    const payload = Uint8Array.from([0, 127, 255]);
+    const fetcher = vi.fn(async (_url: string, init: { method: string }) => ({
+      ok: true, status: init.method === "DELETE" ? 204 : 200, arrayBuffer: async () => payload.buffer,
+    }));
+    const store = new R2Storage(config, fetcher);
+    expect(await store.get(KEY)).toEqual(payload);
+    await store.delete(KEY);
+    expect(fetcher.mock.calls.map(c => c[1].method)).toEqual(["GET", "DELETE"]);
+  });
+
 });

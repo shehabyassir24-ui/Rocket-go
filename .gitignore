@@ -10,3 +10,7 @@ coverage
 next-env.d.ts
 .DS_Store
 /.data
+.vercel/
+.codex/
+*.pem
+*.key

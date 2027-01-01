@@ -38,7 +38,8 @@ async function open(page, route, expected = 200) {
   return response;
 }
 const button = (p, name) => p.getByRole("button", { name, exact: typeof name === "string" });
-const field = (p, name) => p.locator(`[name="${name}"]`);
+// Scope to actual form controls; the document may also have metadata with the same name.
+const field = (p, name) => p.locator(`input[name="${name}"], textarea[name="${name}"], select[name="${name}"]`);
 async function click(p, name) { await button(p,name).first().click({timeout:15000}); }
 async function fill(p, fields) { for (const [key,value] of Object.entries(fields)) await field(p,key).first().fill(String(value)); }
 async function screenshot(p, name) { await p.screenshot({path:path.join(output,name+".png"),fullPage:true,timeout:12000}).catch(()=>{}); }

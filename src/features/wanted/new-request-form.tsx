@@ -54,7 +54,7 @@ export function NewRequestForm({ types, addresses, initialTitle }: { types: { co
         <label className="flex cursor-pointer items-center gap-3 rounded-card border border-dashed border-line-strong p-3 hover:border-accent">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="" className="size-20 rounded-control object-cover" />
+            <img src={preview} width={80} height={80} alt="" className="size-20 rounded-control object-cover" />
           ) : (
             <span className="flex size-20 items-center justify-center rounded-control bg-canvas text-ink-muted"><Icon name="image" className="size-8" /></span>
           )}

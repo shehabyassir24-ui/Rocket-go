@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createHmac } = require("node:crypto");
+const { createHmac, createHash } = require("node:crypto");
 const { PrismaClient } = require("@prisma/client");
 const sharp = require("sharp");
 const { chromium } = require(process.env.ROCKET_PLAYWRIGHT_PATH || "playwright");
@@ -129,6 +129,60 @@ async function main() {
     // AI remains a graceful optional feature without a configured real provider.
     const unconfigured=await m.request.post(origin+"/api/v1/merchant/catalog/photo",{headers:{Origin:origin},data:{kind:"product",productId:product.id,consent:true}}); assert.equal(unconfigured.status(),503);
   },m);
+  await scenario("responsive-webp-cache-dimensions-and-lazy-dialog",async()=>{
+    assert.ok(product,"product image fixture is missing");
+    const saved=await db.product.findUniqueOrThrow({where:{id:product.id}});
+    const rev=createHash("sha256").update(saved.imageKey).digest("hex").slice(0,24);
+    const base=origin+"/api/v1/products/"+saved.id+"/image";
+    const full=await g.request.get(base); assert.equal(full.status(),200);
+    const url=base+"?w=192&rev="+rev;
+    const thumb=await g.request.get(url); assert.equal(thumb.status(),200);
+    const fullBytes=(await full.body()).length, small=await thumb.body();
+    assert.equal((await sharp(small).metadata()).width,192);
+    assert.ok(small.length<fullBytes, "responsive thumbnail must actually be smaller");
+    assert.match(thumb.headers()["cache-control"],/max-age=86400/);
+    const revalidated=await g.request.get(url,{headers:{"If-None-Match":thumb.headers().etag}});
+    assert.equal(revalidated.status(),304);
+    assert.equal((await g.request.get(base+"?w=192&rev="+"0".repeat(24))).status(),404);
+    assert.equal((await g.request.get(base+"?w=99999")).status(),400);
+    report.imageDelivery={fullBytes,thumbnailBytes:small.length,savedBytes:fullBytes-small.length};
+    console.log("IMAGE DELIVERY",JSON.stringify(report.imageDelivery));
+
+    await open(g,"/shops/"+data.shopId);
+    const trigger=g.getByRole("button",{name:"تفاصيل منتج اختبار صورة"});
+    await trigger.scrollIntoViewIfNeeded();
+    const image=trigger.locator("img");
+    await image.waitFor();
+    await until("responsive browser image loaded",()=>image.evaluate(el=>el.complete && el.naturalWidth>0));
+    const selected=await image.evaluate(el=>({src:el.currentSrc,width:el.getAttribute("width"),height:el.getAttribute("height")}));
+    assert.ok(selected.src.includes("w=")&&selected.src.includes("rev="));
+    assert.ok(Number(selected.width)>0&&Number(selected.height)>0);
+    assert.equal(await g.locator("dialog").count(),0);
+    await trigger.click(); await g.getByRole("dialog").waitFor();
+    await g.getByRole("dialog").getByRole("button",{name:"إغلاق"}).click();
+    await until("product dialog unmounted",async()=> (await g.locator("dialog").count())===0);
+
+    await g.emulateMedia({reducedMotion:"reduce"});
+    await open(g,"/");
+    const metrics=await g.evaluate(()=>{
+      const resources=performance.getEntriesByType("resource");
+      const by=(fn)=>resources.filter(fn).reduce((sum,r)=>sum+(r.encodedBodySize||0),0);
+      return {domNodes:document.querySelectorAll("*").length,
+        imageBytes:by(r=>r.initiatorType==="img"), scriptBytes:by(r=>r.initiatorType==="script"||/\.js(?:\?|$)/.test(r.name)),
+        cssBytes:by(r=>/\.css(?:\?|$)/.test(r.name)),
+        blockingScripts:[...document.querySelectorAll("script[src]")].filter(el=>!el.async&&!el.defer&&!el.noModule&&el.type!=="module").length,
+        missingImageDimensions:[...document.images].filter(el=>!Number(el.getAttribute("width"))||!Number(el.getAttribute("height"))).length,
+        inlineHeroSvg:document.querySelectorAll(".rocket-hero svg").length,
+        logoUrl:[...document.images].find(el=>el.src.includes("/brand/cache/logo."))?.src };
+    });
+    assert.equal(metrics.blockingScripts,0); assert.equal(metrics.missingImageDimensions,0);
+    assert.ok(metrics.inlineHeroSvg<=1, "hero artwork should not expand into an inline SVG DOM tree");
+    assert.ok(metrics.logoUrl);
+    const asset=await g.request.get(metrics.logoUrl);
+    assert.equal(asset.status(),200); assert.match(asset.headers()["cache-control"],/max-age=31536000/);
+    report.performance=metrics;
+    console.log("PERFORMANCE",JSON.stringify(metrics));
+  },g);
   await scenario("bulk-csv-prices-stock-barcode-and-export",async()=>{
     await open(m,"/merchant/products/bulk");
     const csv="name,price,categoryId,barcode,stock\nQA bulk A,21,"+data.categoryId+",000000100001,8\nQA bulk B,22,"+data.categoryId+",000000100002,9\n";

@@ -14,8 +14,7 @@ export function signalNavigation(href: string) {
 /**
  * A non-blocking route handoff. It never cancels clicks, changes the URL,
  * remounts the page or delays content. Fast navigations skip the loading bar.
- * A persistent dashboard main gets a short fade; newly mounted mains have
- * their own CSS entrance. The previous page remains interactive while loading.
+ * The previous page remains interactive while loading; content never fades out.
  */
 export function NavigationMotion() {
   const pathname = usePathname();
@@ -23,7 +22,7 @@ export function NavigationMotion() {
   const key = pathname + (query ? "?" + query : "");
   const bar = useRef<HTMLDivElement>(null);
   const finish = useRef<(() => void) | null>(null);
-  const previous = useRef<{ key: string; main: HTMLElement | null } | null>(null);
+  const previous = useRef<string | null>(null);
 
   useEffect(() => {
     const el = bar.current;
@@ -64,7 +63,7 @@ export function NavigationMotion() {
       if (typeof href === "string" && navigationTarget(window.location.href, href)) start();
     };
     // popstate has already changed location; the committed pathname/query will finish it.
-    const pop = () => { if (previous.current?.key !== window.location.pathname + window.location.search) start(); };
+    const pop = () => { if (previous.current !== window.location.pathname + window.location.search) start(); };
     document.addEventListener("click", click, true);
     window.addEventListener(NAVIGATE, intent);
     window.addEventListener("popstate", pop);
@@ -80,16 +79,9 @@ export function NavigationMotion() {
   }, []);
 
   useEffect(() => {
-    const main = document.querySelector<HTMLElement>("main");
     const last = previous.current;
-    previous.current = { key, main };
-    if (!last || last.key === key) return;
-    finish.current?.();
-    // Don't transform a whole main (would break sticky and fixed descendants).
-    if (main && main === last.main && typeof main.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const animation = main.animate([{ opacity: .92 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
-      return () => animation.cancel();
-    }
+    previous.current = key;
+    if (last !== null && last !== key) finish.current?.();
   }, [key]);
 
   return <div ref={bar} className="rk-route-progress" aria-hidden="true"><span /></div>;

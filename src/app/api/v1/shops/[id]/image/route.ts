@@ -1,3 +1,4 @@
+import { parseCatalogImageRequest, catalogCacheControl } from "@/lib/images/catalog";
 import { NextResponse, type NextRequest } from "next/server";
 import { apiError, mapThrown } from "@/server/api/http";
 import { readShopImage } from "@/server/merchants/admin-shops";
@@ -6,14 +7,16 @@ import { readShopImage } from "@/server/merchants/admin-shops";
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   try {
     const { id } = await context.params;
-    const image = await readShopImage(id, request.headers.get("if-none-match"));
+    const variant = parseCatalogImageRequest("shop", request.nextUrl.searchParams);
+    if (!variant) return apiError(400, "VALIDATION_FAILED");
+    const image = await readShopImage(id, request.headers.get("if-none-match"), variant);
     if (!image) return apiError(404, "NOT_FOUND");
     // Browsers keep the picture and re-check it cheaply (ETag); a changed picture has a new ETag right away.
     const headers = {
       "Content-Type": image.contentType,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": "public, max-age=60, stale-while-revalidate=86400",
+      "Cache-Control": catalogCacheControl(variant),
       ETag: image.etag,
     };
     if (!image.bytes) return new NextResponse(null, { status: 304, headers });

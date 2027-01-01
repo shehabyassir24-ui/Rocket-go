@@ -1,3 +1,4 @@
+import { catalogPicture } from "@/lib/images/catalog";
 import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -125,7 +126,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
           <div className="dot-grid-light flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-sheet border border-white/10 bg-navy-800 text-accent sm:size-32">
             {shop.hasImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/v1/shops/${shop.id}/image`} alt="" className="size-full object-contain" />
+              <img {...catalogPicture("shop", shop.id, shop.imageRevision, [256, 320, 480], "128px")} width={256} height={144} alt="" fetchPriority="high" decoding="async" className="size-full object-contain" />
             ) : (
               <Icon name={style.icon} className="size-12" />
             )}

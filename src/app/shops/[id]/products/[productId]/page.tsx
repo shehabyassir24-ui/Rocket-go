@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/layout/site-shell";
 import { Icon } from "@/components/ui/icon";
+import { catalogPicture } from "@/lib/images/catalog";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Badge } from "@/components/ui/badge";
 import { loadShopPage } from "@/features/public/data";
@@ -28,7 +29,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         </nav>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <SafeImage alt={product.nameAr} src={product.hasImage ? `/api/v1/products/${product.id}/image` : null} fallbackIcon="box" className="aspect-square w-full rounded-card" />
+          <SafeImage alt={product.nameAr} {...(product.hasImage ? catalogPicture("product", product.id, product.imageRevision, [384, 576, 768], "(min-width: 768px) 50vw, 100vw") : { src: null })} width={768} height={768} priority fallbackIcon="box" className="aspect-square w-full rounded-card" />
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-bold">{product.nameAr}</h1>

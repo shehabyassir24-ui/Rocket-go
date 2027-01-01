@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ScooterArt, SkylineArt, Swoosh } from "@/components/brand/art";
+import { Swoosh } from "@/components/brand/art";
+import { StaticScooter, StaticSkyline } from "@/components/brand/static-art";
 import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -11,13 +12,13 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <aside className="rocket-hero relative hidden flex-col justify-between overflow-hidden bg-navy-900 p-10 text-white lg:flex">
-        <SkylineArt className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full" />
+        <StaticSkyline className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full" />
         <Link href="/" className="relative flex items-center gap-3">
           <Logo size={48} priority />
           <Wordmark tagline className="text-3xl" />
         </Link>
         <div className="relative flex flex-col gap-6">
-          <ScooterArt className="w-full max-w-md self-center drop-shadow-2xl" />
+          <StaticScooter className="w-full max-w-md self-center drop-shadow-2xl" />
           <h2 className="text-4xl font-bold leading-tight">
             كل اللي تحتاجه..
             <span className="relative mt-1 block w-fit text-accent">نوصّلهولك!<Swoosh className="absolute -bottom-4 inset-x-0" /></span>

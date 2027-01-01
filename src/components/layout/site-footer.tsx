@@ -63,7 +63,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
               <ul className="flex flex-col gap-2 text-sm text-silver">
                 {c.links(signedIn).map((l) => (
                   <li key={l.label}>
-                    <Link href={l.href} className="transition-colors hover:text-accent">{l.label}</Link>
+                    <Link prefetch={false} href={l.href} className="transition-colors hover:text-accent">{l.label}</Link>
                   </li>
                 ))}
               </ul>

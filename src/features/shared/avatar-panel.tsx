@@ -49,7 +49,7 @@ export function AvatarPanel({ name, version }: { name: string; version: number |
       <span className="relative flex size-24 items-center justify-center overflow-hidden rounded-full bg-navy-900 text-3xl font-bold text-white shadow-card">
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element -- a private, already-resized picture from our own route
-          <img src={shown} alt="صورتي" className="size-full object-cover" />
+          <img src={shown} width={96} height={96} decoding="async" alt="صورتي" className="size-full object-cover" />
         ) : (
           <span aria-hidden="true">{Array.from(name)[0] ?? "؟"}</span>
         )}

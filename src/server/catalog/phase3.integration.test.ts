@@ -262,7 +262,7 @@ describe("public catalog (what customers may see)", () => {
 
     const shops = await listPublicMerchants();
     expect(shops.map((s) => s.name)).toEqual(["متجر ظاهر"]);
-    expect(Object.keys(shops[0] ?? {}).sort()).toEqual(["address", "businessType", "busy", "description", "featured", "hasImage", "id", "isOpen", "name", "orderAvailable", "phoneRepairEnabled", "prepMinutes"]);
+    expect(Object.keys(shops[0] ?? {}).sort()).toEqual(["address", "businessType", "busy", "description", "featured", "hasImage", "id", "imageRevision", "isOpen", "name", "orderAvailable", "phoneRepairEnabled", "prepMinutes"]);
     expect(shops[0]?.orderAvailable).toBe(true); // first month, no prepaid balance needed
     await db.membership.update({ where: { merchantId: shops[0]!.id }, data: { trialEndsAt: new Date(Date.now() - 1_000), expiresAt: new Date(Date.now() + 86_400_000) } });
     expect((await listPublicMerchants())[0]?.orderAvailable).toBe(false); // normal balance rule resumes after the trial
@@ -415,8 +415,17 @@ describe("admin adds and edits shops", () => {
       expect(await uploadShopImage(admin, shop.id, await jpegBytes(6 * 1024 * 1024))).toEqual({ ok: false, error: "FILE_TOO_LARGE" });
       expect(await uploadShopImage(admin, shop.id, await jpegBytes())).toEqual({ ok: true });
       expect((await readShopImage(shop.id))?.contentType).toBe("image/webp");
-      expect((await listPublicMerchants()).find((m) => m.id === shop.id)?.hasImage).toBe(true);
+      const listed = (await listPublicMerchants()).find((m) => m.id === shop.id);
+      expect(listed?.hasImage).toBe(true);
+      const revision = listed?.imageRevision;
+      expect(revision).toMatch(/^[a-f0-9]{24}$/);
+      const variant = await readShopImage(shop.id, null, { width: 320, revision: revision! });
+      expect(variant?.contentType).toBe("image/webp");
+      expect(variant?.bytes).toBeTruthy();
+      expect(await readShopImage(shop.id, variant?.etag, { width: 320, revision: revision! })).toMatchObject({ bytes: null });
+      expect(await readShopImage(shop.id, null, { width: 320, revision: "0".repeat(24) })).toBeNull();
       await reviewMerchant(admin, shop.id, "SUSPEND", "اختبار");
+      expect(await readShopImage(shop.id, null, { width: 320, revision: revision! })).toBeNull();
       expect(await readShopImage(shop.id)).toBeNull();
     } finally {
       setStorageForTests(undefined);

@@ -5,12 +5,12 @@ import { createPortal } from "react-dom";
 import { ScooterArt, SkylineArt } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/wordmark";
-import { tryAutoplayLaunch } from "./launch-sound";
+import "./intro.css";
 
 const SEEN = "rocket_intro_seen";
-/** When the scooter leaves the ground (ms): the launch sound starts here. Matches `intro-ride` in globals.css. */
+/** When the scooter leaves the ground (ms): the launch sound starts here. Matches `intro-ride` in intro.css. */
 const TAKE_OFF_MS = 650;
-const AUTO_CLOSE_MS = 3500;
+const AUTO_CLOSE_MS = 3000;
 const FADE_MS = 180;
 
 /**
@@ -46,7 +46,7 @@ export function IntroSplash() {
     stopSound.current = audio;
     setOpen(true);
     const launch = window.setTimeout(() => {
-      if (!dismissing.current) void tryAutoplayLaunch(audio.signal);
+      if (!dismissing.current) void import("./launch-sound").then(({ tryAutoplayLaunch }) => { if (!audio.signal.aborted) return tryAutoplayLaunch(audio.signal); }).catch(() => {});
     }, TAKE_OFF_MS);
     const close = window.setTimeout(() => {
       dismissing.current = true;
@@ -86,7 +86,7 @@ export function IntroSplash() {
   }
 
   if (!open) return null;
-  // Portalled to <body>: <main> animates its transform on load, which would otherwise trap this fixed overlay inside it.
+  // Portalled to <body> so it stays above page content and navigation.
   return createPortal(
     <div
       role="dialog"
@@ -124,8 +124,8 @@ export function IntroSplash() {
       {/* the brand lands after the scooter leaves */}
       <div className="relative flex flex-col items-center gap-5 px-6 text-center">
         <div className="intro-logo relative flex size-44 items-center justify-center">
-          <span className="absolute inset-0 animate-[ring-expand_1.8s_ease-out_1.6s_infinite] rounded-full border border-accent/40" />
-          <span className="absolute inset-6 animate-[ring-expand_1.8s_ease-out_2.1s_infinite] rounded-full border border-accent/30" />
+          <span className="absolute inset-0 intro-ring rounded-full border border-accent/40" />
+          <span className="absolute inset-6 intro-ring intro-ring-late rounded-full border border-accent/30" />
           <Logo size={128} priority className="relative shadow-gold" />
         </div>
         <p className="intro-text intro-title text-5xl sm:text-6xl"><Wordmark tagline /></p>

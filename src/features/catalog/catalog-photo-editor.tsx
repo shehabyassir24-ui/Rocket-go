@@ -72,7 +72,7 @@ export function CatalogPhotoEditor({ kind, productId, uploadUrl, previewUrl, has
         <div className={`relative flex w-full items-center justify-center overflow-hidden rounded-card border border-line bg-white ${kind === "shop" ? "aspect-video" : "aspect-square"}`}>
           {src ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt="معاينة الصورة على الكارت" className="size-full object-contain" />
+            <img src={src} width={preset.width} height={preset.height} decoding="async" alt="معاينة الصورة على الكارت" className="size-full object-contain" />
           ) : <span className="flex flex-col items-center gap-2 text-sm text-ink-muted"><Icon name="image" className="size-10" />بدون صورة</span>}
         </div>
         <div className="flex items-center justify-between gap-2 text-xs text-ink-muted"><span>{preset.width} × {preset.height} px</span><span>{draft ? "معاينة قبل الحفظ" : "معاينة الكارت"}</span></div>

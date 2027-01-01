@@ -53,7 +53,7 @@ export default async function ForMerchantsPage() {
             بيع أونلاين لكل منطقتك، <span className="text-accent">من غير ما تدفع عمولة</span>
           </h1>
           <p className="max-w-2xl text-lg leading-8 text-silver">
-            المنصات الكبيرة بتاخد نسبة من كل طلب. على Rocket بتدفع اشتراك ثابت ورسوم <span className="num">{formatNumber(fee)}</span> جنيه بس على الطلب، والفلوس بتوصلك انت على طول. وأول <span className="num">{formatNumber(TRIAL_DAYS)}</span> يوم مجاناً.
+            أول <span className="num">{formatNumber(TRIAL_DAYS)}</span> يوم مجاناً من اعتماد محلك: بدون اشتراك أو عمولة أو رسوم طلبات أو شحن رصيد. بعدها اشتراك ثابت ورسوم <span className="num">{formatNumber(fee)}</span> جنيه بس على الطلب، والفلوس بتوصلك انت على طول.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href="/register?role=merchant" className={`${cta} bg-accent text-navy-950 hover:brightness-95`}>

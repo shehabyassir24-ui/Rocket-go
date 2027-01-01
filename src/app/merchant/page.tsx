@@ -97,7 +97,14 @@ export default async function MerchantOverviewPage() {
           <Icon name="chevronLeft" className="ms-auto size-5" />
         </Link>
       ) : null}
-      {shop.status === "APPROVED" && packages.status === "ready" && packages.data.membership.current.state === "ACTIVE" && packages.data.stars.balance < minimumBalance ? (
+      {shop.status === "APPROVED" && packages.status === "ready" && packages.data.membership.freeTrialEndsAt ? (
+        <Link href="/merchant/packages" className="flex items-center gap-3 rounded-card border border-brand/30 bg-brand-soft p-4 font-semibold text-ink">
+          <Icon name="check" className="size-5 shrink-0 text-brand" />
+          <span>الشهر المجاني فعّال لحد {new Date(packages.data.membership.freeTrialEndsAt).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo" })} — استقبل الطلبات بدون رسوم أو شحن رصيد.</span>
+          <Icon name="chevronLeft" className="ms-auto size-5 shrink-0" />
+        </Link>
+      ) : null}
+      {shop.status === "APPROVED" && packages.status === "ready" && packages.data.membership.current.state === "ACTIVE" && !packages.data.membership.freeTrialEndsAt && packages.data.stars.balance < minimumBalance ? (
         <Link href="/merchant/packages" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/5 p-4 font-semibold text-ink">
           <Icon name="alert" className="size-5 shrink-0 text-danger" />
           <span>استقبال طلبات المبيعات متوقف مؤقتًا: رصيدك {formatNumber(packages.data.stars.balance)} جنيه، والمطلوب {formatNumber(minimumBalance)} جنيه على الأقل حسب إعدادات رسوم الطلب. اشحن الرصيد لتفعيل الاستقبال.</span>

@@ -496,6 +496,7 @@ model Order {
   commissionBp        Int // commission rate (basis points) copied at order time
   commissionBaseCents Int // amount the rate was applied to (see docs/PHASE2.md: base is an open decision)
   commissionCents     Int // resulting commission, provisional until refunds/settlement (phases 7, 11)
+  merchantTrialFeeWaived Boolean @default(false) // fixed at order creation; approval may happen after the trial
   deliveryRuleSnap    Json // fee rule used, frozen at order time
   addressSnap         Json // delivery address, frozen at order time
 
@@ -827,6 +828,7 @@ model Membership {
   grantedTier       MerchantTier
   startsAt          DateTime
   expiresAt         DateTime
+  trialEndsAt       DateTime? // original free period, never extended by renewals
   tierRevertedAt    DateTime?
   reminderSentAt    DateTime?
   expiredNotifiedAt DateTime?

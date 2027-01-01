@@ -263,7 +263,9 @@ describe("public catalog (what customers may see)", () => {
     const shops = await listPublicMerchants();
     expect(shops.map((s) => s.name)).toEqual(["متجر ظاهر"]);
     expect(Object.keys(shops[0] ?? {}).sort()).toEqual(["address", "businessType", "busy", "description", "featured", "hasImage", "id", "isOpen", "name", "orderAvailable", "phoneRepairEnabled", "prepMinutes"]);
-    expect(shops[0]?.orderAvailable).toBe(false); // open hours alone do not mean the shop can accept sales
+    expect(shops[0]?.orderAvailable).toBe(true); // first month, no prepaid balance needed
+    await db.membership.update({ where: { merchantId: shops[0]!.id }, data: { trialEndsAt: new Date(Date.now() - 1_000), expiresAt: new Date(Date.now() + 86_400_000) } });
+    expect((await listPublicMerchants())[0]?.orderAvailable).toBe(false); // normal balance rule resumes after the trial
     await db.starAccount.create({ data: { userId: live.id, balance: 20, entries: { create: { amount: 20, balanceAfter: 20, reason: "PURCHASE", idempotencyKey: "public-ready-test" } } } });
     expect((await listPublicMerchants())[0]?.orderAvailable).toBe(true);
     expect(live.id).toBeTruthy();

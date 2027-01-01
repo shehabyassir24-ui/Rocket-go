@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import type { Actor } from "@/lib/auth/permissions";
 import { DEFAULT_MEMBERSHIP_PLANS } from "@/lib/memberships/rules";
 import { AuthorizationError } from "@/server/errors";
-import { decideMembershipPurchase, getMyMembership, requestMembershipPurchase, runMembershipMaintenance, updateMembershipPlan } from "@/server/memberships/service";
+import { decideMembershipPurchase, grantTrialMembership, getMyMembership, requestMembershipPurchase, runMembershipMaintenance, updateMembershipPlan } from "@/server/memberships/service";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for integration tests");
 
@@ -42,6 +42,22 @@ beforeEach(async () => {
 });
 
 describe("membership purchase", () => {
+  it("grants one free month and never extends that waiver on approval replay or paid renewal", async () => {
+    const { actor, merchantId } = await shopOwner();
+    const now = new Date();
+    expect(await db.$transaction(tx => grantTrialMembership(tx, merchantId, actor.id, admin.id, now))).toBe(true);
+    const first = await db.membership.findUniqueOrThrow({ where: { merchantId } });
+    expect(first.trialEndsAt?.getTime()).toBe(now.getTime() + 30 * 86_400_000);
+    expect(await db.$transaction(tx => grantTrialMembership(tx, merchantId, actor.id, admin.id, new Date(now.getTime() + 86_400_000)))).toBe(false);
+    const r = await buy(actor, "plus");
+    if (!r.ok) throw Error(r.error);
+    expect((await decideMembershipPurchase(admin, r.purchaseId, "APPROVE")).ok).toBe(true);
+    const renewed = await db.membership.findUniqueOrThrow({ where: { merchantId } });
+    expect(renewed.trialEndsAt).toEqual(first.trialEndsAt);
+    expect(renewed.expiresAt.getTime()).toBe(first.expiresAt.getTime() + 30 * 86_400_000);
+    expect((await getMyMembership(actor)).membership?.isFreeTrial).toBe(true);
+  });
+
   it("changes nothing until approved, then sets the Premium tier once for 30 days, audited and notified", async () => {
     const { actor, merchantId } = await shopOwner();
     const r = await buy(actor, "premium");

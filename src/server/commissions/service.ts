@@ -30,7 +30,7 @@ export async function resolveCommissionRate(tier: MerchantTier, at: Date = new D
 
 export interface OrderCommissionSnapshot extends CommissionSnapshot {
   merchantTierSnap: MerchantTier;
-  rateId: string;
+  rateId: string | null;
 }
 
 /**
@@ -43,7 +43,9 @@ export async function buildCommissionSnapshot(
   baseCents: number,
   at: Date = new Date(),
   client: Client = db,
+  waived = false,
 ): Promise<OrderCommissionSnapshot> {
+  if (waived) return { merchantTierSnap: tier, rateId: null, ...computeCommission(baseCents, 0) };
   const rate = await resolveCommissionRate(tier, at, client);
   return { merchantTierSnap: tier, rateId: rate.rateId, ...computeCommission(baseCents, rate.basisPoints) };
 }

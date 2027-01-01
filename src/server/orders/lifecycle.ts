@@ -201,6 +201,7 @@ export async function rejectPayment(actor: Actor, orderId: string, reason: strin
 
 /** The shop's per-order fee, from its prepaid balance. Customers pay nothing per order (points instead). */
 async function chargeStars(tx: Tx, order: OrderRow, actorId: string): Promise<void> {
+  if (order.merchantTrialFeeWaived) return; // preserved even if payment/approval comes after the free month
   const fee = await getSetting("orders.merchant_fee_per_order");
   if (fee === 0) return;
   const minMerchant = await getSetting("stars.min_balance_merchant");

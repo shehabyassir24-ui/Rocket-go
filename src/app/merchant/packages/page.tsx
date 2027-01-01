@@ -30,6 +30,7 @@ export default async function MerchantPackagesPage() {
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">اشتراك المحل</h2>
           <p className="text-sm text-ink-muted">محلك بيظهر للعملاء ويستقبل طلبات طول ما الاشتراك شغال. من غير أي عمولة على مبيعاتك.</p>
+          {membership.freeTrialEndsAt ? <p className="rounded-control border border-brand/30 bg-brand-soft p-3 text-sm font-semibold">الشهر المجاني فعّال لحد {new Date(membership.freeTrialEndsAt).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo" })}. اشتراك ورسوم الطلبات: صفر جنيه، بدون حد أدنى للرصيد.</p> : null}
           <PackagesView
             options={membership.options}
             current={membership.current}
@@ -47,7 +48,7 @@ export default async function MerchantPackagesPage() {
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">الرصيد</h2>
           <p className="text-sm text-ink-muted">
-            رسوم كل طلب <strong className="num">{formatNumber(feePerOrder)}</strong> جنيه بتتخصم من رصيدك لما توافق على الطلب، وبترجع لو اتلغى. لما عميل يستخدم نقاطه على طلب عندك، قيمة الخصم بترجعلك رصيد بعد التسليم.
+            {membership.freeTrialEndsAt ? "بعد انتهاء الشهر المجاني: " : ""}رسوم كل طلب <strong className="num">{formatNumber(feePerOrder)}</strong> جنيه بتتخصم من رصيدك لما توافق على الطلب، وبترجع لو اتلغى. لما عميل يستخدم نقاطه على طلب عندك، قيمة الخصم بترجعلك رصيد بعد التسليم.
           </p>
           <StarsView data={result.data.stars} caption="رصيدك (1 = 1 جنيه)" />
           <PackagesView options={result.data.options} current={result.data.current} instructions={result.data.instructions} purchaseAction={purchasePlanAction} />

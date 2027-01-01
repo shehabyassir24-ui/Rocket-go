@@ -97,7 +97,7 @@ export async function mapPackages(actor: Actor): Promise<{ options: PackageOptio
 }
 
 /** The shop's monthly subscription: plans, where it stands, and how to pay. Same purchase flow as star packages. */
-export async function mapMembership(actor: Actor): Promise<{ options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[] }> {
+export async function mapMembership(actor: Actor): Promise<{ options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[]; freeTrialEndsAt: string | null }> {
   const [plans, mine, methods, basicOffers, premiumOffers] = await Promise.all([listMembershipPlans(), getMyMembership(actor), getEnabledPaymentMethods(), getSetting("offers.free_per_month_basic"), getSetting("offers.free_per_month_premium")]);
   const options: PackageOption[] = plans.map((p) => ({
     id: p.code,
@@ -117,7 +117,7 @@ export async function mapMembership(actor: Actor): Promise<{ options: PackageOpt
   const m = mine.membership;
   const latest = mine.purchases[0];
   if (m?.isActive) {
-    const trial = mine.purchases.every((x) => x.status !== "APPROVED");
+    const trial = m.isFreeTrial && mine.purchases.every((x) => x.status !== "APPROVED");
     current = { state: "ACTIVE", packageName: trial ? "أول شهر مجاناً" : m.plan.nameAr, activatedAt: m.startsAt.toISOString(), expiresAt: m.expiresAt.toISOString(), daysLeft: Math.max(0, Math.ceil((m.expiresAt.getTime() - Date.now()) / 86_400_000)) };
   } else if (latest?.status === "PENDING") {
     current = { state: "PENDING_REVIEW", packageName: latest.plan.nameAr };
@@ -127,7 +127,7 @@ export async function mapMembership(actor: Actor): Promise<{ options: PackageOpt
     current = { state: "REJECTED", packageName: latest.plan.nameAr };
   }
   const instructions: PaymentInstruction[] = methods.map((x) => ({ methodCode: x.code, methodLabel: x.nameAr, accountLabel: "رقم التحويل", ...(x.receiverNumber ? { accountValue: x.receiverNumber } : {}) }));
-  return { options, current, instructions };
+  return { options, current, instructions, freeTrialEndsAt: m?.isFreeTrial ? m.trialEndsAt!.toISOString() : null };
 }
 
 export async function mapNotifications(actor: Actor): Promise<NotificationItem[]> {

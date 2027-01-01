@@ -1,3 +1,4 @@
+import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
 import { queueAlert } from "@/server/notifications/whatsapp";
 import { notifyInTx } from "@/server/notifications/service";
@@ -132,7 +133,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
             isSubscribed(row.merchant.membership, now) && // monthly subscription (or free first month) running
             isOpenAt(hours?.ok ? hours.value : null, now) &&
             !isPaused(row.merchant.pausedUntil, now) && // the shop pressed "busy"
-            (await getStarBalance(tx, row.merchant.ownerId)) >= minMerchant;
+            (isFreeTrialAt(row.merchant.membership, now) || (await getStarBalance(tx, row.merchant.ownerId)) >= minMerchant);
           merchantOk.set(row.merchantId, ok);
         }
         const categoryVisible = row.category.isActive && !row.category.archivedAt && (!row.category.parent || (row.category.parent.isActive && !row.category.parent.archivedAt));
@@ -203,7 +204,8 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
       const suborderIds: string[] = [];
       for (const sub of quote.suborders) {
         const merchant = rows.find((r) => r.merchantId === sub.merchantId)!.merchant;
-        const commission = await buildCommissionSnapshot(merchant.tier, sub.subtotalCents, now, tx);
+        const merchantTrialFeeWaived = isFreeTrialAt(merchant.membership, now);
+        const commission = await buildCommissionSnapshot(merchant.tier, sub.subtotalCents, now, tx, merchantTrialFeeWaived);
         const rewarded = rewardFor?.merchantId === sub.merchantId ? rewardFor : null;
         const order = await tx.order.create({
           data: {
@@ -218,6 +220,7 @@ export async function placeOrder(actor: Actor, input: PlaceOrderInput): Promise<
             rewardPoints: rewarded?.cost ?? 0,
             merchantTierSnap: commission.merchantTierSnap,
             commissionBp: commission.commissionBp,
+            merchantTrialFeeWaived,
             commissionBaseCents: commission.commissionBaseCents,
             commissionCents: commission.commissionCents,
             deliveryRuleSnap: { zoneId: zone.zoneId, feeVersionId: zone.feeVersionId, feeCents: zone.feeCents },

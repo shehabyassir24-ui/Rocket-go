@@ -8,7 +8,7 @@ import { validateProductInput, type ProductField } from "@/lib/catalog/product-i
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 
 type Client = Prisma.TransactionClient | typeof db;
-export type ProductResult = { ok: true } | { ok: false; error: "INVALID"; errors: Partial<Record<ProductField, string>> } | { ok: false; error: "CATEGORY_UNAVAILABLE" };
+export type ProductResult = { ok: true; id?: string } | { ok: false; error: "INVALID"; errors: Partial<Record<ProductField, string>> } | { ok: false; error: "CATEGORY_UNAVAILABLE" };
 
 /**
  * The merchant whose catalog this actor may change. Derived from the SESSION user, never from the request,
@@ -52,7 +52,7 @@ export async function createProduct(actor: Actor, raw: Parameters<typeof validat
       data: { merchantId: shop.id, ...parsed.value },
     });
     await writeAudit({ actorId: actor.id, action: "PRODUCT_CREATED", entityType: "Product", entityId: product.id, after: { nameAr: product.nameAr, priceCents: product.priceCents, barcode: product.barcode, stockQuantity: product.stockQuantity } }, tx);
-    return { ok: true };
+    return { ok: true, id: product.id };
   }).catch((error: unknown) => {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, error: "INVALID", errors: { barcode: "هذا الباركود مستخدم في نشاطك." } } as const;
     throw error;

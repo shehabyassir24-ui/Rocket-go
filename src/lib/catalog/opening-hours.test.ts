@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyWeek, isOpenAt, parseHoursFields, validateOpeningHours, type OpeningHours } from "./opening-hours";
+import { alwaysOpenWeek, emptyWeek, isOpenAt, parseHoursFields, validateOpeningHours, type OpeningHours } from "./opening-hours";
 
 function week(overrides: Partial<OpeningHours> = {}): OpeningHours {
   return { ...emptyWeek(), ...overrides };
@@ -76,5 +76,29 @@ describe("parseHoursFields", () => {
 
   it("rejects missing or reversed times", () => {
     expect(parseHoursFields(() => "").ok).toBe(false);
+  });
+});
+
+
+describe("24/7 schedule editor", () => {
+  it("uses exact midnight, every day, and gives each day independent state", () => {
+    const hours = alwaysOpenWeek();
+    expect(validateOpeningHours(hours)).toEqual({ ok: true, value: hours });
+    for (let day = 1; day <= 7; day++) {
+      for (const time of ["00:00:00", "21:59:00", "22:00:00", "23:59:00"]) {
+        expect(isOpenAt(hours, new Date(`2027-01-0${day}T${time}Z`))).toBe(true);
+      }
+    }
+    hours["0"].push({ open: "10:00", close: "11:00" });
+    expect(hours["1"]).toHaveLength(1);
+    expect(alwaysOpenWeek()["0"]).toHaveLength(1);
+  });
+  it("parses mixed day modes, multiple periods and exact midnight without losing a minute", () => {
+    const fields: Record<string, string> = Object.fromEntries(["0","1","2","3","4","5","6"].map(d => [`h:${d}:mode`, "all-day"]));
+    Object.assign(fields, { "h:5:mode": "closed", "h:6:mode": "custom", "h:6:count": "2", "h:6:0:open": "09:00", "h:6:0:close": "13:00", "h:6:1:open": "16:00", "h:6:1:midnight": "on" });
+    const result = parseHoursFields(key => fields[key] ?? "");
+    expect(result).toEqual({ ok: true, value: { ...alwaysOpenWeek(), "5": [], "6": [{ open: "09:00", close: "13:00" }, { open: "16:00", close: "24:00" }] } });
+    fields["h:6:count"] = "4";
+    expect(parseHoursFields(key => fields[key] ?? "").ok).toBe(false);
   });
 });

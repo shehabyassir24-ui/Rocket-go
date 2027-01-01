@@ -81,15 +81,32 @@ export function isOpenAt(hours: OpeningHours | null, at: Date): boolean {
 export function parseHoursFields(read: (name: string) => string): HoursResult {
   const draft: Record<string, unknown> = {};
   for (const day of DAY_KEYS) {
-    if (read(`h:${day}:closed`) === "on") {
+    const mode = read(`h:${day}:mode`);
+    if (mode === "all-day") { draft[day] = [{ open: "00:00", close: "24:00" }]; continue; }
+    if (mode === "closed" || (!mode && read(`h:${day}:closed`) === "on")) {
       draft[day] = [];
       continue;
     }
-    draft[day] = [{ open: read(`h:${day}:open`).trim(), close: read(`h:${day}:close`).trim() }];
+    if (mode === "custom") {
+      const count = Number(read(`h:${day}:count`));
+      if (!Number.isInteger(count) || count < 1 || count > MAX_INTERVALS_PER_DAY) return { ok: false, error: "INVALID_HOURS" };
+      draft[day] = Array.from({ length: count }, (_, index) => ({
+        open: read(`h:${day}:${index}:open`).trim(),
+        close: read(`h:${day}:${index}:midnight`) === "on" ? "24:00" : read(`h:${day}:${index}:close`).trim(),
+      }));
+    } else if (!mode) draft[day] = [{ open: read(`h:${day}:open`).trim(), close: read(`h:${day}:close`).trim() }];
+    else return { ok: false, error: "INVALID_HOURS" };
   }
   return validateOpeningHours(draft);
 }
 
 export function emptyWeek(): OpeningHours {
   return { "0": [], "1": [], "2": [], "3": [], "4": [], "5": [], "6": [] };
+}
+
+/** A fresh independent, editable 24/7 schedule. */
+export function alwaysOpenWeek(): OpeningHours {
+  const week = emptyWeek();
+  for (const day of DAY_KEYS) week[day] = [{ open: "00:00", close: "24:00" }];
+  return week;
 }

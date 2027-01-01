@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { FileUpload } from "@/components/ui/file-upload";
 import { Notice } from "@/components/ui/states";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/form-state";
@@ -47,10 +46,7 @@ export function ProductForm({ categories, defaults, mode }: { categories: { id: 
         <Field label="الكمية المتاحة (اختياري)" name="stock" inputMode="numeric" dir="ltr" defaultValue={defaults.stock ?? ""} error={errors.stock} />
       </div>
       <p className="text-xs text-ink-muted">اترك الكمية فارغة لو لا تريد تتبع المخزون، أو اكتب صفر لو المنتج نفد.</p>
-      <div className="flex flex-col gap-2">
-        <FileUpload label="صورة المنتج (اختياري)" name="image" disabled />
-        <Notice tone="info">رفع صور المنتجات غير مفعّل بعد (يحتاج تخزيناً للملفات على الخادم).</Notice>
-      </div>
+      {mode === "create" && <p className="text-xs text-ink-muted">بعد إضافة المنتج يمكنك رفع صورته أو تصميم صورة توضيحية.</p>}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="isAvailable" defaultChecked={defaults.isAvailable} />
         متاح للطلب

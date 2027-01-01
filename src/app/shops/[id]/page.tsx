@@ -125,7 +125,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
           <div className="dot-grid-light flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-sheet border border-white/10 bg-navy-800 text-accent sm:size-32">
             {shop.hasImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/v1/shops/${shop.id}/image`} alt="" className="size-full object-cover" />
+              <img src={`/api/v1/shops/${shop.id}/image`} alt="" className="size-full object-contain" />
             ) : (
               <Icon name={style.icon} className="size-12" />
             )}

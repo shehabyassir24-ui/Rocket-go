@@ -98,13 +98,17 @@ function productFailure(result: Awaited<ReturnType<typeof createProduct>>): Form
 
 export async function createProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole("MERCHANT");
+  let id: string;
   try {
     const result = await createProduct(user, productFields(formData));
-    if (result.ok) revalidatePath("/merchant");
-    return result.ok ? { message: "تمت إضافة المنتج." } : productFailure(result);
+    if (!result.ok) return productFailure(result);
+    if (!result.id) return { error: GENERIC };
+    id = result.id;
+    revalidatePath("/merchant");
   } catch (error) {
     return failure(error);
   }
+  redirect(`/merchant/products/${id}`);
 }
 
 export async function updateProductAction(_prev: FormState, formData: FormData): Promise<FormState> {

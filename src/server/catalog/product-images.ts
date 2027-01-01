@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
-import { detectImage, MAX_RECEIPT_BYTES } from "@/lib/uploads/image-sniff";
+import { optimizeCatalogPhoto } from "@/server/uploads/catalog-photo";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { getStorage } from "@/server/uploads/storage";
 
@@ -13,16 +13,15 @@ export type ProductImageResult = { ok: true } | { ok: false; error: "INVALID_FIL
 export async function uploadProductImage(actor: Actor, productId: string, bytes: Uint8Array): Promise<ProductImageResult> {
   const isAdmin = actor.role === "ADMIN" && hasPermission(actor, "catalog.manage");
   if (actor.role !== "MERCHANT" && !isAdmin) throw new AuthorizationError();
-  const product = await db.product.findFirst({ where: { id: productId, ...(isAdmin ? {} : { merchant: { ownerId: actor.id } }), archivedAt: null } }); // owner-scoped unless an administrator
+  const product = await db.product.findFirst({ where: { id: productId, ...(isAdmin ? {} : { merchant: { ownerId: actor.id, status: "APPROVED" } }), archivedAt: null } }); // owner-scoped unless an administrator
   if (!product) throw new NotFoundError();
-  if (bytes.length > MAX_RECEIPT_BYTES) return { ok: false, error: "FILE_TOO_LARGE" };
-  const kind = detectImage(bytes);
-  if (!kind) return { ok: false, error: "INVALID_FILE" };
-  const key = `product-images/${product.id}/${randomUUID()}.${kind.ext}`;
-  await getStorage().put(key, bytes); // a new key each time: nothing is overwritten, caches never show a stale picture
+  const optimized = await optimizeCatalogPhoto(bytes, "product");
+  if (!optimized.ok) return optimized;
+  const key = `product-images/${product.id}/${randomUUID()}.webp`;
+  await getStorage().put(key, optimized.bytes); // a new key each time: nothing is overwritten, caches never show a stale picture
   await db.$transaction(async (tx) => {
     await tx.product.update({ where: { id: product.id }, data: { imageKey: key } });
-    await writeAudit({ actorId: actor.id, action: "PRODUCT_IMAGE_SET", entityType: "Product", entityId: product.id, before: { imageKey: product.imageKey }, after: { imageKey: key, sizeBytes: bytes.length } }, tx);
+    await writeAudit({ actorId: actor.id, action: "PRODUCT_IMAGE_SET", entityType: "Product", entityId: product.id, before: { imageKey: product.imageKey }, after: { imageKey: key, sizeBytes: optimized.bytes.length, originalBytes: bytes.length } }, tx);
   });
   return { ok: true };
 }

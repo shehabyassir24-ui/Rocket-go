@@ -1,3 +1,4 @@
+import sharp from "sharp";
 /**
  * Phase 3 integration tests against a real PostgreSQL database:  DATABASE_URL=... npm run test:integration
  * WARNING: they TRUNCATE tables (including "User"). Use a throwaway database.
@@ -355,7 +356,7 @@ describe("admin control of products and business types", () => {
 
 describe("admin adds and edits shops", () => {
   const form = (over: Record<string, string> = {}) => ({ name: "مطعم النيل", businessType: "restaurant", description: "مشويات", address: "شارع النيل", phone: "01011112222", phones: "0223456789\n01033334444", facebook: "https://www.facebook.com/nile", whatsapp: "01055556666", ...over });
-  const jpegBytes = (size = 64) => Uint8Array.from([0xff, 0xd8, 0xff, ...Array.from({ length: size }, (_, i) => i % 250)]);
+  const jpegBytes = async (size = 64) => size > 5 * 1024 * 1024 ? Buffer.alloc(size) : sharp({ create: { width: size, height: size, channels: 3, background: "#EAAA22" } }).jpeg().toBuffer();
 
   it("creates an approved shop for the chosen owner (who then owns it); only owners without a shop are offered; audited", async () => {
     const owner = await makeMerchantUser();
@@ -396,7 +397,7 @@ describe("admin adds and edits shops", () => {
     await expect(updateShopByAdmin(supportOnly, shop.id, form())).rejects.toBeInstanceOf(AuthorizationError);
     await expect(createShopByAdmin(supportOnly, owner.id, form())).rejects.toBeInstanceOf(AuthorizationError);
     await expect(listOwnerCandidates(owner)).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(uploadShopImage(owner, shop.id, jpegBytes())).rejects.toBeInstanceOf(AuthorizationError); // a shop owner cannot use the admin upload
+    await expect(uploadShopImage(owner, shop.id, await jpegBytes())).rejects.toBeInstanceOf(AuthorizationError); // a shop owner cannot use the admin upload
   });
 
   it("shop picture: type decided from the bytes, size capped, public only while the shop is approved", async () => {
@@ -406,9 +407,9 @@ describe("admin adds and edits shops", () => {
       const owner = await approvedMerchant();
       const shop = await db.merchant.findFirstOrThrow({ where: { ownerId: owner.id } });
       expect(await uploadShopImage(admin, shop.id, new Uint8Array(40))).toEqual({ ok: false, error: "INVALID_FILE" });
-      expect(await uploadShopImage(admin, shop.id, jpegBytes(6 * 1024 * 1024))).toEqual({ ok: false, error: "FILE_TOO_LARGE" });
-      expect(await uploadShopImage(admin, shop.id, jpegBytes())).toEqual({ ok: true });
-      expect((await readShopImage(shop.id))?.contentType).toBe("image/jpeg");
+      expect(await uploadShopImage(admin, shop.id, await jpegBytes(6 * 1024 * 1024))).toEqual({ ok: false, error: "FILE_TOO_LARGE" });
+      expect(await uploadShopImage(admin, shop.id, await jpegBytes())).toEqual({ ok: true });
+      expect((await readShopImage(shop.id))?.contentType).toBe("image/webp");
       expect((await listPublicMerchants()).find((m) => m.id === shop.id)?.hasImage).toBe(true);
       await reviewMerchant(admin, shop.id, "SUSPEND", "اختبار");
       expect(await readShopImage(shop.id)).toBeNull();

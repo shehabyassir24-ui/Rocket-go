@@ -1,3 +1,4 @@
+import sharp from "sharp";
 /**
  * Addresses, password reset, audit read, complaints, reports and product images (real PostgreSQL):  DATABASE_URL=... npm run test:integration
  * WARNING: they TRUNCATE tables (including "User"). Use a throwaway database.
@@ -220,7 +221,7 @@ function memoryStorage(): PrivateStorage & { files: Map<string, Uint8Array> } {
   const files = new Map<string, Uint8Array>();
   return { files, put: async (k, b) => void files.set(k, b), get: async (k) => files.get(k) ?? null };
 }
-const jpeg = (size = 64) => Uint8Array.from([0xff, 0xd8, 0xff, ...Array.from({ length: size }, (_, i) => i % 250)]);
+const jpeg = async (size = 64) => size > 5 * 1024 * 1024 ? Buffer.alloc(size) : sharp({ create: { width: size, height: size, channels: 3, background: "#EAAA22" } }).jpeg().toBuffer();
 
 describe("product images", () => {
   async function product(ownerId: string, merchantId: string) {
@@ -234,17 +235,17 @@ describe("product images", () => {
     const a = await shopWithOrder();
     const b = await shopWithOrder();
     const p = await product(a.owner.u.id, a.shop.id);
-    expect(await uploadProductImage(a.owner.actor, p.id, jpeg())).toEqual({ ok: true });
+    expect(await uploadProductImage(a.owner.actor, p.id, await jpeg())).toEqual({ ok: true });
     expect(await uploadProductImage(a.owner.actor, p.id, new Uint8Array(40))).toEqual({ ok: false, error: "INVALID_FILE" });
-    expect(await uploadProductImage(a.owner.actor, p.id, jpeg(6 * 1024 * 1024))).toEqual({ ok: false, error: "FILE_TOO_LARGE" });
-    await expect(uploadProductImage(b.owner.actor, p.id, jpeg())).rejects.toBeInstanceOf(NotFoundError);
-    await expect(uploadProductImage(a.customer.actor, p.id, jpeg())).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await uploadProductImage(a.owner.actor, p.id, await jpeg(6 * 1024 * 1024))).toEqual({ ok: false, error: "FILE_TOO_LARGE" });
+    await expect(uploadProductImage(b.owner.actor, p.id, await jpeg())).rejects.toBeInstanceOf(NotFoundError);
+    await expect(uploadProductImage(a.customer.actor, p.id, await jpeg())).rejects.toBeInstanceOf(AuthorizationError);
     const first = (await db.product.findUniqueOrThrow({ where: { id: p.id } })).imageKey!;
-    expect(first).toMatch(/^product-images\/.+\.jpg$/);
-    expect(await uploadProductImage(a.owner.actor, p.id, jpeg(80))).toEqual({ ok: true });
+    expect(first).toMatch(/^product-images\/.+\.webp$/);
+    expect(await uploadProductImage(a.owner.actor, p.id, await jpeg(80))).toEqual({ ok: true });
     const second = (await db.product.findUniqueOrThrow({ where: { id: p.id } })).imageKey!;
     expect(second).not.toBe(first); // a new key each time
-    expect(await readProductImage(p.id)).toMatchObject({ contentType: "image/jpeg" });
+    expect(await readProductImage(p.id)).toMatchObject({ contentType: "image/webp" });
     await db.product.update({ where: { id: p.id }, data: { isAvailable: false } });
     expect(await readProductImage(p.id)).toBeNull();
     await db.product.update({ where: { id: p.id }, data: { isAvailable: true } });

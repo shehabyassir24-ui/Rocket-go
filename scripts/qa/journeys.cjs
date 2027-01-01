@@ -157,10 +157,15 @@ async function main() {
     const selected=await image.evaluate(el=>({src:el.currentSrc,width:el.getAttribute("width"),height:el.getAttribute("height")}));
     assert.ok(selected.src.includes("w=")&&selected.src.includes("rev="));
     assert.ok(Number(selected.width)>0&&Number(selected.height)>0);
-    assert.equal(await g.locator("dialog").count(),0);
-    await trigger.click(); await g.getByRole("dialog").waitFor();
-    await g.getByRole("dialog").getByRole("button",{name:"إغلاق"}).click();
-    await until("product dialog unmounted",async()=> (await g.locator("dialog").count())===0);
+    // A separate global install-app modal may be mounted even when closed.
+    const sheets=g.locator("main li > dialog[aria-label]");
+    assert.equal(await sheets.count(),0);
+    await trigger.click();
+    const sheet=g.getByRole("dialog",{name:"منتج اختبار صورة",exact:true});
+    await sheet.waitFor();
+    assert.equal(await sheets.count(),1);
+    await sheet.getByRole("button",{name:"إغلاق"}).click();
+    await until("product dialog unmounted",async()=> (await sheets.count())===0);
 
     await g.emulateMedia({reducedMotion:"reduce"});
     await open(g,"/");
@@ -175,9 +180,9 @@ async function main() {
         inlineHeroSvg:document.querySelectorAll(".rocket-hero svg").length,
         logoUrl:[...document.images].find(el=>el.src.includes("/brand/cache/logo."))?.src };
     });
-    assert.equal(metrics.blockingScripts,0); assert.equal(metrics.missingImageDimensions,0);
+    assert.equal(metrics.blockingScripts,0, "no classic synchronous scripts expected"); assert.equal(metrics.missingImageDimensions,0, "all rendered images need explicit dimensions");
     assert.ok(metrics.inlineHeroSvg<=1, "hero artwork should not expand into an inline SVG DOM tree");
-    assert.ok(metrics.logoUrl);
+    assert.ok(metrics.logoUrl, "versioned brand logo must be present");
     const asset=await g.request.get(metrics.logoUrl);
     assert.equal(asset.status(),200); assert.match(asset.headers()["cache-control"],/max-age=31536000/);
     report.performance=metrics;

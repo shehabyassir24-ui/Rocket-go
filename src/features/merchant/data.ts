@@ -186,7 +186,7 @@ export interface MerchantPackagesData {
   current: CurrentPackage;
   instructions: PaymentInstruction[];
   stars: StarsOverview;
-  membership: { options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[] };
+  membership: { options: PackageOption[]; current: CurrentPackage; instructions: PaymentInstruction[]; freeTrialEndsAt: string | null };
   offers: OfferAllowance;
   feePerOrder: number;
 }

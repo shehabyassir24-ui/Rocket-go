@@ -21,6 +21,15 @@ export const DEFAULT_MEMBERSHIP_PLANS: readonly MembershipPlanDefinition[] = [
 
 /** A newly approved shop gets this many free days on the basic plan. */
 export const TRIAL_DAYS = 30;
+const TRIAL_MS = TRIAL_DAYS * 86_400_000;
+
+/** An active shop's introductory fee waiver, separate from the renewable subscription. */
+export function isFreeTrialAt(membership: { trialEndsAt: Date | null; expiresAt: Date } | null | undefined, at = new Date()): boolean {
+  if (!membership?.trialEndsAt) return false;
+  const time = at.getTime();
+  const end = membership.trialEndsAt.getTime();
+  return time >= end - TRIAL_MS && time < end && time < membership.expiresAt.getTime();
+}
 
 const RANK: Record<TierName, number> = { REGULAR: 0, BUSINESS: 1 };
 

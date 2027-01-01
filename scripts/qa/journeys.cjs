@@ -105,7 +105,7 @@ async function main() {
     await a.locator(`form:has(input[name="merchantId"][value="${pendingShop.id}"]):has(input[name="action"][value="APPROVE"])`).getByRole("button",{name:"اعتماد"}).click();
     await until("shop approval",async()=> (await db.merchant.findUnique({where:{id:pendingShop.id}})).status==="APPROVED");
     await open(n,"/merchant");
-    await n.getByText(/استقبال طلبات المبيعات متوقف مؤقتًا/).waitFor();
+    await n.getByText(/الشهر المجاني فعّال/).waitFor();
     await screenshot(n,"merchant-working-hours");
   },n);
   await scenario("create-product-compressed-photo-private-preview",async()=>{
@@ -171,6 +171,8 @@ async function main() {
     parentId=new URL(c.url()).pathname.split("/").pop();
     mainOrder=await until("checkout creates a real order",()=>db.order.findFirst({where:{parentOrderId:parentId,customerId:data.users.customer.id}}));
     assert.equal(mainOrder.subtotalCents,10000);
+    assert.equal(mainOrder.merchantTrialFeeWaived,true);
+    assert.equal(mainOrder.commissionCents,0);
     assert.equal((await db.product.findUnique({where:{id:data.productId}})).stockQuantity,98);
     await fill(c,{referenceNo:"QA-TRANSFER-1001"});
     await c.locator('input[type="file"][name="receipt"]').setInputFiles({name:"synthetic-receipt.png",mimeType:"image/png",buffer:receipt});
@@ -186,6 +188,8 @@ async function main() {
     await until("confirmed payment",async()=> (await readOrder(oid)).paymentStatus==="CONFIRMED");
     await open(m,merchantPage); await click(m,"قبول الطلب");
     await until("merchant approval",async()=> (await readOrder(oid)).orderStatus==="APPROVED");
+    assert.equal(await db.starLedgerEntry.count({where:{orderId:oid,reason:"ORDER_CHARGE"}}),0);
+    assert.equal((await db.starAccount.findUnique({where:{userId:data.users.merchant.id}}))?.balance??0,0);
     await open(m,merchantPage); await click(m,"بدء التجهيز");
     await until("preparing",async()=> (await readOrder(oid)).orderStatus==="PREPARING");
     await open(m,merchantPage); await click(m,"الطلب جاهز");

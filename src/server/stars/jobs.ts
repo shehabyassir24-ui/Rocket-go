@@ -1,3 +1,4 @@
+import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -32,7 +33,7 @@ export async function runDailyStarCharge(now = new Date()): Promise<JobSummary> 
         role: { in: ["CUSTOMER", "DRIVER", "MERCHANT"] },
         OR: [{ role: { not: "MERCHANT" } }, { merchant: { is: { status: "APPROVED" } } }],
       },
-      select: { id: true },
+      select: { id: true, role: true },
       orderBy: { id: "asc" },
       take: PAGE,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -42,6 +43,13 @@ export async function runDailyStarCharge(now = new Date()): Promise<JobSummary> 
       summary.processed += 1;
       try {
         await db.$transaction(async (tx) => {
+          if (user.role === "MERCHANT") {
+            const shop = await tx.merchant.findUnique({ where: { ownerId: user.id }, select: { membership: { select: { trialEndsAt: true, expiresAt: true } } } });
+            if (isFreeTrialAt(shop?.membership, now)) {
+              summary.skipped += 1;
+              return;
+            }
+          }
           const account = await tx.starAccount.findUnique({ where: { userId: user.id } });
           if (dailyChargeDecision(account?.balance ?? 0, amount) === "SKIP_INSUFFICIENT") {
             summary.skipped += 1;

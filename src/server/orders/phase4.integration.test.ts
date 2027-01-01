@@ -162,6 +162,27 @@ describe("placeOrder", () => {
 });
 
 describe("order lifecycle", () => {
+  it("allows an unfunded trial shop to trade with zero commission and preserves the waiver across trial expiry", async () => {
+    await giveStars(w.ownerA.id, -20, "trial:drain");
+    await db.membership.update({ where: { merchantId: w.a.merchant.id }, data: { trialEndsAt: new Date(Date.now() + 86_400_000) } });
+    const r = await placeOrder(w.customer, { idempotencyKey: "trial-order", addressId: w.addressId, lines: [{ productId: w.a.product.id, quantity: 1 }] });
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    const id = r.suborderIds[0]!;
+    const order = await db.order.findUniqueOrThrow({ where: { id } });
+    expect(order.merchantTrialFeeWaived).toBe(true);
+    expect(order.commissionBp).toBe(0);
+    expect(order.commissionCents).toBe(0);
+    await db.membership.update({ where: { merchantId: w.a.merchant.id }, data: { trialEndsAt: new Date(Date.now() - 1_000), expiresAt: new Date(Date.now() + 86_400_000) } });
+    await payAndConfirm(id, w.ownerA, "TRIAL-REF-01");
+    expect(await decideOrder(w.ownerA, id, "APPROVE")).toEqual({ ok: true });
+    expect(await getStarBalance(db, w.ownerA.id)).toBe(0);
+    expect(await db.starLedgerEntry.count({ where: { orderId: id, reason: "ORDER_CHARGE" } })).toBe(0);
+    expect(await cancelOrder(w.ownerA, id, "تعذر التجهيز")).toEqual({ ok: true });
+    expect(await getStarBalance(db, w.ownerA.id)).toBe(0);
+    const after = await placeOrder(w.customer, { idempotencyKey: "after-trial", addressId: w.addressId, lines: [{ productId: w.a.product.id, quantity: 1 }] });
+    expect(after).toMatchObject({ ok: false, error: "MERCHANT_UNAVAILABLE" });
+  });
+
   it("charges the shop its per-order fee (3) exactly once on approval, the customer nothing, and refunds once on cancel", async () => {
     const r = await place();
     if (!r.ok) throw new Error("setup");
@@ -368,6 +389,14 @@ describe("scheduled star jobs", () => {
     const summary = await runDailyStarCharge(new Date(now.getTime() + 86_400_000));
     expect(summary.failed).toBe(0);
     expect(await getStarBalance(db, w.customer.id)).toBe(0); // zero balance is skipped: no debt
+  });
+
+  it("skips active trial merchants even if daily fees are enabled", async () => {
+    await setting("stars.daily_charge_amount", 1);
+    await db.membership.update({ where: { merchantId: w.a.merchant.id }, data: { trialEndsAt: new Date(Date.now() + 86_400_000) } });
+    await runDailyStarCharge(new Date());
+    expect(await getStarBalance(db, w.ownerA.id)).toBe(20);
+    expect(await getStarBalance(db, w.ownerB.id)).toBe(19);
   });
 
   it("grants each monthly reward tier once, only for delivered suborders", async () => {

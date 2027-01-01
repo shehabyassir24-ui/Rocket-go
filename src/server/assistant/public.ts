@@ -87,7 +87,7 @@ export async function publicAnswer(question: string, previous = ""): Promise<Ans
     }
     if (id === "merchant") {
       const [plans, fee] = await Promise.all([listMembershipPlans(), getSetting("orders.merchant_fee_per_order")]);
-      text += ` رسوم الطلب الحالية على التاجر: ${fee} جنيه.`;
+      text += ` أول 30 يوم من اعتماد المحل بدون اشتراك أو رسوم طلبات أو حد أدنى للرصيد. بعدها رسوم الطلب الحالية على التاجر: ${fee} جنيه.`;
       if (plans.length) text += "\nالباقات المتاحة حاليًا:\n" + plans.map(p => `• ${p.nameAr}: ${egp(p.priceCents)} / ${p.durationDays} يوم`).join("\n");
     }
     return { text, link: { href: t.href, label: t.label } };

@@ -1,3 +1,4 @@
+import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
 import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
@@ -24,13 +25,13 @@ export async function listPublicMerchants(filter: { q?: string; businessType?: s
     },
     orderBy: [{ membership: { grantedTier: "desc" } }, { name: "asc" }], // premium shops first
     take: 100,
-    select: { id: true, name: true, description: true, businessType: true, phoneRepairEnabled: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true } }, owner: { select: { starAccount: { select: { balance: true } } } } },
+    select: { id: true, name: true, description: true, businessType: true, phoneRepairEnabled: true, address: true, openingHours: true, imageKey: true, pausedUntil: true, prepMinutes: true, membership: { select: { grantedTier: true, trialEndsAt: true, expiresAt: true } }, owner: { select: { starAccount: { select: { balance: true } } } } },
   })]);
   return rows.map((r) => {
     const hours = r.openingHours === null ? null : validateOpeningHours(r.openingHours);
     const busy = isPaused(r.pausedUntil, at);
     const isOpen = isOpenAt(hours?.ok ? hours.value : null, at) && !busy;
-    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen, orderAvailable: isOpen && (r.owner.starAccount?.balance ?? 0) >= minimum, busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
+    return { id: r.id, name: r.name, description: r.description, businessType: r.businessType, phoneRepairEnabled: r.businessType === "phone_repair" || (r.businessType === "phones" && r.phoneRepairEnabled), address: r.address, hasImage: r.imageKey !== null, isOpen, orderAvailable: isOpen && (isFreeTrialAt(r.membership, at) || (r.owner.starAccount?.balance ?? 0) >= minimum), busy, prepMinutes: r.prepMinutes, featured: r.membership?.grantedTier === "BUSINESS" };
   });
 }
 

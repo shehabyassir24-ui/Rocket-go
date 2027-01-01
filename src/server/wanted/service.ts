@@ -1,3 +1,4 @@
+import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
 import { queueAlert } from "@/server/notifications/whatsapp";
 import { randomUUID } from "node:crypto";
@@ -85,7 +86,7 @@ export async function createDirectRequest(actor: Actor, merchantId: string, body
       const hours = shop?.openingHours ? validateOpeningHours(shop.openingHours) : null;
       if (!shop || shop.status !== "APPROVED" || shop.owner.status !== "ACTIVE" || !isSubscribed(shop.membership, now)
         || isPaused(shop.pausedUntil, now) || !isOpenAt(hours?.ok ? hours.value : null, now)
-        || (await getStarBalance(tx, shop.ownerId)) < (await getOrderBalanceRequired()))
+        || (!isFreeTrialAt(shop.membership, now) && (await getStarBalance(tx, shop.ownerId)) < (await getOrderBalanceRequired())))
         return { ok: false, error: "MERCHANT_UNAVAILABLE" };
       const request = await tx.wantedRequest.create({
         data: {
@@ -370,7 +371,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
         isSubscribed(m.membership, now) &&
         isOpenAt(hours?.ok ? hours.value : null, now) &&
         !isPaused(m.pausedUntil, now) &&
-        (await getStarBalance(tx, m.ownerId)) >= (await getOrderBalanceRequired());
+        (isFreeTrialAt(m.membership, now) || (await getStarBalance(tx, m.ownerId)) >= (await getOrderBalanceRequired()));
       if (!canTrade) throw new Abort("MERCHANT_UNAVAILABLE");
 
       const address = await tx.address.findFirst({ where: { id: input.addressId, userId: actor.id } }); // owner-scoped (IDOR)
@@ -380,7 +381,8 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
       const subtotal = offer.priceCents;
       const fee = offer.deliveryFeeCents;
       const parent = await tx.parentOrder.create({ data: { customerId: actor.id, idempotencyKey, subtotalCents: subtotal, deliveryFeeCents: fee, totalCents: subtotal + fee, addressSnap } });
-      const commission = await buildCommissionSnapshot(m.tier, subtotal, now, tx);
+      const merchantTrialFeeWaived = isFreeTrialAt(m.membership, now);
+      const commission = await buildCommissionSnapshot(m.tier, subtotal, now, tx, merchantTrialFeeWaived);
       const order = await tx.order.create({
         data: {
           parentOrderId: parent.id,
@@ -391,6 +393,7 @@ export async function acceptWantedOffer(actor: Actor, input: { offerId: string; 
           totalCents: subtotal + fee,
           merchantTierSnap: commission.merchantTierSnap,
           commissionBp: commission.commissionBp,
+          merchantTrialFeeWaived,
           commissionBaseCents: commission.commissionBaseCents,
           commissionCents: commission.commissionCents,
           deliveryRuleSnap: { source: "wanted", wantedRequestId: r.id, wantedOfferId: offer.id, feeCents: fee, prepMinutes: offer.prepMinutes },

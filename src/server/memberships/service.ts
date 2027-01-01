@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, type Actor } from "@/lib/auth/permissions";
-import { canBuyTier, DEFAULT_MEMBERSHIP_PLANS, FALLBACK_TIER, TRIAL_DAYS, type TierName } from "@/lib/memberships/rules";
+import { canBuyTier, DEFAULT_MEMBERSHIP_PLANS, FALLBACK_TIER, isFreeTrialAt, TRIAL_DAYS, type TierName } from "@/lib/memberships/rules";
 import { computeNewExpiry } from "@/lib/stars/rules";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
@@ -51,8 +51,8 @@ export async function grantTrialMembership(tx: Prisma.TransactionClient, merchan
   // Normally seeded; created from the defaults if missing so an approved shop is never left unlisted.
   const plan = await tx.membershipPlan.upsert({ where: { code: "plus" }, update: {}, create: { ...basic, sortOrder: 0 } });
   const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
-  await tx.membership.create({ data: { merchantId, planId: plan.id, grantedTier: "REGULAR", startsAt: now, expiresAt } });
-  await notifyInTx(tx, { userId: ownerId, type: "MEMBERSHIP_TRIAL", title: "أول شهر مجاناً", body: `محلك ظاهر للعملاء مجاناً لحد ${expiresAt.toISOString().slice(0, 10)}. بعدها جدّد اشتراكك عشان يفضل ظاهر.`, dedupeKey: `membership-trial:${merchantId}` });
+  await tx.membership.create({ data: { merchantId, planId: plan.id, grantedTier: "REGULAR", startsAt: now, expiresAt, trialEndsAt: expiresAt } });
+  await notifyInTx(tx, { userId: ownerId, type: "MEMBERSHIP_TRIAL", title: "أول شهر مجاناً", body: `محلك ظاهر ويستقبل الطلبات بدون اشتراك أو رسوم طلب أو شحن رصيد لحد ${expiresAt.toISOString().slice(0, 10)}. بعدها جدّد اشتراكك عشان يفضل ظاهر.`, dedupeKey: `membership-trial:${merchantId}` });
   await writeAudit({ actorId, action: "MEMBERSHIP_TRIAL_GRANTED", entityType: "Merchant", entityId: merchantId, after: { expiresAt: expiresAt.toISOString(), days: TRIAL_DAYS } }, tx);
   return true;
 }
@@ -76,7 +76,7 @@ export async function getMyMembership(actor: Actor) {
   ]);
   return {
     tier: shop.tier,
-    membership: membership ? { plan: membership.plan, tier: membership.grantedTier, startsAt: membership.startsAt, expiresAt: membership.expiresAt, isActive: membership.expiresAt.getTime() > Date.now() } : null,
+    membership: membership ? { plan: membership.plan, tier: membership.grantedTier, startsAt: membership.startsAt, expiresAt: membership.expiresAt, trialEndsAt: membership.trialEndsAt, isFreeTrial: isFreeTrialAt(membership), isActive: membership.expiresAt.getTime() > Date.now() } : null,
     purchases,
   };
 }

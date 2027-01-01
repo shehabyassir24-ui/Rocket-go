@@ -36,8 +36,8 @@ async function main() {
   const shop = await db.merchant.create({ data: { ownerId: merchant.id, name: "متجر روكيت للاختبار فقط", description: "متجر تجريبي لا يستقبل طلبات حقيقية", businessType: "supermarket", status: "APPROVED", address: "عنوان اصطناعي للتجربة", lat: 31.4, lng: 31.6, openingHours: alwaysOpenWeek() as unknown as Prisma.InputJsonValue } });
   const repairShop = await db.merchant.create({ data: { ownerId: repair.id, name: "صيانة روكيت للاختبار فقط", businessType: "phone_repair", status: "APPROVED", phoneRepairEnabled: true, address: "عنوان اختبار الصيانة فقط", lat: 31.4, lng: 31.6, openingHours: alwaysOpenWeek() as unknown as Prisma.InputJsonValue } });
   await subscribeShop(db, shop.id); await subscribeShop(db, repairShop.id);
-  // Existing prepaid-order policy: test commerce with funded synthetic merchants, never change real merchant balances.
-  for (const u of [merchant, repair]) await db.starAccount.create({ data: { userId: u.id, balance: 100, entries: { create: { amount: 100, balanceAfter: 100, reason: "PURCHASE", idempotencyKey: "qa-credit-" + u.id, note: "Synthetic QA only" } } } });
+  // Both shops are in the free introductory month, deliberately with zero prepaid balance.
+  await db.membership.updateMany({ where: { merchantId: { in: [shop.id, repairShop.id] } }, data: { trialEndsAt: new Date(now.getTime() + 30 * 86_400_000) } });
   const product = await db.product.create({ data: { nameAr: "شاي تجريبي", description: "منتج اصطناعي للاختبار", merchantId: shop.id, categoryId: category.id, priceCents: 5000, stockQuantity: 100, barcode: "5901234123457" } });
   await db.driver.create({ data: { userId: driver.id, isActive: true } });
   const zone = await db.deliveryZone.create({ data: { name: "منطقة اختبار معزولة" } });

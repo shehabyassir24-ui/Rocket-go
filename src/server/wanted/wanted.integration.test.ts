@@ -225,6 +225,8 @@ describe("private shop requests", () => {
   it("keeps messages, offers and images between the selected shop and customer, then converts a reviewed quote once", async () => {
     const w = await world();
     const other = await user("CUSTOMER");
+    await db.membership.update({ where: { merchantId: w.a.id }, data: { trialEndsAt: new Date(Date.now() + 86_400_000) } });
+    await db.$transaction(tx => applyStarMove(tx, { userId: w.ownerA.id, amount: -20, reason: "PURCHASE", idempotencyKey: "trial-wanted-drain" }));
     const r = await createDirectRequest(w.customer, w.a.id, body, key);
     if (!r.ok) throw Error(r.error);
     expect(await createDirectRequest(w.customer, w.a.id, body, key)).toEqual(r);
@@ -256,7 +258,7 @@ describe("private shop requests", () => {
     const placed = await acceptWantedOffer(w.customer, { ...input, version });
     expect(placed.ok).toBe(true);
     expect(await acceptWantedOffer(w.customer, { ...input, version })).toMatchObject({ ok: true, replayed: true });
-    expect(await db.order.findMany()).toMatchObject([{ merchantId: w.a.id, totalCents: 11000 }]);
+    expect(await db.order.findMany()).toMatchObject([{ merchantId: w.a.id, totalCents: 11000, merchantTrialFeeWaived: true, commissionCents: 0 }]);
     const shopDetail = await getWantedForShop(w.ownerA, r.id);
     expect(shopDetail.orderId).toBe((await db.order.findFirstOrThrow()).id);
     expect(await sendMessage(w.customer, r.id, "تعديل")).toMatchObject({ error: "CLOSED" });

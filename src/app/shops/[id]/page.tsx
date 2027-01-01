@@ -154,6 +154,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
             <div className="flex flex-wrap gap-2">
               {isCustomerOrGuest ? <FavoriteButton merchantId={shop.id} favorite={favorite} className={pill} /> : null}
               <ShareButton title={shop.name} text={shareText} url={shopUrl} className={pill} label="شارك المحل" />
+              {shop.phoneRepairEnabled ? <a href={`${base}/repair`} className={pill}><Icon name="smartphone" className="size-4 text-accent" />صيانة الموبايلات</a> : null}
               {isCustomerOrGuest ? <a href="#words" className={pill}><Icon name="messageCircle" className="size-4 text-accent" />اطلب بكلماتك</a> : null}
             </div>
             {contact.phones.length > 0 || SOCIAL.some(([key]) => contact.social[key]) ? (

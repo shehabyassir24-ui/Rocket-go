@@ -61,7 +61,7 @@ async function ExploreResults({ type }: { type?: string }) {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shops.map((s) => (
               <li key={s.id}>
-                <ShopCard shop={s} typeLabel={labels.get(s.businessType)} />
+                <ShopCard shop={s} typeLabel={activeType === "phone_repair" ? "صيانة الموبايلات" : labels.get(s.businessType)} repair={activeType === "phone_repair"} />
               </li>
             ))}
           </ul>

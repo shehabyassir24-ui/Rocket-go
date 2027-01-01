@@ -21,7 +21,7 @@ export function customerNav(base = "/account"): { groups: NavGroup[]; mobile: Na
   const notifications = { href: `${base}/notifications`, label: "الإشعارات", icon: "bell" } as const;
   return {
     groups: [
-      { items: [home, orders, { href: `${base}/wanted`, label: "مطلوب: مش لاقي حاجة؟", icon: "search" }] },
+      { items: [home, orders, { href: `${base}/repairs`, label: "أجهزة الصيانة", icon: "smartphone" }, { href: `${base}/wanted`, label: "مطلوب: مش لاقي حاجة؟", icon: "search" }] },
       {
         title: "النقاط والمكافآت",
         items: [stars, { href: `${base}/invite`, label: "ادعي صاحبك واكسب", icon: "users" }, { href: `${base}/rewards`, label: "المكافآت الشهرية", icon: "gift" }],
@@ -49,7 +49,7 @@ export function merchantNav(base = "/merchant"): { groups: NavGroup[]; mobile: N
   return {
     groups: [
       { items: [home, orders, { href: "/courier", label: "اطلب مشوار", icon: "truck" }, { href: `${base}/operations`, label: "مركز العمليات الذكي", icon: "zap" }, { href: `${base}/wanted`, label: "قائمة المطلوب", icon: "search" }, { href: `${base}/drivers`, label: "السائقون", icon: "truck" }] },
-      { title: "الكتالوج", items: [products, offers] },
+      { title: "الكتالوج", items: [products, offers, { href: `${base}/repairs`, label: "صيانة الموبايلات", icon: "smartphone" }] },
       {
         title: "المال",
         items: [

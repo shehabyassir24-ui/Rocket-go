@@ -5,6 +5,7 @@ import { hasPermission, type Actor } from "@/lib/auth/permissions";
 import { parsePoint } from "@/lib/geo-point";
 import { notifyInTx } from "@/server/notifications/service";
 import { z } from "zod";
+import { activeReturnTrip } from "@/lib/repairs/rules";
 import type { CourierStatus, Prisma } from "@prisma/client";
 
 export const courierLabels: Record<CourierStatus, string> = {
@@ -25,6 +26,16 @@ const requestSchema = z.object({
   pickupLat: z.string().max(32), pickupLng: z.string().max(32), dropoffLat: z.string().max(32), dropoffLng: z.string().max(32),
 });
 export async function createTrip(actor: Actor, input: unknown): Promise<Result> {
+  return createTripInternal(actor, input);
+}
+
+/** The shop pickup is authoritative, not supplied by the customer. Normal quote/dispatch still applies. */
+export async function createRepairReturn(actor: Actor, repairId: string, input: { dropoff: string; dropoffLat: string; dropoffLng: string }): Promise<Result> {
+  if (actor.role !== "CUSTOMER" || !repairId || repairId.length > 64) return fail(STALE);
+  return createTripInternal(actor, { pickup: "عنوان المحل", detail: "إرجاع جهاز", pickupLat: "", pickupLng: "", ...input }, repairId);
+}
+
+async function createTripInternal(actor: Actor, input: unknown, repairId?: string): Promise<Result> {
   if (!canRequest(actor)) return fail("الخدمة للعملاء والتجار.");
   const r = requestSchema.safeParse(input);
   if (!r.success) return fail("راجع العنوانين وتفاصيل المشوار.");
@@ -37,7 +48,23 @@ export async function createTrip(actor: Actor, input: unknown): Promise<Result> 
     if (user?.status !== "ACTIVE") return fail("الحساب غير متاح.");
     const open = await tx.courierTrip.count({ where: { userId: actor.id, status: { in: ["REQUESTED", "QUOTED", "ACCEPTED", "ASSIGNED", "PICKED_UP"] } } });
     if (open >= 10) return fail("عندك 10 مشاوير مفتوحة. خلّص أو الغي مشوار أولاً.");
-    const trip = await tx.courierTrip.create({ data: { userId: actor.id, pickup: x.pickup, dropoff: x.dropoff, detail: x.detail, pickupLat: a.point?.lat, pickupLng: a.point?.lng, dropoffLat: b.point?.lat, dropoffLng: b.point?.lng } });
+    const repair = repairId ? await tx.repairTicket.findFirst({
+      where: { id: repairId, customerId: actor.id, status: "READY" },
+      include: { merchant: { select: { name: true, address: true, lat: true, lng: true } }, courierTrip: { select: { status: true } } },
+    }) : null;
+    if (repairId && (!repair || activeReturnTrip(repair.courierTrip?.status))) return fail("الجهاز مش جاهز أو فيه مشوار تسليم قائم.");
+    if (repair && !repair.merchant.address?.trim()) return fail("عنوان المحل غير مكتمل. اطلب من المحل تحديث عنوانه.");
+    const trip = await tx.courierTrip.create({ data: {
+      userId: actor.id,
+      pickup: repair ? (repair.merchant.name + " - " + repair.merchant.address).slice(0, 200) : x.pickup,
+      dropoff: x.dropoff, detail: repair ? "إرجاع جهاز صيانة #" + repair.number + " — رسوم المشوار فقط" : x.detail,
+      pickupLat: repair ? repair.merchant.lat : a.point?.lat, pickupLng: repair ? repair.merchant.lng : a.point?.lng,
+      dropoffLat: b.point?.lat, dropoffLng: b.point?.lng,
+    } });
+    if (repair) {
+      await tx.repairTicket.update({ where: { id: repair.id }, data: { courierTripId: trip.id } });
+      await writeAudit({ actorId: actor.id, action: "REPAIR_RETURN_REQUESTED", entityType: "RepairTicket", entityId: repair.id, after: { courierTripId: trip.id } }, tx);
+    }
     await notifyDispatch(tx, trip.id, trip.number, "REQUESTED");
     await writeAudit({ actorId: actor.id, action: "COURIER_REQUESTED", entityType: "CourierTrip", entityId: trip.id }, tx);
     return { ok: true as const, id: trip.id };
@@ -87,6 +114,14 @@ export async function manageTrip(actor: Actor, id: string, input: { action: stri
     else return fail(STALE);
     const changed = await tx.courierTrip.updateMany({ where: { id, status: trip.status }, data: { status, ...extra } });
     if (!changed.count) return fail(STALE);
+    if (status === "DELIVERED") {
+      const repair = await tx.repairTicket.findUnique({ where: { courierTripId: id }, include: { merchant: { select: { ownerId: true } } } });
+      if (repair && repair.status === "READY") {
+        await tx.repairTicket.update({ where: { id: repair.id }, data: { status: "RETURNED", returnedAt: new Date() } });
+        await notifyInTx(tx, { userId: repair.merchant.ownerId, type: "REPAIR_UPDATE", title: "تم تسليم الجهاز #" + repair.number, body: "تم تأكيد تسليم الجهاز للعميل عبر مشاوير روكيت.", data: { href: "/merchant/repairs" }, dedupeKey: "repair-courier-return:" + id });
+        await writeAudit({ actorId: actor.id, action: "REPAIR_RETURNED", entityType: "RepairTicket", entityId: repair.id, after: { courierTripId: id } }, tx);
+      }
+    }
     await notifyInTx(tx, { userId: trip.userId, type: "COURIER_UPDATE", title: "مشوار روكيت #" + trip.number, body: courierLabels[status], data: { href: "/courier" }, dedupeKey: `courier:${id}:${status}` });
     await writeAudit({ actorId: actor.id, action: "COURIER_" + status, entityType: "CourierTrip", entityId: id, before: { status: trip.status }, after: { status, ...(action === "quote" ? { price: input.price, rider: input.rider } : {}) } }, tx);
     return { ok: true, id };

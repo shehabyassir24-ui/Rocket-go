@@ -113,6 +113,7 @@ enum StarReason {
 
 model User {
   courierTrips CourierTrip[]
+  repairTickets RepairTicket[]
   id                String     @id @default(cuid())
   phone             String     @unique
   phoneVerifiedAt   DateTime?
@@ -249,6 +250,8 @@ model Merchant {
   whatsappOptInAt     DateTime?
   whatsappOptInPhone  String?
   merchantAlerts      MerchantAlert[]
+  phoneRepairEnabled  Boolean @default(false)
+  repairTickets       RepairTicket[]
 
   @@index([status])
 }
@@ -1414,6 +1417,7 @@ enum CourierStatus {
 }
 
 model CourierTrip {
+  repairTicket RepairTicket?
   id          String        @id @default(cuid())
   number      Int           @unique @default(autoincrement())
   userId      String
@@ -1435,4 +1439,44 @@ model CourierTrip {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+enum RepairStatus {
+  REQUESTED
+  RECEIVED
+  QUOTED
+  APPROVED
+  IN_REPAIR
+  RETURN_REQUESTED
+  READY
+  RETURNED
+  CANCELLED
+}
+
+model RepairTicket {
+  id               String       @id @default(cuid())
+  number           Int          @unique @default(autoincrement())
+  customerId       String
+  merchantId       String
+  device           String
+  issue            String
+  deviceValueCents Int?
+  intakeCondition  String?
+  diagnosis        String?
+  repairCostCents  Int?
+  expectedReadyOn  DateTime?    @db.Date
+  report           String?
+  status           RepairStatus @default(REQUESTED)
+  receivedAt       DateTime?
+  approvedAt       DateTime?
+  returnedAt       DateTime?
+  courierTripId    String?      @unique
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  customer         User         @relation(fields: [customerId], references: [id])
+  merchant         Merchant     @relation(fields: [merchantId], references: [id])
+  courierTrip      CourierTrip? @relation(fields: [courierTripId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+  @@index([merchantId, status, createdAt])
 }

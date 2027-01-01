@@ -1,0 +1,9 @@
+# Phone sales and repair
+
+The existing phones business type retains every shop/product. Its default label is now mobile sales; phone_repair is a separate discovery category. A sales shop can enable repair from Merchant > صيانة الموبايلات; repair-only shops choose the phone_repair business type during registration. Existing repair records remain accessible if a merchant switches categories or stops taking new requests.
+
+A signed-in customer creates a ticket before handing the device to the shop; the shop verifies actual possession, condition and accessories. The declared device value is informational, separate from the repair cost. The quote includes diagnosis and expected calendar day; approval checks the price and last update revision. The price cannot be changed after approval. The shop records completed work and test results before marking ready. A customer can request return without work before approving. Do not enter passwords, unlock codes or other confidential device data.
+
+When ready, the owner can request a courier return using any customer-supplied address, subject to dispatch reviewing coverage and quoting transit. The pickup is sourced from the shop profile. The courier fee is independent of repair cost; repairs are settled directly with the shop, not automatically charged or handled by the courier. A cancelled courier can be retried. Manual handover is not allowed while a delivery is underway. Admin confirmation of courier delivery atomically marks the repair returned.
+
+New requests require an approved, subscribed shop and active customer. Ticket records are private to the requesting customer and owning merchant, with state changes audited and notifications sent to the other party. No old phone shops or sales records are transferred or deleted. Test an in-store intake using two separate real accounts, an accepted and declined quote, report, courier price approval, and delivery before commercial operation.

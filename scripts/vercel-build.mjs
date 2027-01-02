@@ -4,6 +4,7 @@
 // Production fails closed if DATABASE_URL is absent, so a broken release cannot replace a healthy deployment.
 // If it is set and the migration fails, the build fails on purpose so a broken database is never deployed.
 import { spawnSync } from "node:child_process";
+import { r2CutoverSteps } from "./ops/r2-cutover.mjs";
 
 const isWindows = process.platform === "win32";
 
@@ -35,6 +36,10 @@ if (vercelEnv !== "production") {
   }
   run("prisma migrate deploy", ["prisma", "migrate", "deploy"], { DATABASE_URL: direct });
   run("seed (idempotent)", ["tsx", "prisma/seed.ts"], { DATABASE_URL: direct });
+  // Explicit, guarded, copy-only preflight. Failed checks stop the new deployment; no source files removed.
+  for (const step of r2CutoverSteps(process.env)) {
+    run(`R2 ${step[0]}`, ["tsx", "scripts/migrate-storage.ts", ...step], { DATABASE_URL: direct });
+  }
 }
 
 run("next build", ["next", "build"]);

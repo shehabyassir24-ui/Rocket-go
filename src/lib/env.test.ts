@@ -40,3 +40,17 @@ describe("production environment guards", () => {
     ).toEqual([]);
   });
 });
+
+describe("R2 cutover settings", () => {
+  const cfg = { ...base, APP_URL: "https://rocket-eta.vercel.app", PREVIEW_MODE: "true", STORAGE_PROVIDER: "r2", R2_ACCOUNT_ID: "a".repeat(32), R2_BUCKET: "rocket-private", R2_ACCESS_KEY_ID: "access", R2_SECRET_ACCESS_KEY: "secret" };
+  it("requires credentials and validates account and bucket names", () => {
+    expect(fields({ ...cfg, R2_SECRET_ACCESS_KEY: "", R2_ACCOUNT_ID: "bad.test/", R2_BUCKET: "../bucket" })).toEqual(expect.arrayContaining(["R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET"]));
+    expect(fields(cfg)).toEqual([]);
+  });
+  it("defaults to legacy reads and allows explicitly disabling them after migration", () => {
+    const first = parseEnv(cfg), final = parseEnv({ ...cfg, R2_LEGACY_DATABASE_READS: "false" });
+    expect(first.success && first.data.R2_LEGACY_DATABASE_READS).toBe(true);
+    expect(final.success && final.data.R2_LEGACY_DATABASE_READS).toBe(false);
+    expect(fields({ ...cfg, R2_LEGACY_DATABASE_READS: "yes" })).toContain("R2_LEGACY_DATABASE_READS");
+  });
+});

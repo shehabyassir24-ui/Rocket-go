@@ -1,10 +1,13 @@
 import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { db } from "@/lib/db";
+import { PostgresR2Budget } from "@/lib/storage/r2-budget";
 import { getEnv } from "@/lib/env";
 import { STORAGE_KEY_PATTERN } from "@/lib/uploads/image-sniff";
 import { DatabaseStorage } from "./database-storage";
 import { R2Storage } from "./r2-storage";
+import { MigratingStorage } from "./migrating-storage";
 
 /** Private object storage. Swap the implementation (S3/R2/MinIO) without touching callers. Never served from a public path. */
 export interface PrivateStorage {
@@ -44,7 +47,8 @@ export function getStorage(): PrivateStorage {
   if (instance) return instance;
   if (process.env.STORAGE_PROVIDER === "r2") {
     const env = getEnv(); // validated: env.ts requires all four R2 values when STORAGE_PROVIDER=r2
-    instance = new R2Storage({ accountId: env.R2_ACCOUNT_ID!, bucket: env.R2_BUCKET!, accessKeyId: env.R2_ACCESS_KEY_ID!, secretAccessKey: env.R2_SECRET_ACCESS_KEY! });
+    const r2 = new R2Storage({ accountId: env.R2_ACCOUNT_ID!, bucket: env.R2_BUCKET!, accessKeyId: env.R2_ACCESS_KEY_ID!, secretAccessKey: env.R2_SECRET_ACCESS_KEY! }, new PostgresR2Budget(db, env.R2_ACCOUNT_ID!));
+    instance = env.R2_LEGACY_DATABASE_READS ? new MigratingStorage(r2, new DatabaseStorage()) : r2;
   } else if (process.env.STORAGE_PROVIDER === "database") {
     instance = new DatabaseStorage();
   } else {

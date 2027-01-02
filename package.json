@@ -23,7 +23,8 @@
     "db:seed": "tsx --env-file=.env prisma/seed.ts",
     "maintenance:cleanup": "tsx --env-file=.env scripts/cleanup.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "secrets:reencrypt": "tsx --env-file=.env scripts/reencrypt-secrets.ts"
+    "secrets:reencrypt": "tsx --env-file=.env scripts/reencrypt-secrets.ts",
+    "storage:migrate": "tsx --env-file=.env scripts/migrate-storage.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -50,6 +50,8 @@ const schema = z
     // "local" uses STORAGE_DIR (must be an absolute path on a persistent volume in production).
     STORAGE_PROVIDER: z.enum(["local", "database", "r2"]).optional(),
     STORAGE_DIR: z.string().min(1).default("./.private-storage"),
+    // Preserve pre-cutover database-backed uploads until explicitly verified and migrated.
+    R2_LEGACY_DATABASE_READS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     R2_ACCOUNT_ID: optionalText,
     R2_BUCKET: optionalText,
     R2_ACCESS_KEY_ID: optionalText,
@@ -85,6 +87,8 @@ const schema = z
       for (const key of ["R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] as const) {
         if (!env[key]) issue(key, "required when STORAGE_PROVIDER=r2");
       }
+      if (env.R2_ACCOUNT_ID && !/^[0-9a-f]{32}$/i.test(env.R2_ACCOUNT_ID)) issue("R2_ACCOUNT_ID", "must be a 32-character hexadecimal account ID");
+      if (env.R2_BUCKET && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET)) issue("R2_BUCKET", "invalid bucket name");
     }
     if (env.STORAGE_PROVIDER === "local" && env.NODE_ENV === "production" && !path.isAbsolute(env.STORAGE_DIR)) {
       issue("STORAGE_DIR", "STORAGE_DIR must be an absolute path on a persistent volume in production");

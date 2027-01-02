@@ -25,7 +25,7 @@ export default async function CheckoutPage() {
   const customer = session?.user.role === "CUSTOMER" ? session.user : null;
   const [rows, zones, points] = customer ? await Promise.all([listMyAddresses(customer), listOpenZones(), loadPoints(customer.id)]) : [[], [], null];
   const feeByZone = new Map(zones.map((z) => [z.id, z.feeCents]));
-  // feeCents is what the server would charge per shop for this address today; null = the zone is closed right now.
+  // feeCents is what the server would charge for the first shop for this address today; null = the zone is closed right now.
   const addresses = rows.map((a) => ({ id: a.id, label: a.label ?? "عنوان", line: a.line, hasLocation: a.lat != null && a.lng != null, zoneName: a.zone?.name, feeCents: a.zoneId ? (feeByZone.get(a.zoneId) ?? null) : null }));
   return (
     <SiteShell>

@@ -123,8 +123,8 @@ describe("placeOrder", () => {
     expect(r.suborderIds.length).toBe(2);
     const parent = await db.parentOrder.findUniqueOrThrow({ where: { id: r.parentOrderId }, include: { suborders: { include: { items: true } } } });
     expect(parent.subtotalCents).toBe(13000);
-    expect(parent.deliveryFeeCents).toBe(4000);
-    expect(parent.totalCents).toBe(17000);
+    expect(parent.deliveryFeeCents).toBe(2200);
+    expect(parent.totalCents).toBe(15200);
     expect(parent.suborders.reduce((s, o) => s + o.totalCents, 0)).toBe(parent.totalCents);
     const subA = parent.suborders.find((o) => o.merchantId === w.a.merchant.id)!;
     expect(subA.commissionCents).toBe(800); // 8% of 10000 (this test world still has the old rates; production is 0%)
@@ -420,7 +420,7 @@ describe("customer points", () => {
     if (!r.ok) throw new Error(`setup ${r.error}`);
     const parent = await db.parentOrder.findUniqueOrThrow({ where: { id: r.parentOrderId }, include: { suborders: true } });
     expect(parent.discountCents).toBe(2500);
-    expect(parent.totalCents).toBe(17000 - 2500);
+    expect(parent.totalCents).toBe(15200 - 2500);
     expect(parent.suborders.reduce((s, o) => s + o.totalCents, 0)).toBe(parent.totalCents);
     const subA = parent.suborders.find((o) => o.merchantId === w.a.merchant.id)!;
     expect(subA).toMatchObject({ discountCents: 2500, totalCents: 9500, rewardKind: "DISCOUNT", rewardPoints: 100 });

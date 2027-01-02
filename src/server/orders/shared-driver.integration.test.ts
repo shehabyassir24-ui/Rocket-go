@@ -92,7 +92,7 @@ describe("one driver for a multi-shop order", () => {
     const board = await listBoard(driver);
     expect(board).toHaveLength(1);
     expect(board[0]!.stops.map((s) => s.shop).sort()).toEqual(["صيدلية ب", "مطعم أ"]);
-    expect(board[0]!.feeCents).toBe(4000); // each shop's delivery fee, as charged at checkout
+    expect(board[0]!.feeCents).toBe(2200); // zone once plus one extra shop
     expect((await claimOrder(driver, board[0]!.orderId)).ok).toBe(true);
     expect(await holder(a)).toBe(driver.id);
     expect(await holder(b)).toBe(driver.id);

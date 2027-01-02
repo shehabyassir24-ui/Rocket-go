@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const { createHmac, createHash } = require("node:crypto");
 const { PrismaClient } = require("@prisma/client");
 const sharp = require("sharp");
@@ -120,7 +121,7 @@ async function main() {
     product=await until("created product",()=>db.product.findFirst({where:{merchantId:data.shopId,nameAr:"منتج اختبار صورة"}}));
     await m.waitForURL(u=>u.pathname===`/merchant/products/${product.id}`,{timeout:20000});
     await m.waitForLoadState("networkidle",{timeout:4500}).catch(()=>{});
-    await m.locator('input[type="file"]').setInputFiles({name:"large-test.png",mimeType:"image/png",buffer:image});
+    await m.locator('input[type="file"][accept^="image/"]').setInputFiles({name:"large-test.png",mimeType:"image/png",buffer:image});
     await button(m,"اعتماد وحفظ").waitFor({timeout:20000});
     await screenshot(m,"product-photo-preview");
     await click(m,"اعتماد وحفظ");
@@ -132,6 +133,62 @@ async function main() {
     const stranger=await o.request.get(origin+`/api/v1/merchant/products/${product.id}/image`); assert.ok([403,404].includes(stranger.status()));
     // AI remains a graceful optional feature without a configured real provider.
     const unconfigured=await m.request.post(origin+"/api/v1/merchant/catalog/photo",{headers:{Origin:origin},data:{kind:"product",productId:product.id,consent:true}}); assert.equal(unconfigured.status(),503);
+  },m);
+  await scenario("video-local-compression-owner-public-ranges-and-removal",async()=>{
+    assert.ok(product,"product fixture missing");
+    // High-motion, synthetic original at a higher resolution and bitrate than permitted by the server.
+    const ownerUrl=origin+`/api/v1/merchant/products/${product.id}/video`;
+    const publicUrl=origin+`/api/v1/products/${product.id}/video`;
+    await open(m,`/merchant/products/${product.id}`);
+    // File output to a seekable container has duration metadata; pipe-mode WebM might not.
+    const sourcePath=path.join(output,"synthetic-video.webm");
+    execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=720x480:rate=24","-t","2","-an","-c:v","libvpx","-b:v","2M","-y",sourcePath]);
+    const raw=fs.readFileSync(sourcePath);
+    assert.ok(raw.length>0);
+    await m.getByLabel("اختيار فيديو للمنتج",{exact:true}).setInputFiles({name:"synthetic.webm",mimeType:"video/webm",buffer:raw});
+    await button(m,"اعتماد وحفظ الفيديو").waitFor({timeout:40000});
+    assert.equal((await db.product.findUniqueOrThrow({where:{id:product.id}})).videoKey,null);
+    await screenshot(m,"product-video-compressed-preview");
+    await click(m,"اعتماد وحفظ الفيديو");
+    const saved=await until("compressed video saved",async()=>{const row=await db.product.findUniqueOrThrow({where:{id:product.id}});return row.videoKey?row:null});
+    const stored=await db.storedFile.findUniqueOrThrow({where:{key:saved.videoKey}});
+    assert.ok(saved.videoBytes>0&&saved.videoBytes<=2*1024*1024&&saved.videoDurationMs<=15000);
+    assert.equal(stored.bytes.length,saved.videoBytes);
+    assert.ok(stored.bytes.length<raw.length,"high bitrate original must actually shrink");
+    assert.equal((await m.request.get(ownerUrl)).status(),200);
+    assert.equal((await o.request.get(ownerUrl)).status(),404);
+    assert.equal((await g.request.get(ownerUrl)).status(),403);
+    assert.equal((await m.request.post(ownerUrl,{headers:{Origin:origin},data:raw})).status(),415);
+    assert.equal((await m.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.alloc(2*1024*1024+1)})).status(),413);
+    assert.equal((await o.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.from(stored.bytes)})).status(),404);
+    assert.equal((await m.request.post(ownerUrl,{headers:{Origin:"https://example.invalid"},data:Buffer.from(stored.bytes)})).status(),403);
+    const part=await g.request.get(publicUrl,{headers:{Range:"bytes=0-63"}});
+    assert.equal(part.status(),206); assert.equal((await part.body()).length,64);
+    assert.equal(part.headers()["content-range"],`bytes 0-63/${saved.videoBytes}`);
+    assert.equal((await g.request.get(publicUrl,{headers:{"If-None-Match":part.headers().etag}})).status(),304);
+    assert.equal((await g.request.get(publicUrl,{headers:{Range:"bytes=999999999-"}})).status(),416);
+    // Both no prefetch and actual browser decoding/playback, not just a 200 response.
+    await open(g,`/shops/${data.shopId}/products/${product.id}`);
+    assert.equal(await g.locator("main video").count(),0);
+    await button(g,/مشاهدة فيديو المنتج/).click();
+    const player=g.locator("main video"); await player.waitFor();
+    await player.evaluate(v=>v.play());
+    await until("decoded video playing",()=>player.evaluate(v=>v.readyState>=2 && v.videoWidth>0&&v.videoWidth<=480&&v.currentTime>0));
+    await player.evaluate(v=>v.pause());
+    await screenshot(g,"product-video-playback");
+    report.videoDelivery={originalBytes:raw.length,compressedBytes:saved.videoBytes,durationMs:saved.videoDurationMs};
+    console.log("VIDEO DELIVERY",JSON.stringify(report.videoDelivery));
+    await click(g,"إغلاق الفيديو"); await until("player unmounted",async()=> (await g.locator("main video").count())===0);
+    // Saturate only the synthetic daily delivery allowance; no R2 calls or real customer data.
+    const trafficKey="product:video:global:read";
+    await db.rateLimitHit.createMany({data:Array.from({length:500},()=>({key:trafficKey}))});
+    assert.equal((await g.request.get(publicUrl)).status(),429);
+    await db.rateLimitHit.deleteMany({where:{key:trafficKey}});
+
+    await open(m,`/merchant/products/${product.id}`);
+    await click(m,"إزالة الفيديو");
+    await until("video detached",async()=>(await db.product.findUniqueOrThrow({where:{id:product.id}})).videoKey===null);
+    assert.equal((await g.request.get(publicUrl)).status(),404);
   },m);
   await scenario("responsive-webp-cache-dimensions-and-lazy-dialog",async()=>{
     assert.ok(product,"product image fixture is missing");

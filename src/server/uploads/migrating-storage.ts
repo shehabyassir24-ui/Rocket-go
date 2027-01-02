@@ -14,6 +14,7 @@ export class MigratingStorage implements PrivateStorage {
   }
 
   async get(key: string): Promise<Uint8Array | null> {
-    return (await this.primary.get(key)) ?? this.legacy.get(key);
+    const bytes = await this.primary.get(key);
+    return bytes ?? (key.startsWith("product-videos/") ? null : this.legacy.get(key));
   }
 }

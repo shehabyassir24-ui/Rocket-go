@@ -7,6 +7,7 @@ import { catalogPicture } from "@/lib/images/catalog";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Badge } from "@/components/ui/badge";
 import { loadShopPage } from "@/features/public/data";
+import { ProductVideo } from "@/features/public/product-video";
 import { AddToCart } from "@/features/public/add-to-cart";
 import { formatEgp } from "@/lib/money";
 
@@ -38,6 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <p className="num text-3xl font-bold">{formatEgp(product.priceCents)}</p>
             {product.description ? <p className="leading-8 text-ink-muted">{product.description}</p> : null}
             <p className="text-sm text-ink-muted">من <Link href={`/shops/${shop.id}`} className="font-semibold text-brand hover:underline">{shop.name}</Link>. رسوم التوصيل تُحسب منفصلة عند تأكيد الطلب.</p>
+            {product.hasVideo && <ProductVideo productId={product.id} revision={product.videoRevision} name={product.nameAr} />}
             <AddToCart
               productId={product.id}
               merchantId={shop.id}

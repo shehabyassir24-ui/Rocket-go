@@ -41,6 +41,8 @@ export interface MenuProduct {
   priceCents: number;
   isAvailable: boolean;
   categoryId: string;
+  hasVideo?: boolean;
+  videoRevision?: string | null;
   hasImage: boolean;
   imageRevision?: string | null;
 }

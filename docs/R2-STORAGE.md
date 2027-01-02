@@ -10,7 +10,7 @@
 
 ## Private preflight and migration
 
-**Cost protection:** the app and migration CLI share an atomic PostgreSQL reservation ledger for the entire R2 account. Dedicated, initially empty account and Standard private bucket only. Limits are 8 GB lifetime reserved uploads (including failed/uncertain writes and no automatic recovery of deleted bytes), 800,000 Class A and 8 million Class B attempts per UTC month. This intentionally leaves headroom below the stated free allowance. When any relevant cap is reached or the database ledger cannot be reached, the operation is refused before contacting R2. The dashboard may still charge external operations or other services; this is not a provider billing cap. Keep all R2 traffic through this guarded code and use separate accounts for other R2 workloads.
+**Cost protection:** the app and migration CLI share an atomic PostgreSQL reservation ledger for the entire R2 account. Dedicated, initially empty account and Standard private bucket only. Limits are 8 GB lifetime reserved uploads (including failed/uncertain writes and no automatic recovery of deleted bytes), 800,000 Class A and 8 million Class B attempts in any rolling 35 UTC dates (covers account-specific monthly billing periods, not just calendar months). This intentionally leaves headroom below the stated free allowance. When any relevant cap is reached or the database ledger cannot be reached, the operation is refused before contacting R2. The dashboard may still charge external operations or other services; this is not a provider billing cap. Keep all R2 traffic through this guarded code and use separate accounts for other R2 workloads.
 
 From a trusted private operator workstation, check out this release and install dependencies. Use a mode-0600, untracked local `.env` containing the four R2 settings and the correct database connection (direct TLS connection for operational scripts). Confirm the database and bucket identities. Do not paste secrets into a shell command or public logs. Do not commit the file.
 
@@ -26,12 +26,16 @@ npm run storage:migrate -- verify
 ```
 
 - `report` reports database/StoredFile disk usage, row count and total file payload bytes (not total R2 usage).
-- `budget-init` must only be called after checking zero account R2 usage in Cloudflare. It creates the ledger once and never resets an existing row. `budget-report` reads reserved bytes and monthly operations. All R2 calls require a valid ledger in the same production database.
+- `budget-init` must only be called after checking zero account R2 usage in Cloudflare. It creates the ledger once and never resets an existing row. `budget-report` reads reserved bytes and rolling-window operations. All R2 calls require a valid ledger in the same production database.
 - `probe` creates, reads and deletes a unique small non-user test object using the actual R2 API and the same shared budget.
 - `copy` scans immutable legacy records in bounded batches, writes only missing objects, compares the full SHA-256 and length after readback, never deletes database rows, and halts on conflicts or provider errors. Safe to restart. Existing keys and original evidence bytes are preserved.
 - `verify` checks all remaining DB objects against R2 without writing or deleting. A zero-row result alone does not prove old links resolve.
 
 Ensure a private encrypted database backup and independently recoverable R2 backup are available; rehearse restore and check application media. Backups of PostgreSQL alone cease to cover future R2 uploads. Do not store production data in a public repository/workflow artifact.
+
+## Optional Vercel preflight (no private DB export required)
+
+When the actual production storage provider is confirmed to be `database`, stage the four server-only R2 credentials, keep `STORAGE_PROVIDER=database`, and set production-only `R2_CUTOVER_PREPARE=true`. For an independently verified, initially empty dedicated R2 account only, also set `R2_BOOTSTRAP_EMPTY_ACCOUNT=true`. The existing production deploy script applies schema migrations, initializes the ledger once if explicitly requested, runs the private probe and copies/verifies legacy rows. Any failed step aborts the new build. It never prunes the source DB. Review the deployment logs for successful counts and provider usage before enabling R2. If the inventory is too large for a build, remove the flags and use the private operator procedure. Remove both flags after preparation; regular R2 production builds require a valid ledger, but do not repeat the migration. Never set these on preview. This is not a substitute for private independent backups and restore verification.
 
 ## Cutover
 

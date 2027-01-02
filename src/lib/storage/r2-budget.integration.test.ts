@@ -6,8 +6,9 @@ const limits = { bytes: 100n, classA: 4, classB: 5 };
 const budget = new PostgresR2Budget(db, account, limits);
 
 describe("R2 safety budget with real PostgreSQL", () => {
-  beforeEach(async () => { await db.r2BudgetLedger.deleteMany({ where: { accountId: account } }); });
-  afterEach(async () => { await db.r2BudgetLedger.deleteMany({ where: { accountId: account } }); });
+  const cleanup = async () => { await db.r2BudgetDay.deleteMany({where:{accountId:account}}); await db.r2BudgetLedger.deleteMany({where:{accountId:account}}); };
+  beforeEach(cleanup);
+  afterEach(cleanup);
 
   it("fails closed without explicit initialization and never resets on repeat", async () => {
     await expect(budget.reserve("GET", 0)).rejects.toBeInstanceOf(R2BudgetError);
@@ -40,16 +41,19 @@ describe("R2 safety budget with real PostgreSQL", () => {
     expect(await readR2Budget(db, account)).toMatchObject({ reservedBytes: 90n, classA: 3 });
   });
 
-  it("rolls operation counters over by database UTC month but retains lifetime bytes", async () => {
+  it("expires only attempts older than 35 UTC days and retains lifetime bytes", async () => {
     await initializeR2Budget(db, account);
-    await db.r2BudgetLedger.update({where: {accountId: account}, data: {month:"2000-01", reservedBytes:50n, classA:4, classB:5}});
+    const [dates] = await db.$queryRaw<{recent: string; old:string}[]>`SELECT to_char(timezone('UTC',now())::date - 31,'YYYY-MM-DD') AS recent, to_char(timezone('UTC',now())::date - 35,'YYYY-MM-DD') AS old`;
+    await db.r2BudgetLedger.update({where:{accountId:account},data:{reservedBytes:50n}});
+    await db.r2BudgetDay.createMany({data:[{accountId:account,day:dates!.recent,classA:3,classB:4},{accountId:account,day:dates!.old,classA:4,classB:5}]});
     await budget.reserve("GET", 0);
-    expect(await readR2Budget(db, account)).toMatchObject({ reservedBytes: 50n, classA: 0, classB: 1 });
+    await expect(budget.reserve("GET",0)).rejects.toBeInstanceOf(R2BudgetError);
+    expect(await readR2Budget(db, account)).toMatchObject({ reservedBytes: 50n, classA: 3, classB: 5 });
   });
 
   it("fails closed on backwards clocks and refuses limits outside the safety envelope", async () => {
     await initializeR2Budget(db, account);
-    await db.r2BudgetLedger.update({where: {accountId: account}, data: {month:"9999-12"}});
+    await db.r2BudgetLedger.update({where: {accountId: account}, data: {lastDay:"9999-12-31"}});
     await expect(budget.reserve("GET",0)).rejects.toBeInstanceOf(R2BudgetError);
     expect(() => new PostgresR2Budget(db, account, {...R2_FREE_BUDGET, bytes: R2_FREE_BUDGET.bytes+1n})).toThrow("Invalid R2 safety limits");
   });

@@ -1,6 +1,6 @@
 /**
  * Operator-only database -> R2 migration. Run locally with a protected .env.
- * Never run automatically on deploy/cron or log credentials/individual file keys.
+ * Only an explicit copy-only production preflight may run these non-destructive steps at deploy. Never schedule pruning or log credentials/individual file keys.
  */
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
@@ -32,7 +32,7 @@ async function main() {
     }
     if (mode === "budget-report") {
       const usage = await readR2Budget(db, process.env.R2_ACCOUNT_ID!);
-      if (!usage) throw new Error("R2 safety budget not initialized");
+      if (!usage || !usage.clockValid) throw new Error("R2 safety budget not initialized or clock invalid");
       console.log(json(usage));
       return;
     }

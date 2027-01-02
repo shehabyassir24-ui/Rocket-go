@@ -33,6 +33,12 @@ describe("R2 transition", () => {
     expect(legacy.get).not.toHaveBeenCalled();
     expect(legacy.put).not.toHaveBeenCalled();
   });
+  it("never falls back to the database for videos", async () => {
+    const primary = backend(null), legacy = backend(bytes);
+    const video = "product-videos/abcdefgh12/123e4567-e89b-12d3-a456-426614174000.webm";
+    expect(await new MigratingStorage(primary, legacy).get(video)).toBeNull();
+    expect(legacy.get).not.toHaveBeenCalled();
+  });
   it("reports a truly missing object", async () => {
     expect(await new MigratingStorage(backend(null), backend(null)).get(key)).toBeNull();
   });

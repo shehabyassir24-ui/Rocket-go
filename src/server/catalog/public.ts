@@ -1,5 +1,6 @@
 import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
+import { videoRevision } from "@/server/catalog/product-videos";
 import { publicImageRevision } from "@/server/uploads/public-image";
 import { db } from "@/lib/db";
 import { isOpenAt, validateOpeningHours } from "@/lib/catalog/opening-hours";
@@ -52,12 +53,12 @@ export async function getPublicMenu(merchantId: string, filter: { q?: string; ca
     orderBy: [{ category: { sortOrder: "asc" } }, { nameAr: "asc" }, { id: "asc" }],
     skip: filter.page ? (Math.max(1, Math.min(10000, filter.page)) - 1) * 60 : 0,
     take: filter.page ? 61 : filter.productId ? 1 : 300,
-    select: { id: true, nameAr: true, description: true, priceCents: true, isAvailable: true, stockQuantity: true, categoryId: true, imageKey: true },
+    select: { id: true, nameAr: true, description: true, priceCents: true, isAvailable: true, stockQuantity: true, categoryId: true, imageKey: true, videoKey: true },
   });
   return {
     merchant: shop,
     hasMore: filter.page ? products.length > 60 : false,
-    products: (filter.page ? products.slice(0, 60) : products).map(({ imageKey, stockQuantity, ...p }) => ({ ...p, isAvailable: p.isAvailable && stockQuantity !== 0, hasImage: imageKey !== null, imageRevision: publicImageRevision(imageKey) })),
+    products: (filter.page ? products.slice(0, 60) : products).map(({ imageKey, videoKey, stockQuantity, ...p }) => ({ ...p, isAvailable: p.isAvailable && stockQuantity !== 0, hasImage: imageKey !== null, imageRevision: publicImageRevision(imageKey), hasVideo: !!videoKey && p.isAvailable && stockQuantity !== 0, videoRevision: videoRevision(videoKey) })),
   };
 }
 

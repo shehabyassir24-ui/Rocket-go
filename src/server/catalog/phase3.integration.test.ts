@@ -16,6 +16,9 @@ import { saveCatalogBatch, lookupCatalogBarcode } from "@/server/catalog/bulk";
 import { blankRow } from "@/lib/catalog/bulk";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { createShopByAdmin, listOwnerCandidates, readShopImage, updateShopByAdmin, uploadShopImage } from "@/server/merchants/admin-shops";
+import { clip } from "@/lib/uploads/video-fixtures.test-util";
+import { uploadProductVideo, removeProductVideo, productVideoMetadata, productVideoBytes } from "@/server/catalog/product-videos";
+import { R2BudgetError } from "@/lib/storage/r2-budget";
 import { setStorageForTests } from "@/server/uploads/storage";
 import { listMerchantsForAdmin, resubmitOwnMerchant, reviewMerchant, saveOwnMerchant, setMerchantTier } from "@/server/merchants/service";
 
@@ -468,5 +471,50 @@ describe("bulk inventory", () => {
     expect(await db.product.count()).toBe(1);
     expect((await db.product.findUniqueOrThrow({where:{id:p.id}})).priceCents).toBe(1500);
     await expect(saveCatalogBatch({...a,role:"CUSTOMER"},{rows:[row]})).rejects.toBeInstanceOf(AuthorizationError);
+  });
+});
+
+
+describe("product video ownership and storage budget", () => {
+  it("validates, writes once, refuses exhausted budgets, protects reads and detaches metadata", async () => {
+    const owner = await approvedMerchant("Video owner");
+    const stranger = await approvedMerchant("Video stranger");
+    const category = await usableCategory();
+    expect((await createProduct(owner, product(category.id))).ok).toBe(true);
+    const row = await db.product.findFirstOrThrow();
+    const objects = new Map<string, Uint8Array>();
+    let exhausted = false;
+    setStorageForTests({ put: async (key, bytes) => {
+      if (exhausted) throw new R2BudgetError();
+      objects.set(key, bytes);
+    }, get: async key => objects.get(key) ?? null });
+    try {
+      const bytes = clip("validWebm");
+      await expect(uploadProductVideo(stranger, row.id, bytes)).rejects.toBeInstanceOf(NotFoundError);
+      expect(await uploadProductVideo(owner, row.id, clip("largeWebm"))).toEqual({ok:false,error:"INVALID_FILE"});
+      expect(objects.size).toBe(0);
+      exhausted = true;
+      await expect(uploadProductVideo(owner, row.id, bytes)).rejects.toBeInstanceOf(R2BudgetError);
+      expect((await db.product.findUniqueOrThrow({where:{id:row.id}})).videoKey).toBeNull();
+      exhausted = false;
+      expect(await uploadProductVideo(owner, row.id, bytes)).toMatchObject({ok:true,size:bytes.length});
+      const meta = await productVideoMetadata(row.id, owner);
+      expect(meta?.size).toBe(bytes.length);
+      expect(await productVideoBytes(meta!.key, meta!.size)).toEqual(bytes);
+      expect(await productVideoMetadata(row.id)).toEqual(meta);
+      await expect(productVideoMetadata(row.id, stranger)).rejects.toBeInstanceOf(NotFoundError);
+      exhausted = true;
+      await expect(uploadProductVideo(owner, row.id, bytes)).rejects.toBeInstanceOf(R2BudgetError);
+      expect(await productVideoMetadata(row.id)).toEqual(meta);
+      await db.product.update({where:{id:row.id},data:{isAvailable:false}});
+      expect(await productVideoMetadata(row.id)).toBeNull();
+      expect(await productVideoMetadata(row.id, owner)).toEqual(meta);
+      await db.product.update({where:{id:row.id},data:{isAvailable:true}});
+      expect(await removeProductVideo(owner,row.id)).toBe(true);
+      expect(await productVideoMetadata(row.id)).toBeNull();
+      expect(objects.size).toBe(1); // no unsafe refund or deletion
+      expect((await auditFor("PRODUCT_VIDEO_SET")).length).toBe(1);
+      expect((await auditFor("PRODUCT_VIDEO_REMOVED")).length).toBe(1);
+    } finally { setStorageForTests(undefined); }
   });
 });

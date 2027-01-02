@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { SafeImage } from "@/components/ui/safe-image";
 import { formatEgp } from "@/lib/money";
+import { ProductVideo } from "./product-video";
 import { AddToCart } from "./add-to-cart";
 import type { MenuProduct } from "./types";
 
@@ -43,6 +44,7 @@ export function ProductRow({ product, merchantId, merchantName }: { product: Men
         <button type="button" onClick={open} aria-haspopup="dialog" className="text-start font-bold text-ink hover:text-brand">
           {product.nameAr}
         </button>
+        {product.hasVideo && <span className="text-xs font-semibold text-brand">فيديو متاح</span>}
         {product.description ? <p className="line-clamp-2 text-sm text-ink-muted">{product.description}</p> : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <span className="num font-bold text-ink">{formatEgp(product.priceCents)}</span>
@@ -70,6 +72,7 @@ export function ProductRow({ product, merchantId, merchantName }: { product: Men
           <p className="text-sm text-ink-muted">من {merchantName}</p>
           {product.description ? <p className="leading-7 text-ink-muted">{product.description}</p> : <p className="text-sm text-ink-faint">لا يوجد وصف لهذا المنتج.</p>}
           <p className="text-xs text-ink-faint">رسوم التوصيل تُحسب منفصلة عند تأكيد الطلب.</p>
+          {product.hasVideo && <ProductVideo productId={product.id} revision={product.videoRevision} name={product.nameAr} />}
           <AddToCart {...cart} withQuantity />
           <Link href={`/shops/${merchantId}/products/${product.id}`} className="text-sm font-semibold text-brand hover:underline">عرض صفحة المنتج</Link>
         </div>

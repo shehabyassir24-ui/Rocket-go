@@ -331,6 +331,9 @@ model Product {
   barcode     String?
   stockQuantity Int? // null = not tracked; available units, excluding reserved orders
   imageKey    String?
+  videoKey    String?
+  videoBytes  Int?
+  videoDurationMs Int?
   attributes  Json?
   archivedAt  DateTime? // archive, never hard-delete (history keeps snapshots)
   createdAt   DateTime  @default(now())

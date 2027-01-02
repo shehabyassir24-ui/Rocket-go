@@ -1487,3 +1487,13 @@ model RepairTicket {
   @@index([customerId, createdAt])
   @@index([merchantId, status, createdAt])
 }
+
+// Conservative, account-wide application reservations for the R2 free allowance.
+// A restored/stale ledger must be reconciled before allowing production R2 calls.
+model R2BudgetLedger {
+  accountId     String @id
+  month         String
+  reservedBytes BigInt @default(0)
+  classA        Int    @default(0)
+  classB        Int    @default(0)
+}

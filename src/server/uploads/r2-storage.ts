@@ -1,6 +1,7 @@
 import { amzDateFor, sha256Hex, signSigV4 } from "@/lib/storage/sigv4";
 import { STORAGE_KEY_PATTERN } from "@/lib/uploads/image-sniff";
 import type { PrivateStorage } from "./storage";
+import type { R2Budget } from "@/lib/storage/r2-budget";
 
 export interface R2Config {
   accountId: string;
@@ -18,12 +19,14 @@ type FetchFn = (url: string, init: { method: string; headers: Record<string, str
 export class R2Storage implements PrivateStorage {
   constructor(
     private readonly config: R2Config,
+    private readonly budget: R2Budget,
     private readonly fetchFn: FetchFn = (url, init) => fetch(url, { ...(init as RequestInit), redirect: "error" }),
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   private async call(method: "PUT" | "GET" | "DELETE", key: string, body?: Uint8Array) {
     if (!STORAGE_KEY_PATTERN.test(key)) throw new Error("Invalid storage key");
+    await this.budget.reserve(method, body?.length ?? 0);
     const host = `${this.config.accountId}.r2.cloudflarestorage.com`;
     const path = `/${this.config.bucket}/${key}`; // key characters are limited by STORAGE_KEY_PATTERN, so no encoding is needed
     const headers = signSigV4({

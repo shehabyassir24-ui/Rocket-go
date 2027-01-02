@@ -2,6 +2,7 @@ import { siteUrl } from "@/lib/site-url";
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodTypeAny, z } from "zod";
+import { R2BudgetError } from "@/lib/storage/r2-budget";
 import { getEnv } from "@/lib/env";
 import type { Actor } from "@/lib/auth/permissions";
 import { AuthorizationError, NotFoundError } from "@/server/errors";
@@ -60,6 +61,7 @@ export async function readJson<S extends ZodTypeAny>(request: NextRequest, schem
 
 /** Maps thrown service errors to responses without leaking internals. Unknown errors become a generic 500. */
 export function mapThrown(error: unknown): NextResponse {
+  if (error instanceof R2BudgetError) return apiError(503, "STORAGE_LIMIT_REACHED", "تم إيقاف التخزين مؤقتًا لحماية الحد المجاني. تواصل مع الدعم.");
   if (error instanceof NotFoundError) return apiError(404, "NOT_FOUND");
   if (error instanceof AuthorizationError) return apiError(403, "FORBIDDEN");
   console.error("api error", error instanceof Error ? error.name : "unknown");

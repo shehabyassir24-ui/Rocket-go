@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { R2Storage } from "./r2-storage";
 
 const KEY = "receipts/abcdefgh12/123e4567-e89b-12d3-a456-426614174000.jpg";
+const budget = { reserve: async () => {} };
 const config = { accountId: "acc123", bucket: "rocket-private", accessKeyId: "AKID", secretAccessKey: "SECRET" };
 
 describe("R2Storage", () => {
@@ -9,6 +10,7 @@ describe("R2Storage", () => {
     const calls: { url: string; method: string; headers: Record<string, string>; body?: Uint8Array }[] = [];
     const store = new R2Storage(
       config,
+      budget,
       async (url, init) => {
         calls.push({ url, method: init.method, headers: init.headers, body: init.body });
         return init.method === "GET" ? { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) } : { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) };
@@ -26,7 +28,7 @@ describe("R2Storage", () => {
   });
 
   it("rejects keys outside the allowed pattern and surfaces server errors", async () => {
-    const store = new R2Storage(config, async () => ({ ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const store = new R2Storage(config, budget, async () => ({ ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) }));
     await expect(store.put("../etc/passwd", new Uint8Array(1))).rejects.toThrow("Invalid storage key");
     await expect(store.put(KEY, new Uint8Array(1))).rejects.toThrow("R2 put failed (500)");
     await expect(store.get(KEY)).rejects.toThrow("R2 get failed (500)");
@@ -36,7 +38,7 @@ describe("R2Storage", () => {
       expect(init.headers["if-none-match"]).toBe("*");
       return { ok: false, status: 412, arrayBuffer: async () => new ArrayBuffer(0) };
     });
-    const store = new R2Storage(config, fetcher);
+    const store = new R2Storage(config, budget, fetcher);
     await expect(store.put(KEY, new Uint8Array([1]))).rejects.toThrow("R2 put failed (412)");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -46,10 +48,20 @@ describe("R2Storage", () => {
     const fetcher = vi.fn(async (_url: string, init: { method: string }) => ({
       ok: true, status: init.method === "DELETE" ? 204 : 200, arrayBuffer: async () => payload.buffer,
     }));
-    const store = new R2Storage(config, fetcher);
+    const store = new R2Storage(config, budget, fetcher);
     expect(await store.get(KEY)).toEqual(payload);
     await store.delete(KEY);
     expect(fetcher.mock.calls.map(c => c[1].method)).toEqual(["GET", "DELETE"]);
   });
 
+  it("never calls R2 when the budget reservation fails", async () => {
+    const reserve = vi.fn(async () => { throw new Error("budget exhausted"); });
+    const fetcher = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const store = new R2Storage(config, { reserve }, fetcher);
+    await expect(store.put(KEY, new Uint8Array([1,2,3]))).rejects.toThrow("budget exhausted");
+    await expect(store.get(KEY)).rejects.toThrow("budget exhausted");
+    await expect(store.delete(KEY)).rejects.toThrow("budget exhausted");
+    expect(reserve.mock.calls).toEqual([["PUT",3],["GET",0],["DELETE",0]]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

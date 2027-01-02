@@ -10,19 +10,24 @@
 
 ## Private preflight and migration
 
+**Cost protection:** the app and migration CLI share an atomic PostgreSQL reservation ledger for the entire R2 account. Dedicated, initially empty account and Standard private bucket only. Limits are 8 GB lifetime reserved uploads (including failed/uncertain writes and no automatic recovery of deleted bytes), 800,000 Class A and 8 million Class B attempts per UTC month. This intentionally leaves headroom below the stated free allowance. When any relevant cap is reached or the database ledger cannot be reached, the operation is refused before contacting R2. The dashboard may still charge external operations or other services; this is not a provider billing cap. Keep all R2 traffic through this guarded code and use separate accounts for other R2 workloads.
+
 From a trusted private operator workstation, check out this release and install dependencies. Use a mode-0600, untracked local `.env` containing the four R2 settings and the correct database connection (direct TLS connection for operational scripts). Confirm the database and bucket identities. Do not paste secrets into a shell command or public logs. Do not commit the file.
 
 Commands (the default command is read-only):
 
 ```sh
 npm run storage:migrate -- report
+npm run storage:migrate -- budget-init --confirmed-empty-dedicated-account
+npm run storage:migrate -- budget-report
 npm run storage:migrate -- probe
 npm run storage:migrate -- copy
 npm run storage:migrate -- verify
 ```
 
 - `report` reports database/StoredFile disk usage, row count and total file payload bytes (not total R2 usage).
-- `probe` creates, reads and deletes a unique small non-user test object using the actual R2 API; no database access.
+- `budget-init` must only be called after checking zero account R2 usage in Cloudflare. It creates the ledger once and never resets an existing row. `budget-report` reads reserved bytes and monthly operations. All R2 calls require a valid ledger in the same production database.
+- `probe` creates, reads and deletes a unique small non-user test object using the actual R2 API and the same shared budget.
 - `copy` scans immutable legacy records in bounded batches, writes only missing objects, compares the full SHA-256 and length after readback, never deletes database rows, and halts on conflicts or provider errors. Safe to restart. Existing keys and original evidence bytes are preserved.
 - `verify` checks all remaining DB objects against R2 without writing or deleting. A zero-row result alone does not prove old links resolve.
 
@@ -50,7 +55,7 @@ After confirming remaining database rows are zero and all media works, set `R2_L
 
 ## Ongoing operation
 
-- Track actual R2 bytes, Class A/B operations and database utilization in provider dashboards; set billing notifications where available and review at 70%, 85%, 95% of the chosen budget. Free allowance is not a guaranteed hard spend limit.
+- Track actual R2 bytes, Class A/B operations and database utilization in provider dashboards; run the budget report; review at 70%, 85%, 95% of the chosen budget. Free allowance is not a guaranteed provider-side hard spend limit. Do not use other R2 applications, secondary independent databases, public buckets, direct unmetered credentials, or previews against the production account. A restored database snapshot can roll counters back: suspend R2 access immediately during restoration and reconcile the ledger against actual storage and billing metrics before reconnecting. Never reset lifetime reservations without a professionally verified inventory/reconciliation; full quotas can stop media writes/reads until reviewed. Set provider notifications if available.
 - Existing catalog server limits and WebP compression remain enforced. Images are delivered through existing authorization and cache controls. Bulk spreadsheet/PDF extraction does not persist the source document.
 - Video upload, merchant-specific total-byte quotas, a persistent usage dashboard and reference-aware orphan collection are separate features. Do not add general video uploads until bounded direct uploads, content validation and quotas are in place. Do not delete old immutable images or financial receipts on age alone.
 - Revoke/rotate credentials via the provider with a controlled redeploy, never publish the bucket, and independently back up and test restore of object storage.

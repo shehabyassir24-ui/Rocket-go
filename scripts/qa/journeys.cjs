@@ -156,11 +156,13 @@ async function main() {
     assert.equal(stored.bytes.length,saved.videoBytes);
     assert.ok(stored.bytes.length<raw.length,"high bitrate original must actually shrink");
     assert.equal((await m.request.get(ownerUrl)).status(),200);
-    assert.equal((await o.request.get(ownerUrl)).status(),404);
+    assert.equal((await o.request.get(ownerUrl)).status(),403);
+    assert.equal((await r.request.get(ownerUrl)).status(),404);
     assert.equal((await g.request.get(ownerUrl)).status(),403);
     assert.equal((await m.request.post(ownerUrl,{headers:{Origin:origin},data:raw})).status(),415);
     assert.equal((await m.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.alloc(2*1024*1024+1)})).status(),413);
-    assert.equal((await o.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.from(stored.bytes)})).status(),404);
+    assert.equal((await o.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.from(stored.bytes)})).status(),403);
+    assert.equal((await r.request.post(ownerUrl,{headers:{Origin:origin},data:Buffer.from(stored.bytes)})).status(),404);
     assert.equal((await m.request.post(ownerUrl,{headers:{Origin:"https://example.invalid"},data:Buffer.from(stored.bytes)})).status(),403);
     const part=await g.request.get(publicUrl,{headers:{Range:"bytes=0-63"}});
     assert.equal(part.status(),206); assert.equal((await part.body()).length,64);

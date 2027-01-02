@@ -3,7 +3,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 const { createHmac, createHash } = require("node:crypto");
 const { PrismaClient } = require("@prisma/client");
 const sharp = require("sharp");
@@ -139,11 +138,9 @@ async function main() {
     // High-motion, synthetic original at a higher resolution and bitrate than permitted by the server.
     const ownerUrl=origin+`/api/v1/merchant/products/${product.id}/video`;
     const publicUrl=origin+`/api/v1/products/${product.id}/video`;
+    await m.bringToFront();
     await open(m,`/merchant/products/${product.id}`);
-    // File output to a seekable container has duration metadata; pipe-mode WebM might not.
-    const sourcePath=path.join(output,"synthetic-video.webm");
-    execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=720x480:rate=24","-t","2","-an","-c:v","libvpx","-b:v","2M","-y",sourcePath]);
-    const raw=fs.readFileSync(sourcePath);
+    const raw=fs.readFileSync(path.join(__dirname,"fixtures","product-video.webm"));
     assert.ok(raw.length>0);
     await m.getByLabel("اختيار فيديو للمنتج",{exact:true}).setInputFiles({name:"synthetic.webm",mimeType:"video/webm",buffer:raw});
     await button(m,"اعتماد وحفظ الفيديو").waitFor({timeout:40000});
@@ -170,6 +167,7 @@ async function main() {
     assert.equal((await g.request.get(publicUrl,{headers:{"If-None-Match":part.headers().etag}})).status(),304);
     assert.equal((await g.request.get(publicUrl,{headers:{Range:"bytes=999999999-"}})).status(),416);
     // Both no prefetch and actual browser decoding/playback, not just a 200 response.
+    await g.bringToFront();
     await open(g,`/shops/${data.shopId}/products/${product.id}`);
     assert.equal(await g.locator("main video").count(),0);
     await button(g,/مشاهدة فيديو المنتج/).click();

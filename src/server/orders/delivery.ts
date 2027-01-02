@@ -1,4 +1,6 @@
 import "server-only";
+import { hasDriverCapacity, lockTrip } from "./driver-capacity";
+import { siblingDriverId } from "./shared-driver";
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { compensateIfLate } from "@/server/orders/late-compensation";
@@ -30,6 +32,10 @@ export async function assignDriver(actor: Actor, orderId: string, driverId: stri
     if (!order || actor.role !== "MERCHANT" || order.merchant.ownerId !== actor.id) throw new NotFoundError();
     if (!(ASSIGNABLE_ORDER as readonly string[]).includes(order.orderStatus) || order.paymentStatus !== "CONFIRMED") fail("WRONG_STATE");
     if (!REASSIGNABLE.includes(order.deliveryStatus)) fail("WRONG_STATE");
+    await lockTrip(tx, order.parentOrderId);
+    const holder = await siblingDriverId(tx, order);
+    if (holder && holder !== driverId) fail("DRIVER_NOT_AVAILABLE");
+    if (!await hasDriverCapacity(tx, driverId, order.customerId)) fail("DRIVER_NOT_AVAILABLE");
     const driver = await tx.driver.findUnique({ where: { id: driverId }, include: { user: true } });
     if (!driver || driver.merchantId !== order.merchantId || !driver.isActive || driver.user.status !== "ACTIVE") fail("DRIVER_NOT_AVAILABLE");
     const now = new Date();

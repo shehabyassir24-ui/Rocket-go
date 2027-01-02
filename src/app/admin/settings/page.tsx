@@ -194,7 +194,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {/* ───────── Delivery ───────── */}
       <Card className="flex flex-col gap-4" id="delivery">
         <h2 className="text-lg font-bold">مناطق ورسوم التوصيل</h2>
-        <p className="text-sm text-ink-muted">يدفع العميل الرسوم نقداً للسائق. تُنسخ الرسوم داخل الطلب عند إنشائه فلا تتأثر به التعديلات اللاحقة.</p>
+        <p className="text-sm text-ink-muted">رسم المنطقة مرة واحدة لكل طلب، وكل محل إضافي بجنيهين بحد أقصى رسم المنطقة. يدفع العميل الرسوم نقداً للسائق. تُنسخ الرسوم داخل الطلب عند إنشائه فلا تتأثر به التعديلات اللاحقة.</p>
         <div className="flex flex-col gap-3">
           {zones.map((z) => (
             <div key={z.id} className="flex flex-col gap-3 rounded-control border border-line p-4">

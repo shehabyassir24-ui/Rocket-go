@@ -1,5 +1,6 @@
 "use client";
 
+import { tripFee } from "@/lib/orders/trip-fee";
 import { Icon } from "@/components/ui/icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,7 @@ export interface CheckoutAddress {
   line: string;
   zoneName?: string | undefined;
   hasLocation?: boolean;
-  /** Delivery fee per shop for this address today; null when the zone is closed. */
+  /** Base delivery fee for this address today; null when the zone is closed. */
   feeCents: number | null;
 }
 
@@ -68,7 +69,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
         addressId,
         lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, expectedUnitPriceCents: l.priceCents })),
         reward,
-        expectedTotalCents: fee !== null ? goodsCents + fee * groups.length - rewardCents : null,
+        expectedTotalCents: fee !== null ? goodsCents + pricing.total - rewardCents : null,
       });
       if (result.ok) {
         dispatch({ type: "clear" });
@@ -90,6 +91,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
   }
   const groups = groupByMerchant(lines);
   const fee = chosenAddress?.feeCents ?? null;
+  const pricing = tripFee(groups, fee ?? 0);
   const biggest = groups.reduce((m, g) => Math.max(m, g.subtotalCents), 0);
   // Mirrors the server (which decides): the reward goes on the shop with the biggest basket.
   const rewardCents = reward === "FREE_DELIVERY" ? (fee ?? 0) : reward === "DISCOUNT" && points ? Math.min(points.discountCents, biggest) : 0;
@@ -116,7 +118,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
                 <span>{chosenAddress.hasLocation ? "✓ موقع التسليم محفوظ" : "ضيف موقعك بالـ GPS لتسهيل وصول المندوب"}</span>
                 <Link className="font-semibold text-accent-deep underline" href="/account/addresses">إدارة العناوين</Link>
               </div>}
-              {chosenAddress && chosenAddress.feeCents === null ? <Notice tone="danger">منطقة هذا العنوان غير متاحة للتوصيل الآن. اختر عنواناً آخر.</Notice> : <p className="text-xs text-ink-muted">رسم التوصيل لكل نشاط حسب المنطقة.</p>}
+              {chosenAddress && chosenAddress.feeCents === null ? <Notice tone="danger">منطقة هذا العنوان غير متاحة للتوصيل الآن. اختر عنواناً آخر.</Notice> : <p className="text-xs text-ink-muted">{fee === null ? "اختر العنوان لمعرفة سعر التوصيل." : fee === 0 ? "التوصيل مجاني لهذه المنطقة." : <>رسم المنطقة {formatEgp(fee)} مرة واحدة، وكل محل إضافي في نفس الطلب {formatEgp(pricing.extra)}.</>}</p>}
             </>
           )}
         </Card>
@@ -139,6 +141,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
               <span className="text-ink-muted">منتجات هذا النشاط</span>
               <span className="num font-bold">{formatEgp(g.subtotalCents)}</span>
             </div>
+            {fee !== null && groups.length > 1 && <div className="flex justify-between text-sm"><span>{g.merchantId === pricing.primary ? "رسم المنطقة" : "محل إضافي"}</span><b>{formatEgp(pricing.forShop(g.merchantId))}</b></div>}
             <p className="text-xs text-ink-muted">يُدفع لهذا النشاط بتحويل مستقل، ويُرفع له إيصال خاص به.</p>
           </Card>
         ))}
@@ -153,7 +156,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
               <span className="num font-bold">{formatNumber(points.balance)} نقطة</span>
             </p>
             <RewardOption
-              label="توصيل مجاني"
+              label={groups.length > 1 ? "إعفاء من رسم المنطقة فقط" : "توصيل مجاني"}
               cost={points.freeDeliveryCost}
               balance={points.balance}
               checked={reward === "FREE_DELIVERY"}
@@ -181,7 +184,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
           ))}
           <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
             <dt className="text-ink-muted">رسوم التوصيل</dt>
-            <dd className="num font-semibold">{fee !== null ? formatEgp(fee * groups.length) : <span className="text-xs text-ink-muted">اختر عنواناً</span>}</dd>
+            <dd className="num font-semibold">{fee !== null ? formatEgp(pricing.total) : <span className="text-xs text-ink-muted">اختر عنواناً</span>}</dd>
           </div>
           {rewardCents > 0 ? (
             <div className="flex items-center justify-between gap-3 text-success">
@@ -192,7 +195,7 @@ export function CheckoutView({ signedIn, points, addresses = [] }: CheckoutViewP
           {fee !== null ? (
             <div className="flex items-center justify-between gap-3 text-base">
               <dt className="font-bold">الإجمالي</dt>
-              <dd className="num font-bold">{formatEgp(goodsCents + fee * groups.length - rewardCents)}</dd>
+              <dd className="num font-bold">{formatEgp(goodsCents + pricing.total - rewardCents)}</dd>
             </div>
           ) : null}
         </dl>

@@ -308,11 +308,11 @@ describe("open driver board", () => {
     expect(await db.notification.count({ where: { userId: w.customer.id, type: "DELIVERY_ASSIGNED" } })).toBe(1);
   });
 
-  it("a driver may hold any number of orders; a paused or unverified account cannot claim", async () => {
+  it("a driver may hold several orders for the same customer; a paused or unverified account cannot claim", async () => {
     const d = await user("DRIVER");
     const ids: string[] = [];
     for (let i = 0; i < 5; i += 1) ids.push(await approvedOrder());
-    for (const id of ids.slice(0, 4)) expect(await claimOrder(d, id)).toEqual({ ok: true }); // no fixed limit
+    for (const id of ids.slice(0, 4)) expect(await claimOrder(d, id)).toEqual({ ok: true }); // one customer
     const fifth = ids[4]!;
     expect(await claimOrder(d, fifth)).toEqual({ ok: true });
     const paused = await user("DRIVER");
@@ -527,5 +527,33 @@ describe("independent Rocket rider settlements", () => {
     const ownId = await approvedOrder();
     expect((await assignDriver(w.owner, ownId, shopDriverRow.id)).ok).toBe(true);
     expect((await db.deliveryRecord.findUniqueOrThrow({ where: { orderId: ownId } })).rocketShareCents).toBeNull();
+  });
+});
+
+describe("three distinct active delivery customers", () => {
+  it("serializes claims for the last slot and frees capacity after release", async () => {
+    const d = await user("DRIVER");
+    const zone = await db.deliveryZone.findFirstOrThrow();
+    const first = await approvedOrder();
+    const again = await approvedOrder();
+    const next = async () => {
+      const customer = await user("CUSTOMER");
+      await give(customer.id,20);
+      const address = await db.address.create({data:{userId:customer.id,zoneId:zone.id,line:"شارع ١٢"}});
+      w = {...w, customer, addressId:address.id};
+      return approvedOrder();
+    };
+    const second = await next(), third = await next(), fourth = await next();
+    expect(await claimOrder(d,first)).toEqual({ok:true});
+    expect(await claimOrder(d,second)).toEqual({ok:true});
+    const results = await Promise.all([claimOrder(d,third),claimOrder(d,fourth)]);
+    expect(results.filter(r=>r.ok)).toHaveLength(1);
+    expect(results).toContainEqual({ok:false,error:"CAPACITY"});
+    expect(await claimOrder(d,again)).toEqual({ok:true});
+    const pending = results[0]!.ok ? fourth : third;
+    expect(await releaseOrder(d,first)).toEqual({ok:true});
+    expect(await claimOrder(d,pending)).toEqual({ok:false,error:"CAPACITY"});
+    expect(await releaseOrder(d,second)).toEqual({ok:true});
+    expect(await claimOrder(d,pending)).toEqual({ok:true});
   });
 });

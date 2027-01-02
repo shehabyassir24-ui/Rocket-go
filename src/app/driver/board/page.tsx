@@ -12,7 +12,7 @@ export default async function DriverBoardPage() {
   const result = await loadBoard(user);
   return (
     <>
-      <PageHeader title="طلبات متاحة للتوصيل" description="أول سائق يقبل الطلب يحصل عليه، ويُبلَّغ النشاط والعميل باسمه." />
+      <PageHeader title="طلبات متاحة للتوصيل" description="تقدر توصل لـ٣ عملاء في نفس الوقت. محلات الطلب الواحد بتتحسب عميل واحد." />
       {result.status === "ready" ? <BoardList rows={result.data} /> : <ResultState result={result} />}
     </>
   );

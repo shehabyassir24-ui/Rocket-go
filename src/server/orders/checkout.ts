@@ -1,5 +1,6 @@
 import { isFreeTrialAt } from "@/lib/memberships/rules";
 import "server-only";
+import { tripFee } from "@/lib/orders/trip-fee";
 import { queueAlert } from "@/server/notifications/whatsapp";
 import { notifyInTx } from "@/server/notifications/service";
 import { Prisma } from "@prisma/client";
@@ -177,7 +178,16 @@ async function placeOrderOnce(actor: Actor, input: PlaceOrderInput): Promise<Pla
 
       const built = buildCheckoutQuote({ lines: input.lines, products, feeForMerchant: () => zone.feeCents });
       if (!built.ok) return fail(built.error, built.productId ? { productId: built.productId } : {});
-      const quote = built.quote;
+      const pricing = tripFee(built.quote.suborders, zone.feeCents);
+      const quote: CheckoutQuote = {
+        subtotalCents: built.quote.subtotalCents,
+        deliveryFeeCents: pricing.total,
+        totalCents: built.quote.subtotalCents + pricing.total,
+        suborders: built.quote.suborders.map(sub => {
+          const fee = pricing.forShop(sub.merchantId);
+          return { ...sub, deliveryFeeCents: fee, totalCents: sub.subtotalCents + fee };
+        }),
+      };
 
       // Points reward: one per checkout, on the shop with the biggest basket. Priced here from settings, never by the client.
       let rewardFor: { merchantId: string; kind: RewardKind; valueCents: number; cost: number } | null = null;
@@ -238,7 +248,7 @@ async function placeOrderOnce(actor: Actor, input: PlaceOrderInput): Promise<Pla
             merchantTrialFeeWaived,
             commissionBaseCents: commission.commissionBaseCents,
             commissionCents: commission.commissionCents,
-            deliveryRuleSnap: { zoneId: zone.zoneId, feeVersionId: zone.feeVersionId, feeCents: zone.feeCents },
+            deliveryRuleSnap: { zoneId: zone.zoneId, feeVersionId: zone.feeVersionId, feeCents: sub.deliveryFeeCents, baseFeeCents: zone.feeCents, additionalShop: sub.merchantId !== pricing.primary },
             addressSnap: { label: address!.label, line: address!.line, landmark: address!.landmark, notes: address!.notes, lat: address!.lat, lng: address!.lng, zoneId: zone.zoneId },
             items: {
               create: sub.items.map((i) => ({

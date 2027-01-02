@@ -1,4 +1,5 @@
 import "server-only";
+import { hasDriverCapacity } from "./driver-capacity";
 import type { Prisma } from "@prisma/client";
 import { deliverySplit } from "@/lib/delivery-split";
 import { writeAudit } from "@/lib/audit";
@@ -33,8 +34,9 @@ export async function joinSiblingDriver(tx: Tx, orderId: string, actorId: string
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, number: true, parentOrderId: true, deliveryStatus: true, paymentStatus: true, deliveryFeeCents: true, rewardKind: true, customerId: true, merchant: { select: { ownerId: true, name: true } } } });
   if (order.paymentStatus !== "CONFIRMED" || !(FREE as readonly string[]).includes(order.deliveryStatus)) return false;
   const driverId = await siblingDriverId(tx, order);
-  if (!driverId) return false;
+  if (!driverId || !await hasDriverCapacity(tx, driverId, order.customerId)) return false;
   const sibling = await tx.deliveryRecord.findFirst({ where: { driverId, order: { parentOrderId: order.parentOrderId, id: { not: orderId }, deliveryStatus: { in: [...HELD] } } }, orderBy: { assignedAt: "asc" }, select: { rocketRiderPercent: true } });
+  if (!sibling) return false;
   const split = deliverySplit(order.deliveryFeeCents, sibling?.rocketRiderPercent ?? null, order.rewardKind);
   const driver = await tx.driver.findUnique({ where: { id: driverId }, select: { isActive: true, userId: true, user: { select: { status: true, name: true } } } });
   if (!driver?.isActive || driver.user.status !== "ACTIVE") return false;

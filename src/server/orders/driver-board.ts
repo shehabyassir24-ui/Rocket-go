@@ -1,4 +1,5 @@
 import "server-only";
+import { hasDriverCapacity, lockTrip } from "./driver-capacity";
 import type { DeliveryStatus, OrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -9,14 +10,14 @@ import { AuthorizationError, NotFoundError } from "@/server/errors";
 import { notifyInTx } from "@/server/notifications/service";
 import { setDeliveryStatus } from "@/server/orders/delivery";
 import type { Tx } from "@/server/orders/lifecycle";
-import { joinSiblingDriver } from "@/server/orders/shared-driver";
+import { joinSiblingDriver, siblingDriverId } from "@/server/orders/shared-driver";
 
 /** The open board: an order is on it once the shop accepted it and the payment is confirmed, until a driver takes it. */
 const BOARD_ORDER_STATUS: OrderStatus[] = ["APPROVED", "PREPARING", "READY"];
 const BOARD_DELIVERY_STATUS: DeliveryStatus[] = ["NOT_STARTED", "AWAITING_DRIVER"];
 /** Technical cap so one driver cannot hoard the board (not a business rule): orders held and not yet delivered. */
 
-export type ClaimResult = { ok: true } | { ok: false; error: "NOT_AVAILABLE" | "TAKEN" | "RATE_CHANGED"; takenBy?: string };
+export type ClaimResult = { ok: true } | { ok: false; error: "NOT_AVAILABLE" | "TAKEN" | "RATE_CHANGED" | "CAPACITY"; takenBy?: string };
 export type ReleaseResult = { ok: true } | { ok: false; error: "WRONG_STATE" };
 
 async function currentDriver(tx: Tx, actor: Actor) {
@@ -109,6 +110,10 @@ export async function claimOrder(actor: Actor, orderId: string, expectedRiderPer
     // A driver must have seen the same rate before accepting; legacy/internal callers
     // can omit the expectation only when the split is disabled.
     if ((expectedRiderPercent ?? null) !== riderPercent) return { ok: false, error: "RATE_CHANGED" };
+    await lockTrip(tx, order.parentOrderId);
+    const holder = await siblingDriverId(tx, order);
+    if (holder && holder !== driver.id) return { ok: false, error: "TAKEN" };
+    if (!await hasDriverCapacity(tx, driver.id, order.customerId)) return { ok: false, error: "CAPACITY" };
     const split = deliverySplit(order.deliveryFeeCents, riderPercent, order.rewardKind);
     // Atomic: only one driver can flip the order out of the board states.
     const won = await tx.order.updateMany({ where: { id: order.id, deliveryStatus: order.deliveryStatus, orderStatus: order.orderStatus }, data: { deliveryStatus: "DRIVER_ASSIGNED" } });

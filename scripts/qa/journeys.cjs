@@ -390,7 +390,13 @@ async function main() {
     if(repairTicket && returnTrip.id===(await readRepair(repairTicket.id)).courierTripId) assert.equal((await readRepair(repairTicket.id)).status,"RETURNED");
   },a);
   await scenario("wanted-request-merchant-offer-customer-accept",async()=>{
-    await open(c,"/account/wanted/new"); await fill(c,{title:"QA طلب قطعة جديدة",description:"وصف تجربة فقط",quantity:"2"}); await field(c,"businessType").selectOption("supermarket"); await c.locator('input[type="file"]').setInputFiles({name:"wanted-photo.png",mimeType:"image/png",buffer:image}); await click(c,"انشر طلبي للمحلات");
+    await open(c,"/account/wanted/new"); await fill(c,{title:"QA طلب قطعة جديدة",description:"وصف تجربة فقط",quantity:"2"}); await field(c,"businessType").selectOption("supermarket"); await c.locator('input[type="file"]').setInputFiles({name:"wanted-photo.png",mimeType:"image/png",buffer:image});
+    await c.getByText("غيّر الصورة",{exact:true}).waitFor({state:"visible",timeout:30000});
+    const [uploaded] = await Promise.all([
+      c.waitForResponse(res => res.request().method()==="POST" && /\/api\/v1\/wanted\/[^/]+\/image$/.test(res.url()), {timeout:30000}),
+      click(c,"انشر طلبي للمحلات"),
+    ]);
+    assert.ok(uploaded.ok(), "Wanted photo upload HTTP "+uploaded.status());
     const request=await until("wanted created",()=>db.wantedRequest.findFirst({where:{customerId:data.users.customer.id,title:"QA طلب قطعة جديدة"}}));
     wantedId=request.id;
     await until("wanted photograph saved",async()=> (await db.wantedRequest.findUnique({where:{id:wantedId}})).imageKey);

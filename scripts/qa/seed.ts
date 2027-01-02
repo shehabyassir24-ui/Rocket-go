@@ -40,8 +40,11 @@ async function main() {
   await db.membership.updateMany({ where: { merchantId: { in: [shop.id, repairShop.id] } }, data: { trialEndsAt: new Date(now.getTime() + 30 * 86_400_000) } });
   const product = await db.product.create({ data: { nameAr: "شاي تجريبي", description: "منتج اصطناعي للاختبار", merchantId: shop.id, categoryId: category.id, priceCents: 5000, stockQuantity: 100, barcode: "5901234123457" } });
   await db.driver.create({ data: { userId: driver.id, isActive: true } });
-  const zone = await db.deliveryZone.create({ data: { name: "منطقة اختبار معزولة" } });
-  await db.deliveryFeeVersion.create({ data: { zoneId: zone.id, feeCents: 1000, effectiveFrom: past, createdById: admin.id } });
+  const zone = await db.deliveryZone.findFirstOrThrow({
+    where: { name: "تفتيش كفر سعد", isActive: true },
+    include: { fees: { where: { effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "desc" }, take: 1 } },
+  });
+  if (zone.fees[0]?.feeCents !== 1000) throw new Error("Expected active EGP 10 Taftish delivery after migration");
   await db.address.create({ data: { userId: customer.id, label: "عنوان الاختبار", line: "شارع تجريبي بدون عنوان حقيقي", zoneId: zone.id, lat: 31.4, lng: 31.6 } });
   await db.address.create({ data: { userId: outsider.id, label: "عنوان مستقل", line: "عنوان اصطناعي آخر", zoneId: zone.id } });
   await db.paymentMethodConfig.update({ where: { code: "instapay" }, data: { isEnabled: true, receiverNumber: "01000000000" } });
